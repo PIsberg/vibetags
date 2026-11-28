@@ -29,58 +29,58 @@ class ModuleIdsTest {
 
         @Test
         void theRootItselfIsTheRootSentinel() {
-            assertEquals("_root_", ModuleSidecar.computeModuleId(ROOT, ROOT));
+            assertEquals("_root_", ModuleIds.computeModuleId(ROOT, ROOT));
         }
 
         @Test
         void aChildIsItsDirectoryName() {
-            assertEquals("core", ModuleSidecar.computeModuleId(ROOT.resolve("core"), ROOT));
+            assertEquals("core", ModuleIds.computeModuleId(ROOT.resolve("core"), ROOT));
         }
 
         @Test
         void aNestedModuleJoinsItsPathWithUnderscores() {
-            assertEquals("a_b", ModuleSidecar.computeModuleId(ROOT.resolve("a").resolve("b"), ROOT));
+            assertEquals("a_b", ModuleIds.computeModuleId(ROOT.resolve("a").resolve("b"), ROOT));
         }
 
         @Test
         void charactersThatDoNotBelongInAFilenameBecomeUnderscores() {
-            assertEquals("my_mod_x", ModuleSidecar.computeModuleId(ROOT.resolve("my mod+x"), ROOT));
+            assertEquals("my_mod_x", ModuleIds.computeModuleId(ROOT.resolve("my mod+x"), ROOT));
         }
 
         @Test
         void aDirectoryWhoseNameStartsWithTwoDotsIsStillInsideTheRoot() {
-            assertEquals("..hidden", ModuleSidecar.computeModuleId(ROOT.resolve("..hidden"), ROOT));
+            assertEquals("..hidden", ModuleIds.computeModuleId(ROOT.resolve("..hidden"), ROOT));
         }
 
         @Test
         void anOutOfTreeModuleIsItsNameAndTheHashOfItsRelativePath() {
             assertEquals("api_78f58f7e",
-                ModuleSidecar.computeModuleId(Paths.get("/w/sibling/api"), ROOT));
+                ModuleIds.computeModuleId(Paths.get("/w/sibling/api"), ROOT));
         }
 
         @Test
         void anOutOfTreeIdIsTheSameFromAnyCheckoutLocation() {
             assertEquals(
-                ModuleSidecar.computeModuleId(Paths.get("/w/sibling/api"), ROOT),
-                ModuleSidecar.computeModuleId(Paths.get("/elsewhere/deep/sibling/api"),
+                ModuleIds.computeModuleId(Paths.get("/w/sibling/api"), ROOT),
+                ModuleIds.computeModuleId(Paths.get("/elsewhere/deep/sibling/api"),
                     Paths.get("/elsewhere/deep/project")));
         }
 
         @Test
         void aLongOutOfTreeNameIsCutToTwentyFourCharacters() {
             assertEquals("abcdefghijklmnopqrstuvwx_21285d5e",
-                ModuleSidecar.computeModuleId(Paths.get("/w/abcdefghijklmnopqrstuvwxyz0123"), ROOT));
+                ModuleIds.computeModuleId(Paths.get("/w/abcdefghijklmnopqrstuvwxyz0123"), ROOT));
         }
 
         @Test
         void anOutOfTreeNameIsSanitisedBeforeTheHash() {
             assertEquals("___29de78f",
-                ModuleSidecar.computeModuleId(Paths.get("/w/\u00a7\u00a7"), ROOT));
+                ModuleIds.computeModuleId(Paths.get("/w/\u00a7\u00a7"), ROOT));
         }
 
         @Test
         void aFilesystemRootHasNoNameSoTheIdIsTheHashAlone() {
-            assertEquals("29dd86f", ModuleSidecar.computeModuleId(Paths.get("/"), ROOT));
+            assertEquals("29dd86f", ModuleIds.computeModuleId(Paths.get("/"), ROOT));
         }
     }
 
@@ -90,14 +90,14 @@ class ModuleIdsTest {
 
         @Test
         void theRootAndItsChildrenAreIdentifiable() {
-            assertFalse(ModuleSidecar.isUnidentifiableModule(ROOT, ROOT));
-            assertFalse(ModuleSidecar.isUnidentifiableModule(ROOT.resolve("core"), ROOT));
-            assertFalse(ModuleSidecar.isUnidentifiableModule(ROOT.resolve("..hidden"), ROOT));
+            assertFalse(ModuleIds.isUnidentifiableModule(ROOT, ROOT));
+            assertFalse(ModuleIds.isUnidentifiableModule(ROOT.resolve("core"), ROOT));
+            assertFalse(ModuleIds.isUnidentifiableModule(ROOT.resolve("..hidden"), ROOT));
         }
 
         @Test
         void aModuleOutsideTheRootIsUnidentifiable() {
-            assertTrue(ModuleSidecar.isUnidentifiableModule(Paths.get("/w/sibling/api"), ROOT));
+            assertTrue(ModuleIds.isUnidentifiableModule(Paths.get("/w/sibling/api"), ROOT));
         }
     }
 
@@ -107,12 +107,12 @@ class ModuleIdsTest {
 
         @Test
         void keepsLettersDigitsDotsUnderscoresAndHyphens() {
-            assertEquals("aZ9.b_c-d", ModuleSidecar.sanitizeId("aZ9.b_c-d"));
+            assertEquals("aZ9.b_c-d", ModuleIds.sanitizeId("aZ9.b_c-d"));
         }
 
         @Test
         void replacesEveryOtherCharacterOneForOne() {
-            assertEquals("__b_c_", ModuleSidecar.sanitizeId("\u00a7 b/c:"));
+            assertEquals("__b_c_", ModuleIds.sanitizeId("\u00a7 b/c:"));
         }
     }
 
@@ -122,21 +122,21 @@ class ModuleIdsTest {
 
         @Test
         void thePrimarySourceSetKeepsTheModuleId() {
-            assertEquals("core", ModuleSidecar.scopedModuleId("core", null));
-            assertEquals("core", ModuleSidecar.scopedModuleId("core", ""));
-            assertEquals("core", ModuleSidecar.scopedModuleId("core", "  "));
-            assertEquals("core", ModuleSidecar.scopedModuleId("core", "main"));
+            assertEquals("core", ModuleIds.scopedModuleId("core", null));
+            assertEquals("core", ModuleIds.scopedModuleId("core", ""));
+            assertEquals("core", ModuleIds.scopedModuleId("core", "  "));
+            assertEquals("core", ModuleIds.scopedModuleId("core", "main"));
         }
 
         @Test
         void anotherSourceSetIsSuffixedAndSanitised() {
-            assertEquals("core__test", ModuleSidecar.scopedModuleId("core", "test"));
-            assertEquals("core__test_fixtures", ModuleSidecar.scopedModuleId("core", "test fixtures"));
+            assertEquals("core__test", ModuleIds.scopedModuleId("core", "test"));
+            assertEquals("core__test_fixtures", ModuleIds.scopedModuleId("core", "test fixtures"));
         }
 
         @Test
         void theModuleIdItselfIsTakenAsGiven() {
-            assertEquals("a b__test", ModuleSidecar.scopedModuleId("a b", "test"));
+            assertEquals("a b__test", ModuleIds.scopedModuleId("a b", "test"));
         }
     }
 
@@ -146,23 +146,23 @@ class ModuleIdsTest {
 
         @Test
         void theRootIsTheEmptyPath() {
-            assertEquals("", ModuleSidecar.computeModulePath(ROOT, ROOT));
+            assertEquals("", ModuleIds.computeModulePath(ROOT, ROOT));
         }
 
         @Test
         void aNestedModuleKeepsThePlatformSeparator() {
             assertEquals(Paths.get("a", "b").toString(),
-                ModuleSidecar.computeModulePath(ROOT.resolve("a").resolve("b"), ROOT));
+                ModuleIds.computeModulePath(ROOT.resolve("a").resolve("b"), ROOT));
         }
 
         @Test
         void aDirectoryWhoseNameStartsWithTwoDotsIsAPath() {
-            assertEquals("..hidden", ModuleSidecar.computeModulePath(ROOT.resolve("..hidden"), ROOT));
+            assertEquals("..hidden", ModuleIds.computeModulePath(ROOT.resolve("..hidden"), ROOT));
         }
 
         @Test
         void anOutOfTreeModuleIsRootLike() {
-            assertEquals("", ModuleSidecar.computeModulePath(Paths.get("/w/sibling/api"), ROOT));
+            assertEquals("", ModuleIds.computeModulePath(Paths.get("/w/sibling/api"), ROOT));
         }
     }
 }

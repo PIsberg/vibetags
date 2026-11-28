@@ -223,9 +223,9 @@ public final class PartialRoundDetector {
         Missing missing = new Missing(new LinkedHashSet<>(), new LinkedHashSet<>(), new LinkedHashSet<>());
         List<ModuleSidecar> sidecars = ModuleSidecar.peekAll(root);
         for (ModuleSidecar sidecar : sidecars) {
-            boolean own = ModuleSidecar.sanitizeId(moduleId).equals(sidecar.getModuleId());
+            boolean own = ModuleIds.sanitizeId(moduleId).equals(sidecar.getModuleId());
             if (!describesThisCompilation(root, sidecar, moduleRoot, own)
-                    || !ModuleSidecar.sanitizeId(sourceSet).equals(sourceSetOf(sidecar))) {
+                    || !ModuleIds.sanitizeId(sourceSet).equals(sourceSetOf(sidecar))) {
                 continue;
             }
             Set<String> notSeen = new LinkedHashSet<>(sidecar.getElementIds());
@@ -313,7 +313,7 @@ public final class PartialRoundDetector {
      * what follows the separator ({@code core__test} in region {@code core} is {@code test}).
      */
     static String sourceSetOf(ModuleSidecar sidecar) {
-        String prefix = sidecar.getRegionId() + ModuleSidecar.SOURCE_SET_SEPARATOR;
+        String prefix = sidecar.getRegionId() + ModuleIds.SOURCE_SET_SEPARATOR;
         String id = sidecar.getModuleId();
         return id.startsWith(prefix) ? id.substring(prefix.length()) : ModuleIdentity.MAIN;
     }

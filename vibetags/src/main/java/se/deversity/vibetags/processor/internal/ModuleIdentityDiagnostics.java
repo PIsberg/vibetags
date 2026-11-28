@@ -88,7 +88,7 @@ public final class ModuleIdentityDiagnostics {
         // -Avibetags.module is the documented remedy; having taken it, the user does not need the
         // lecture.
         if (moduleIdOverride != null) return;
-        if (!ModuleSidecar.isUnidentifiableModule(compilationRoot, root)) return;
+        if (!ModuleIds.isUnidentifiableModule(compilationRoot, root)) return;
         List<String> named = new ArrayList<>();
         // A read for a diagnostic, and it runs before generateFiles() reads the departed stems:
         // pruning here would throw that record away first.
