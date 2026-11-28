@@ -32,6 +32,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The module-id helpers moved out of `ModuleSidecar` into `ModuleIds`.** `computeModuleId`,
+  `computeModulePath`, `scopedModuleId`, `sanitizeId` and `isUnidentifiableModule` are pure functions
+  of two paths and never touched the sidecar format around them. Every caller now names `ModuleIds`
+  directly; no delegate was kept. `ModuleSidecar` goes from 2,101 to 1,982 lines. Ids are unchanged:
+  `ModuleIdsTest` (21 cases, with the out-of-tree hashes as literals) was written against
+  `ModuleSidecar` first, and four deliberate breaks of the moved code each turned it red.
+
 - **The sidecar streaming scans moved out of `ModuleSidecar` into `SidecarScans`.** The reads behind
   `unreadableSidecarNames` and `loadSummary` (`TrailerScan`, `SummaryScan`, `Base64Stream`) were 564
   of `ModuleSidecar`'s lines; the format they read stays defined there. `ModuleSidecar` goes from
