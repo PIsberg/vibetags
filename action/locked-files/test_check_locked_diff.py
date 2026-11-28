@@ -299,17 +299,77 @@ class GitFixture:
         self.git("commit", "-qm", message)
         return self.git("rev-parse", "HEAD").strip()
 
-    def run_guard(self):
+    def run_guard(self, **extra_env):
         cwd, env = os.getcwd(), dict(os.environ)
         os.chdir(self.dir)
+        os.environ.pop("VIBETAGS_BASE_BRANCH", None)
         os.environ["VIBETAGS_BASE_REF"] = self.base
         os.environ["VIBETAGS_WARN_ONLY"] = "false"
+        os.environ.update(extra_env)
         try:
             return check_locked_diff.main()
         finally:
             os.chdir(cwd)
             os.environ.clear()
             os.environ.update(env)
+
+
+class StaleBaseShaTest(GitFixture, unittest.TestCase):
+    """GitHub never moves pull_request.base.sha when the base branch advances (#1235).
+
+    A PR opened before main merged an approved change to locked code was charged with that
+    change on every later push: measured on #1233, whose own diff touched no locked code, failing
+    twice on generateFiles() because VIBETAGS_BASE_REF still named the commit main was at when
+    the PR was opened. The action now also passes the base branch, and the guard diffs against
+    that branch's current tip when the checkout has it.
+    """
+
+    def setUp(self):
+        self.init_repo()
+        self.write("src/main/java/Svc.java", LOCKED_METHOD_SRC)
+        self.write_locks([LOCKED_METHOD_ENTRY])
+        self.write("README.md", "readme\n")
+        self.base = self.commit("base: the commit base.sha keeps naming")
+        # Main merges an approved edit inside the locked method after the PR was opened.
+        self.write("src/main/java/Svc.java", LOCKED_METHOD_SRC.replace("return 1", "return 2"))
+        self.main_tip = self.commit("main: approved locked edit")
+        # The PR itself only touches the README, on top of current main.
+        self.git("switch", "-q", "-c", "feature")
+        self.write("README.md", "readme, edited\n")
+        self.commit("pr: unrelated change")
+
+    def test_the_stale_sha_alone_still_charges_the_pr_with_mains_locked_edit(self):
+        """The failure as it was: only the stale SHA, so main's edit lands in this PR's diff."""
+        self.assertEqual(1, self.run_guard())
+
+    def test_the_base_branch_tip_is_diffed_when_the_checkout_has_it(self):
+        self.git("update-ref", "refs/remotes/origin/main", self.main_tip)
+        self.assertEqual(0, self.run_guard(VIBETAGS_BASE_BRANCH="main"))
+
+    def test_a_locked_edit_in_the_pr_itself_still_fails_against_the_branch_tip(self):
+        self.git("update-ref", "refs/remotes/origin/main", self.main_tip)
+        self.write("src/main/java/Svc.java", LOCKED_METHOD_SRC.replace("return 1", "return 3"))
+        self.commit("pr: edits the locked method")
+        self.assertEqual(1, self.run_guard(VIBETAGS_BASE_BRANCH="main"))
+
+    def test_without_the_remote_branch_the_given_sha_is_used(self):
+        """A shallow or single-branch checkout has no origin/main: fall back, never fail open."""
+        self.assertEqual(1, self.run_guard(VIBETAGS_BASE_BRANCH="main"))
+
+    def test_a_branch_name_starting_with_a_dash_is_rejected(self):
+        with self.assertRaises(SystemExit):
+            self.run_guard(VIBETAGS_BASE_BRANCH="--output=x")
+
+
+class ActionWiringTest(unittest.TestCase):
+    """action.yml hands the guard the base branch, and only when no explicit base-ref is given."""
+
+    def test_the_action_passes_the_pr_base_branch_unless_base_ref_is_set(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "action.yml")
+        with open(path, encoding="utf-8") as fh:
+            action = fh.read()
+        self.assertIn("VIBETAGS_BASE_BRANCH: ${{ inputs.base-ref == '' && "
+                      "github.event.pull_request.base.ref || '' }}", action)
 
 
 FIXTURE_TEST = (
