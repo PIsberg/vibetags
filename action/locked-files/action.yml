@@ -11,8 +11,10 @@ branding:
 inputs:
   base-ref:
     description: >-
-      Ref or SHA to diff against. Defaults to the PR base. The repository must be
-      checked out with enough history to reach the merge base (fetch-depth: 0 is safest).
+      Ref or SHA to diff against. Defaults to the PR base branch's current tip
+      (origin/<base branch>), or the PR's base.sha when the checkout lacks that branch. The
+      repository must be checked out with enough history to reach the merge base
+      (fetch-depth: 0 is safest, and fetches the base branch).
     required: false
     default: ''
   build-command:
@@ -48,5 +50,8 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         VIBETAGS_BASE_REF: ${{ inputs.base-ref != '' && inputs.base-ref || github.event.pull_request.base.sha }}
+        # base.sha never advances with the base branch (#1235): with no explicit base-ref, the
+        # guard diffs against origin/<base branch>'s current tip when the checkout has it.
+        VIBETAGS_BASE_BRANCH: ${{ inputs.base-ref == '' && github.event.pull_request.base.ref || '' }}
         VIBETAGS_WARN_ONLY: ${{ inputs.warn-only }}
       run: python3 "${{ github.action_path }}/check_locked_diff.py"

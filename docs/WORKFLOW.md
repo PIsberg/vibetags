@@ -303,7 +303,9 @@ processor, then invokes the action with `build-command: mvn -B -q -f vibetags/po
 test-compile -Pself-annotate`, which regenerates `.vibetags-locks` at the PR head (the action touches
 the file first; file presence is the opt-in). The action then intersects the PR diff with the
 locked line ranges and fails when a diff touches an `@AILocked` element, naming the element and
-its recorded reason. The same guard consumers get, applied to the repository that ships it.
+its recorded reason. The diff is taken against `origin/main`'s tip at checkout, not the PR's
+`base.sha`, which GitHub never advances: a PR opened before main merged an approved locked edit
+used to fail on that edit for the rest of its life (#1235). The same guard consumers get, applied to the repository that ships it.
 
 ### Job: `diagrams`
 

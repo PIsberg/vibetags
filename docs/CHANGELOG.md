@@ -313,6 +313,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The Locked Files Guard no longer charges a pull request with locked edits main merged after
+  it was opened (#1235).** The action diffed against `pull_request.base.sha`, which GitHub never
+  moves when the base branch advances, so #1233 failed twice on `generateFiles()` for an approved
+  edit merged into main the day before, though its own diff touched no locked code. With no
+  `base-ref` input the action now passes the base branch too, and the guard diffs against
+  `origin/<branch>`'s current tip when the checkout has it (`fetch-depth: 0` fetches it), falling
+  back to `base.sha` with a log line when it does not. A locked edit the pull request makes itself
+  still fails. Five cases in `StaleBaseShaTest` and a wiring test in
+  `action/locked-files/test_check_locked_diff.py`; the first three failed before the change.
+
 - **A YAML header ends at a `---` in column 0, not at an indented one (#1241).** A
   hand-written header whose block scalar held an indented `---` line ended there, so when a
   granular rule file or the Claude skill replaced the header with the rendered one, the rest of the
