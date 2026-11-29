@@ -17,13 +17,10 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.PosixFilePermission;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -141,7 +138,7 @@ public final class GuardrailFileWriter {
         for (int attempt = 1; ; attempt++) {
             try {
                 return writeOnce(filePath, path, encodable, hasNewRules);
-            } catch (AppearedDuringWrite e) {
+            } catch (StagedFile.AppearedDuringWrite e) {
                 if (attempt == MAX_WRITE_ATTEMPTS) {
                     debug("write.skip file={} reason=appeared-during-write attempts={}", fileName(filePath), attempt);
                     return writeFailed(filePath, path, e, null);
@@ -166,8 +163,8 @@ public final class GuardrailFileWriter {
     /**
      * One read, merge and commit for {@link #writeFileIfChanged}.
      *
-     * @throws AppearedDuringWrite when the file was found absent and one was there by the move, so
-     *                             the merge has to start over from that file
+     * @throws StagedFile.AppearedDuringWrite when the file was found absent and one was there by the move, so
+     *                                        the merge has to start over from that file
      */
     private boolean writeOnce(Path filePath, String path, String content, boolean hasNewRules) throws IOException {
         // Fast-path: if our cache says we wrote this exact body to this file and the file
@@ -370,7 +367,7 @@ public final class GuardrailFileWriter {
      *                   when none was found. Content merged from no file replaces no file: if one is
      *                   there by the move, it holds text this rendering never saw (in a parallel
      *                   reactor, a {@code CLAUDE.md} another module's stat briefly reported missing,
-     *                   #1087), so the move fails with {@link AppearedDuringWrite} instead
+     *                   #1087), so the move fails with {@link StagedFile.AppearedDuringWrite} instead
      */
     private void writeAndCache(Path filePath, String finalContent, String bodyForCache,
                                @Nullable BasicFileAttributes mergedFrom) throws IOException {
@@ -381,8 +378,8 @@ public final class GuardrailFileWriter {
         }
         debug("write.commit file={} bytes={}", fileName(filePath), finalContent.length());
         AtomicFileReplacer.FileMover move =
-            mergedFrom == null ? GuardrailFileWriter::moveIntoAbsent : AtomicFileReplacer.ATOMIC_REPLACE;
-        BasicFileAttributes written = stageAndMove(filePath, finalContent, move);
+            mergedFrom == null ? StagedFile::moveIntoAbsent : AtomicFileReplacer.ATOMIC_REPLACE;
+        BasicFileAttributes written = StagedFile.stageAndMove(filePath, finalContent, move);
         if (writeCache != null) {
             writeCache.recordWrite(filePath, bodyForCache, written);
         }
@@ -1186,7 +1183,7 @@ public final class GuardrailFileWriter {
         // Atomic, like every other write: an in-place write interrupted halfway left
         // the developer's remaining text truncated (#875).
         try {
-            stageAndMove(p, bom + remaining + "\n", AtomicFileReplacer.ATOMIC_REPLACE);
+            StagedFile.stageAndMove(p, bom + remaining + "\n", AtomicFileReplacer.ATOMIC_REPLACE);
         } catch (IOException e) {
             recordFailedScrub(p, e);
             return false;
@@ -1282,97 +1279,6 @@ public final class GuardrailFileWriter {
             }
             return idx == expected.length;
         }
-    }
-
-    /**
-     * Stages {@code finalContent} beside {@code filePath} and moves it into place with {@code move}.
-     */
-    private BasicFileAttributes stageAndMove(Path filePath, String finalContent, AtomicFileReplacer.FileMover move)
-            throws IOException {
-        // Create the staging file with a fresh random name in the TARGET directory (so the atomic
-        // move stays on the same filesystem). Files.createTempFile creates it atomically with
-        // O_EXCL semantics, so it cannot follow or clobber a pre-planted symlink at a predictable
-        // temp path — defeating a local symlink/TOCTOU write-redirect. The parent already exists
-        // (the caller created it before any write).
-        Path parent = filePath.getParent();
-        Path tmp = (parent != null)
-            ? Files.createTempFile(parent, ".vibetags-", ".tmp")
-            : Files.createTempFile(".vibetags-", ".tmp");
-        try {
-            Files.writeString(tmp, finalContent, StandardCharsets.UTF_8);
-            applyPermissions(tmp, filePath);
-            // Stat the staging file, not the target after the move: by then another module of a
-            // parallel reactor may have replaced the target, and its size and mtime would be
-            // recorded against this content (see noteCurrent). A rename keeps both, so these are
-            // the attributes the target has for as long as it holds these bytes.
-            BasicFileAttributes written = Files.readAttributes(tmp, BasicFileAttributes.class);
-            move.move(tmp, filePath);
-            return written;
-        } finally {
-            // A successful move consumes tmp; clean it up only if a failure left it behind.
-            Files.deleteIfExists(tmp);
-        }
-    }
-
-    /**
-     * Moves {@code tmp} to {@code target} only if no file is there. Without {@code REPLACE_EXISTING}
-     * the JDK renames with Windows' no-replace {@code MoveFileEx}, which refuses a taken name in the
-     * same call that would take it. On POSIX it checks the target before {@code rename(2)}, so a file
-     * created between the two is still replaced; that window is the JDK's, and the Windows stat that
-     * reports a replaced file missing (#1087) does not happen there.
-     */
-    private static void moveIntoAbsent(Path tmp, Path target) throws IOException {
-        try {
-            Files.move(tmp, target);
-        } catch (FileAlreadyExistsException e) {
-            throw new AppearedDuringWrite(e);
-        }
-    }
-
-    /** A file was found where the write had found none, so its merge is stale; see {@link #writeAndCache}. */
-    private static final class AppearedDuringWrite extends IOException {
-        private static final long serialVersionUID = 1L;
-
-        AppearedDuringWrite(FileAlreadyExistsException cause) {
-            super("another writer created it each time this build was about to, so it was left as it is", cause);
-        }
-    }
-
-    /**
-     * Gives the staging file the mode the target should end up with. {@code Files.createTempFile}
-     * creates it {@code rw-------} on POSIX and the move carries that over the target, so a file
-     * another user reads ({@code llms.txt} behind a web server) became unreadable to it on its first
-     * update, with nothing in a diff (#871). A rewrite keeps the file's own mode; a new file gets
-     * what a default umask gives it: owner read/write, and read for group and others where the
-     * directory grants it, never write. No-op where the file system has no POSIX permissions, and
-     * on any failure to read them.
-     */
-    private static void applyPermissions(Path tmp, Path target) {
-        try {
-            Set<PosixFilePermission> mode;
-            if (Files.exists(target)) {
-                mode = Files.getPosixFilePermissions(target);
-            } else {
-                Path parent = target.toAbsolutePath().getParent();
-                if (parent == null) {
-                    return;
-                }
-                // What a default umask (022) gives: owner read/write, read for group and others
-                // only where the directory grants it, never write or execute for them. Copying the
-                // directory's write bits made a file in a shared directory writable by other users,
-                // who could then put rules into a file every agent session loads.
-                String dir = PosixFilePermissions.toString(Files.getPosixFilePermissions(parent));
-                mode = PosixFilePermissions.fromString("rw-" + readOnly(dir.charAt(3)) + readOnly(dir.charAt(6)));
-            }
-            Files.setPosixFilePermissions(tmp, mode);
-        } catch (UnsupportedOperationException | IOException notPosix) {
-            // Not a POSIX file system, or the mode is unreadable: keep what createTempFile gave.
-        }
-    }
-
-    /** {@code r--} when a class's read bit is set in a mode string, {@code ---} otherwise. */
-    private static String readOnly(char read) {
-        return read == 'r' ? "r--" : "---";
     }
 
     private void skipUpdateMsg(String fileName) {
