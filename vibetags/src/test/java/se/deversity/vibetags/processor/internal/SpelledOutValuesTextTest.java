@@ -10,25 +10,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The two text checks the early exit relies on without the Tree API (#1062). A false match here
  * vouches for a value the sources do not determine, so each case below is the near miss that would.
  */
-class MethodBodyGuardrailScannerTextTest {
+class SpelledOutValuesTextTest {
 
     @Test
     void aNumberIsFoundOnlyAsAWholeToken() {
-        assertTrue(MethodBodyGuardrailScanner.containsToken("coverageGoal = 90)", "90"));
-        assertFalse(MethodBodyGuardrailScanner.containsToken("coverageGoal = 90)", "9"),
+        assertTrue(SpelledOutValues.containsToken("coverageGoal = 90)", "90"));
+        assertFalse(SpelledOutValues.containsToken("coverageGoal = 90)", "9"),
             "9 is part of 90, not a literal 9");
-        assertFalse(MethodBodyGuardrailScanner.containsToken("boolean trueValue;", "true"),
+        assertFalse(SpelledOutValues.containsToken("boolean trueValue;", "true"),
             "true inside an identifier is not the literal");
     }
 
     @Test
     void aStringIsMatchedAsItsJavaLiteral() {
-        assertEquals("\"say \\\"hi\\\" C:\\\\tmp\\n\"", MethodBodyGuardrailScanner.javaLiteral("say \"hi\" C:\\tmp\n"));
+        assertEquals("\"say \\\"hi\\\" C:\\\\tmp\\n\"", SpelledOutValues.javaLiteral("say \"hi\" C:\\tmp\n"));
         String source = "@AILocked(reason = \"ledger maths is \\\"audited\\\"\")";
-        assertTrue(MethodBodyGuardrailScanner.containsText(source,
-            MethodBodyGuardrailScanner.javaLiteral("ledger maths is \"audited\"")));
-        assertFalse(MethodBodyGuardrailScanner.containsText(source,
-            MethodBodyGuardrailScanner.javaLiteral("ledger maths")),
+        assertTrue(SpelledOutValues.containsText(source,
+            SpelledOutValues.javaLiteral("ledger maths is \"audited\"")));
+        assertFalse(SpelledOutValues.containsText(source,
+            SpelledOutValues.javaLiteral("ledger maths")),
             "a prefix of a literal is not that literal: the closing quote must match too");
     }
 }

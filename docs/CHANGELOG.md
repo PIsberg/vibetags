@@ -60,6 +60,20 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **The scanner's text fallback moved out of `MethodBodyGuardrailScanner` into `SpelledOutValues`.**
+  Without the Tree API, whether a guardrail value comes from outside the round is answered from
+  the round's source text (#1062). That was 215 lines of the scanner sharing two fields with the
+  rest, the per-file text cache and the count. The scanner keeps one `SpelledOutValues` per
+  compilation and adds what each round's `count` returns; it goes from 667 to 436 lines. Counts are
+  unchanged: `MethodBodyGuardrailScannerTextFallbackTest` came first and pins the exact count for
+  27 value shapes on a real javac round with the Tree API hidden. Of eight deliberate breaks of
+  the moved code, three were caught only by it (the per-call reset, an unreadable file counting as
+  found, a list counting when any item is spelled out). `MethodBodyGuardrailScannerTextTest` and
+  `...TopLevelTest` are now `SpelledOutValuesTextTest` and `SpelledOutValuesTopLevelTest`.
+  `MethodBodyGuardrailScannerValueCountTest`'s two-values case named an attribute `@AISunset` does
+  not have, so it compiled with an error; it now uses `@AIContext`, and both tests fail if a
+  fixture does not compile.
+
 - **A member's signature and the annotation strip moved out of `ElementNaming` into
   `JavacSignature` and `TypeAnnotationText`.** Rendering a signature the way javac does and taking
   type-use annotations off a `toString()` fallback were two pure clusters sharing nothing with the

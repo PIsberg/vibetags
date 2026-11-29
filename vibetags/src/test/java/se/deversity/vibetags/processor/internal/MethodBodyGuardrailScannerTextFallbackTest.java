@@ -178,6 +178,25 @@ class MethodBodyGuardrailScannerTextFallbackTest {
         assertEquals(3, probe.outside);
     }
 
+    /**
+     * The processor keeps one scanner for the whole compilation and calls it once per round, so a
+     * second scan adds that round's count once: the total is a sum of rounds, not of running totals.
+     */
+    @Test
+    void aScannerCalledTwiceAddsEachScanOnce() throws IOException {
+        Probe probe = compile("""
+            package p;
+            import java.util.jar.JarFile;
+            import se.deversity.vibetags.annotations.*;
+            public class Host {
+                @AILocked(reason = JarFile.MANIFEST_NAME)
+                public void guarded() { }
+            }
+            """, 2);
+
+        assertEquals(2, probe.outside);
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /** Runs the scanner the way the processor does, behind an environment that hides the Tree API. */
@@ -187,6 +206,7 @@ class MethodBodyGuardrailScannerTextFallbackTest {
         int warnings;
         boolean ran;
         Object trees = "unset";
+        int scans = 1;
 
         @Override
         public SourceVersion getSupportedSourceVersion() {
@@ -201,7 +221,9 @@ class MethodBodyGuardrailScannerTextFallbackTest {
             ProcessingEnvironment hidden = hide(processingEnv);
             trees = SourcePositionResolver.treesFor(hidden);
             MethodBodyGuardrailScanner scanner = MethodBodyGuardrailScanner.forEnv(hidden);
-            scanner.scanAndWarn(round, RoundSources.of(hidden, round));
+            for (int i = 0; i < scans; i++) {
+                scanner.scanAndWarn(round, RoundSources.of(hidden, round));
+            }
             outside += scanner.valuesFromOutsideTheRound();
             warnings += scanner.warningsReported();
             ran = true;
@@ -221,6 +243,10 @@ class MethodBodyGuardrailScannerTextFallbackTest {
     }
 
     private Probe compile(String host) throws IOException {
+        return compile(host, 1);
+    }
+
+    private Probe compile(String host, int scans) throws IOException {
         Path hostFile = write("p/Host.java", host);
         Path constsFile = write("p/Consts.java", CONSTS);
         Path libFile = write("lib/q/Lib.java", "package q;\npublic class Lib { public static final String ECHO = \"echo\"; }\n");
@@ -230,7 +256,7 @@ class MethodBodyGuardrailScannerTextFallbackTest {
         try (StandardJavaFileManager files = javac.getStandardFileManager(null, null, StandardCharsets.UTF_8)) {
             return run(javac, files.getJavaFileObjects(hostFile, constsFile),
                 System.getProperty("java.class.path") + java.io.File.pathSeparator + libOut,
-                List.of());
+                List.of(), scans);
         }
     }
 
@@ -241,13 +267,14 @@ class MethodBodyGuardrailScannerTextFallbackTest {
                 return host;
             }
         };
-        return run(ToolProvider.getSystemJavaCompiler(), List.of(source), System.getProperty("java.class.path"), List.of());
+        return run(ToolProvider.getSystemJavaCompiler(), List.of(source), System.getProperty("java.class.path"), List.of(), 1);
     }
 
     private static Probe run(JavaCompiler javac, Iterable<? extends JavaFileObject> sources, String classpath,
-                             List<String> extra) {
+                             List<String> extra, int scans) {
         DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
         Probe probe = new Probe();
+        probe.scans = scans;
         List<String> options = new ArrayList<>(List.of("-proc:only", "-implicit:none", "-classpath", classpath));
         options.addAll(extra);
         JavaCompiler.CompilationTask task = javac.getTask(null, null, diagnostics, options, null, sources);
