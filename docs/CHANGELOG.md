@@ -60,6 +60,14 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **The `-A` option readers moved out of `AIGuardrailProcessor` into `ProcessorOptions`.**
+  `pathOption`, `booleanOption` and `parsePositiveInt` are now `ProcessorOptions.path`, `bool` and
+  `nonNegativeInt`; the last takes its key, so its warning names the option it read rather than a
+  hard-coded one (the same text for its one caller, `vibetags.manifest.max`). The processor goes
+  from 2,659 to 2,585 lines. Values and warnings are unchanged: `ProcessorOptionsTest` pinned the
+  boolean and path readers' exact warnings against the processor first, and six deliberate breaks
+  of the moved code each turned it red.
+
 - **The legacy-block upgrade moved out of `GuardrailFileWriter` into `LegacyBlock`.** Recognising a
   pre-marker VibeTags block and stripping it while keeping the hand-written text around it was
   about 100 lines of pure text rules reading two writer fields nothing else used. The writer keeps
