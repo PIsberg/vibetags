@@ -90,8 +90,8 @@ text { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe
 <text class="edge-label" data-source="AIGuardrailProcessor" data-target="Path" data-type="HAS" x="1114.7" y="178.8" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">root</text>
 <path class="edge-line" data-source="AIGuardrailProcessor" data-target="SourcePositionResolver" data-type="HAS" d="M1424.0 344.0 Q786.0 1003.1 204.0 1712.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
 <text class="edge-label" data-source="AIGuardrailProcessor" data-target="SourcePositionResolver" data-type="HAS" x="800.0" y="1009.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">positionResolver</text>
-<path class="edge-line" data-source="AIGuardrailProcessor" data-target="MethodBodyGuardrailScanner" data-type="HAS" d="M1514.0 484.0 Q1280.2 1350.3 1114.0 2232.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
-<text class="edge-label" data-source="AIGuardrailProcessor" data-target="MethodBodyGuardrailScanner" data-type="HAS" x="1297.1" y="1348.1" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">bodyScanner</text>
+<path class="edge-line" data-source="AIGuardrailProcessor" data-target="MethodBodyGuardrailScanner" data-type="HAS" d="M1514.0 484.0 Q1379.7 1354.1 1314.0 2232.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
+<text class="edge-label" data-source="AIGuardrailProcessor" data-target="MethodBodyGuardrailScanner" data-type="HAS" x="1396.8" y="1350.0" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">bodyScanner</text>
 <path class="edge-line" data-source="AIGuardrailProcessor" data-target="ModuleIdentity" data-type="HAS" d="M1514.0 484.0 Q888.7 1015.9 314.0 1602.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
 <text class="edge-label" data-source="AIGuardrailProcessor" data-target="ModuleIdentity" data-type="HAS" x="901.4" y="1023.4" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">moduleIdentity</text>
 <path class="edge-line" data-source="AIGuardrailProcessor" data-target="AtomicBoolean" data-type="HAS" d="M1424.0 344.0 Q917.3 166.4 392.0 55.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
@@ -582,12 +582,12 @@ text { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe
 <text class="edge-label" data-source="LazyFileAppender" data-target="OutputStreamAppender" data-type="EXTENDS" x="1422.7" y="1036.2" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">extends</text>
 <path class="edge-line" data-source="LazyFileAppender" data-target="DeferredFileStream" data-type="HAS" d="M714.0 1872.0 Q1535.9 1056.3 2302.0 188.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
 <text class="edge-label" data-source="LazyFileAppender" data-target="DeferredFileStream" data-type="HAS" x="1522.0" y="1037.2" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">stream</text>
-<path class="edge-line" data-source="MethodBodyGuardrailScanner" data-target="Trees" data-type="HAS" d="M1114.0 2232.0 Q1839.2 1231.2 2502.0 188.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
-<text class="edge-label" data-source="MethodBodyGuardrailScanner" data-target="Trees" data-type="HAS" x="1823.6" y="1214.6" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">trees</text>
-<path class="edge-line" data-source="MethodBodyGuardrailScanner" data-target="SpelledOutValues" data-type="HAS" d="M1204.0 2372.0 Q1220.8 2356.9 1224.0 2334.5" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
-<text class="edge-label" data-source="MethodBodyGuardrailScanner" data-target="SpelledOutValues" data-type="HAS" x="1217.4" y="2349.1" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">spelledOut</text>
-<path class="edge-line" data-source="MethodBodyGuardrailScanner" data-target="Class" data-type="HAS" d="M1114.0 2232.0 Q1937.9 1233.2 2702.0 188.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
-<text class="edge-label" data-source="MethodBodyGuardrailScanner" data-target="Class" data-type="HAS" x="1922.9" y="1215.6" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">BY_SIMPLE_NAME</text>
+<path class="edge-line" data-source="MethodBodyGuardrailScanner" data-target="Trees" data-type="HAS" d="M1314.0 2232.0 Q1940.4 1228.8 2502.0 188.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
+<text class="edge-label" data-source="MethodBodyGuardrailScanner" data-target="Trees" data-type="HAS" x="1924.2" y="1213.4" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">trees</text>
+<path class="edge-line" data-source="MethodBodyGuardrailScanner" data-target="SpelledOutValues" data-type="HAS" d="M1404.0 2372.0 Q1420.8 2356.9 1424.0 2334.5" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
+<text class="edge-label" data-source="MethodBodyGuardrailScanner" data-target="SpelledOutValues" data-type="HAS" x="1417.4" y="2349.1" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">spelledOut</text>
+<path class="edge-line" data-source="MethodBodyGuardrailScanner" data-target="Class" data-type="HAS" d="M1314.0 2232.0 Q2039.2 1231.2 2702.0 188.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
+<text class="edge-label" data-source="MethodBodyGuardrailScanner" data-target="Class" data-type="HAS" x="2023.6" y="1214.6" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">BY_SIMPLE_NAME</text>
 <path class="edge-line" data-source="MirrorConfig" data-target="Path" data-type="HAS" d="M1114.0 1872.0 Q943.5 976.8 702.0 98.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
 <text class="edge-label" data-source="MirrorConfig" data-target="Path" data-type="HAS" x="925.7" y="974.9" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">targetDir</text>
 <path class="edge-line" data-source="MirrorConfig" data-target="Path" data-type="HAS" d="M1114.0 1872.0 Q943.5 976.8 702.0 98.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
@@ -644,12 +644,12 @@ text { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe
 <text class="edge-label" data-source="SourcePositionResolver" data-target="Source" data-type="HAS" x="225.8" y="936.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">source</text>
 <path class="edge-line" data-source="SourcePositionResolver" data-target="Path" data-type="HAS" d="M114.0 1602.0 Q442.2 863.4 702.0 98.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
 <text class="edge-label" data-source="SourcePositionResolver" data-target="Path" data-type="HAS" x="425.1" y="850.7" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">root</text>
-<path class="edge-line" data-source="TomlValueSpans" data-target="Pattern" data-type="HAS" d="M1114.0 2142.0 Q1444.2 1130.4 1702.0 98.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
-<text class="edge-label" data-source="TomlValueSpans" data-target="Pattern" data-type="HAS" x="1426.1" y="1119.2" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">KEY_LINE</text>
-<path class="edge-line" data-source="TomlValueSpans" data-target="Pattern" data-type="HAS" d="M1114.0 2142.0 Q1444.2 1130.4 1702.0 98.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
-<text class="edge-label" data-source="TomlValueSpans" data-target="Pattern" data-type="HAS" x="1426.1" y="1119.2" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">DOTTED_KEY_LINE</text>
-<path class="edge-line" data-source="TransitiveManifest" data-target="Class" data-type="HAS" d="M1314.0 2142.0 Q2038.8 1186.9 2702.0 188.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
-<text class="edge-label" data-source="TransitiveManifest" data-target="Class" data-type="HAS" x="2023.4" y="1169.9" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">SAFETY_ANNOTATIONS</text>
+<path class="edge-line" data-source="TomlValueSpans" data-target="Pattern" data-type="HAS" d="M1314.0 2142.0 Q1544.9 1127.0 1702.0 98.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
+<text class="edge-label" data-source="TomlValueSpans" data-target="Pattern" data-type="HAS" x="1526.4" y="1117.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">KEY_LINE</text>
+<path class="edge-line" data-source="TomlValueSpans" data-target="Pattern" data-type="HAS" d="M1314.0 2142.0 Q1544.9 1127.0 1702.0 98.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
+<text class="edge-label" data-source="TomlValueSpans" data-target="Pattern" data-type="HAS" x="1526.4" y="1117.5" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">DOTTED_KEY_LINE</text>
+<path class="edge-line" data-source="TransitiveManifest" data-target="Class" data-type="HAS" d="M1514.0 2142.0 Q2140.1 1184.5 2702.0 188.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
+<text class="edge-label" data-source="TransitiveManifest" data-target="Class" data-type="HAS" x="2124.1" y="1168.8" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">SAFETY_ANNOTATIONS</text>
 <path class="edge-line" data-source="TransitiveManifestReader" data-target="TransitiveRule" data-type="HAS" d="M914.0 1602.0 Q1448.9 1189.7 1938.0 724.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
 <text class="edge-label" data-source="TransitiveManifestReader" data-target="TransitiveRule" data-type="HAS" x="1437.4" y="1170.3" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">found</text>
 <path class="edge-line" data-source="TransitiveManifestReader" data-target="Logger" data-type="HAS" d="M914.0 1602.0 Q742.6 840.5 502.0 98.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
@@ -698,8 +698,8 @@ text { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe
 <text class="edge-label" data-source="WriteCache" data-target="Entry" data-type="HAS" x="1524.7" y="1257.6" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">entries</text>
 <path class="edge-line" data-source="WriteCache" data-target="Section" data-type="HAS" d="M914.0 2412.0 Q1640.4 1274.4 2302.0 98.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
 <text class="edge-label" data-source="WriteCache" data-target="Section" data-type="HAS" x="1624.2" y="1258.7" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">sections</text>
-<path class="edge-line" data-source="WritePlan" data-target="Write" data-type="HAS" d="M914.0 2232.0 Q845.6 1250.9 702.0 278.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
-<text class="edge-label" data-source="WritePlan" data-target="Write" data-type="HAS" x="826.8" y="1247.0" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">writes</text>
+<path class="edge-line" data-source="WritePlan" data-target="Write" data-type="HAS" d="M1114.0 2232.0 Q945.0 1247.2 702.0 278.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
+<text class="edge-label" data-source="WritePlan" data-target="Write" data-type="HAS" x="926.5" y="1245.1" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">writes</text>
 <path class="edge-line" data-source="GuardrailAnnotations" data-target="Class" data-type="HAS" d="M1828.0 247.5 Q2224.2 228.6 2612.0 145.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
 <text class="edge-label" data-source="GuardrailAnnotations" data-target="Class" data-type="HAS" x="2222.1" y="206.4" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151" font-style="italic">ALL</text>
 <path class="edge-line" data-source="GuardrailAnnotations" data-target="Class" data-type="HAS" d="M1828.0 247.5 Q2224.2 228.6 2612.0 145.0" fill="none" stroke="#374151" stroke-width="1.6" marker-end="url(#marker-open-374151)"/>
@@ -837,24 +837,24 @@ text { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe
 </g>
 <g id="MethodBodyGuardrailScanner">
   <title>MethodBodyGuardrailScanner [CLASS]</title>
-  <rect class="node-rect" x="1024.0" y="2232.0" width="180.0" height="280.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
-  <text class="node-label" x="1114.0" y="2254.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">MethodBodyGuardrailScanner</text>
-  <line x1="1024.0" y1="2276.0" x2="1204.0" y2="2276.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="1032.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">ANNOTATIONS_PACKAGE: String</text>
-  <text x="1032.0" y="2304.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">SIMPLE_NAMES: Set&lt;String&gt;</text>
-  <text x="1032.0" y="2319.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">trees: Trees</text>
-  <text x="1032.0" y="2334.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">spelledOut: SpelledOutValues</text>
-  <text x="1032.0" y="2349.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">reported: int</text>
-  <text x="1032.0" y="2364.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">outsideValues: int</text>
-  <text x="1032.0" y="2379.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+1 more)</text>
-  <line x1="1024.0" y1="2393.0" x2="1204.0" y2="2393.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="1032.0" y="2406.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">simpleNames(): Set&lt;String&gt;</text>
-  <text x="1032.0" y="2421.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">bySimpleName(): Map&lt;String,Clas…</text>
-  <text x="1032.0" y="2436.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">forEnv(ProcessingEnvironment): …</text>
-  <text x="1032.0" y="2451.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">warningsReported(): int</text>
-  <text x="1032.0" y="2466.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">valuesFromOutsideTheRound(): int</text>
-  <text x="1032.0" y="2481.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">noop(): MethodBodyGuardrailScan…</text>
-  <text x="1032.0" y="2496.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+2 more)</text>
+  <rect class="node-rect" x="1224.0" y="2232.0" width="180.0" height="280.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
+  <text class="node-label" x="1314.0" y="2254.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">MethodBodyGuardrailScanner</text>
+  <line x1="1224.0" y1="2276.0" x2="1404.0" y2="2276.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="1232.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">ANNOTATIONS_PACKAGE: String</text>
+  <text x="1232.0" y="2304.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">SIMPLE_NAMES: Set&lt;String&gt;</text>
+  <text x="1232.0" y="2319.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">trees: Trees</text>
+  <text x="1232.0" y="2334.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">spelledOut: SpelledOutValues</text>
+  <text x="1232.0" y="2349.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">reported: int</text>
+  <text x="1232.0" y="2364.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">outsideValues: int</text>
+  <text x="1232.0" y="2379.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+1 more)</text>
+  <line x1="1224.0" y1="2393.0" x2="1404.0" y2="2393.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="1232.0" y="2406.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">simpleNames(): Set&lt;String&gt;</text>
+  <text x="1232.0" y="2421.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">bySimpleName(): Map&lt;String,Clas…</text>
+  <text x="1232.0" y="2436.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">forEnv(ProcessingEnvironment): …</text>
+  <text x="1232.0" y="2451.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">warningsReported(): int</text>
+  <text x="1232.0" y="2466.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">valuesFromOutsideTheRound(): int</text>
+  <text x="1232.0" y="2481.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">noop(): MethodBodyGuardrailScan…</text>
+  <text x="1232.0" y="2496.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+2 more)</text>
 </g>
 <g id="ModuleIdentity">
   <title>ModuleIdentity [CLASS]</title>
@@ -2298,18 +2298,16 @@ text { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe
 </g>
 <g id="ElementNaming">
   <title>ElementNaming [CLASS]</title>
-  <rect class="node-rect" x="1024.0" y="1692.0" width="180.0" height="190.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
+  <rect class="node-rect" x="1024.0" y="1692.0" width="180.0" height="162.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
   <text class="node-label" x="1114.0" y="1714.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">ElementNaming</text>
   <line x1="1024.0" y1="1736.0" x2="1204.0" y2="1736.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="1032.0" y="1749.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">KOTLIN_FILE_FACADE: int</text>
-  <line x1="1024.0" y1="1763.0" x2="1204.0" y2="1763.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="1032.0" y="1776.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">owningElement(Element): Element</text>
-  <text x="1032.0" y="1791.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">fileStem(Element): String</text>
-  <text x="1032.0" y="1806.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">outermostType(Element): TypeEle…</text>
-  <text x="1032.0" y="1821.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">sourceFileName(TypeElement, Str…</text>
-  <text x="1032.0" y="1836.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">isKotlinStub(TypeElement): bool…</text>
-  <text x="1032.0" y="1851.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">kotlinMetadataKind(TypeElement)…</text>
-  <text x="1032.0" y="1866.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+9 more)</text>
+  <text x="1032.0" y="1749.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">owningElement(Element): Element</text>
+  <text x="1032.0" y="1764.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">fileStem(Element): String</text>
+  <text x="1032.0" y="1779.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">outermostType(Element): TypeEle…</text>
+  <text x="1032.0" y="1794.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">granularQName(Element): String</text>
+  <text x="1032.0" y="1809.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">granularQName(String): String</text>
+  <text x="1032.0" y="1824.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">qualifiedName(Element): String</text>
+  <text x="1032.0" y="1839.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+5 more)</text>
 </g>
 <g id="ElementSignature">
   <title>ElementSignature [CLASS]</title>
@@ -2638,19 +2636,19 @@ text { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe
 </g>
 <g id="SpelledOutValues">
   <title>SpelledOutValues [CLASS]</title>
-  <rect class="node-rect" x="1224.0" y="2232.0" width="180.0" height="205.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
-  <text class="node-label" x="1314.0" y="2254.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">SpelledOutValues</text>
-  <line x1="1224.0" y1="2276.0" x2="1404.0" y2="2276.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="1232.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">sourceTexts: Map&lt;Path,String&gt;</text>
-  <text x="1232.0" y="2304.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">notSpelledOut: int</text>
-  <line x1="1224.0" y1="2318.0" x2="1404.0" y2="2318.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="1232.0" y="2331.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">count(RoundEnvironment, RoundSo…</text>
-  <text x="1232.0" y="2346.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">countExplicitValues(Element, Ty…</text>
-  <text x="1232.0" y="2361.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">countUseSiteValues(RoundEnviron…</text>
-  <text x="1232.0" y="2376.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">spelledOutInTheRound(Object, El…</text>
-  <text x="1232.0" y="2391.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">allSpelledOut(List&lt;?&gt;, Element,…</text>
-  <text x="1232.0" y="2406.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">isTokenPrimitive(Object): boole…</text>
-  <text x="1232.0" y="2421.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+8 more)</text>
+  <rect class="node-rect" x="1424.0" y="2232.0" width="180.0" height="205.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
+  <text class="node-label" x="1514.0" y="2254.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">SpelledOutValues</text>
+  <line x1="1424.0" y1="2276.0" x2="1604.0" y2="2276.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="1432.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">sourceTexts: Map&lt;Path,String&gt;</text>
+  <text x="1432.0" y="2304.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">notSpelledOut: int</text>
+  <line x1="1424.0" y1="2318.0" x2="1604.0" y2="2318.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="1432.0" y="2331.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">count(RoundEnvironment, RoundSo…</text>
+  <text x="1432.0" y="2346.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">countExplicitValues(Element, Ty…</text>
+  <text x="1432.0" y="2361.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">countUseSiteValues(RoundEnviron…</text>
+  <text x="1432.0" y="2376.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">spelledOutInTheRound(Object, El…</text>
+  <text x="1432.0" y="2391.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">allSpelledOut(List&lt;?&gt;, Element,…</text>
+  <text x="1432.0" y="2406.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">isTokenPrimitive(Object): boole…</text>
+  <text x="1432.0" y="2421.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+16 more)</text>
 </g>
 <g id="Class">
   <title>Class [CLASS]</title>
@@ -2971,6 +2969,18 @@ text { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe
   <text x="232.0" y="2301.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">kindOf(Path): String</text>
   <text x="232.0" y="2316.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+6 more)</text>
 </g>
+<g id="SourceFileName">
+  <title>SourceFileName [CLASS]</title>
+  <rect class="node-rect" x="424.0" y="2142.0" width="180.0" height="145.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
+  <text class="node-label" x="514.0" y="2164.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">SourceFileName</text>
+  <line x1="424.0" y1="2186.0" x2="604.0" y2="2186.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="432.0" y="2199.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">KOTLIN_FILE_FACADE: int</text>
+  <line x1="424.0" y1="2213.0" x2="604.0" y2="2213.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="432.0" y="2226.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">of(TypeElement, String): String</text>
+  <text x="432.0" y="2241.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">isKotlinStub(TypeElement): bool…</text>
+  <text x="432.0" y="2256.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">kotlinMetadataKind(TypeElement)…</text>
+  <text x="432.0" y="2271.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">isGroovy(TypeElement): boolean</text>
+</g>
 <g id="Source">
   <title>Source [CLASS]</title>
   <rect class="node-rect" x="212.0" y="192.0" width="180.0" height="86.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
@@ -2978,122 +2988,122 @@ text { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe
 </g>
 <g id="StubSourceNames">
   <title>StubSourceNames [CLASS]</title>
-  <rect class="node-rect" x="424.0" y="2142.0" width="180.0" height="280.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
-  <text class="node-label" x="514.0" y="2164.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">StubSourceNames</text>
-  <line x1="424.0" y1="2186.0" x2="604.0" y2="2186.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="432.0" y="2199.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">GRADLE_GROOVY_STUB_DIR: String</text>
-  <text x="432.0" y="2214.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">GMAVENPLUS_STUB_DIR: String</text>
-  <text x="432.0" y="2229.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">GENERATED_SOURCES: String</text>
-  <text x="432.0" y="2244.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">MAX_BYTES: int</text>
-  <text x="432.0" y="2259.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">STREAM_MAGIC: int</text>
-  <text x="432.0" y="2274.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">STREAM_VERSION: int</text>
-  <text x="432.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+3 more)</text>
-  <line x1="424.0" y1="2303.0" x2="604.0" y2="2303.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="432.0" y="2316.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">kaptMetadataOf(Path): Path</text>
-  <text x="432.0" y="2331.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">kotlinFileName(Path, String): S…</text>
-  <text x="432.0" y="2346.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">groovyFileName(Path, String): S…</text>
-  <text x="432.0" y="2361.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">codeOf(Path): String</text>
-  <text x="432.0" y="2376.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">groovySourceDir(Path): Path</text>
-  <text x="432.0" y="2391.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">sourceDir(Path, int, String, in…</text>
-  <text x="432.0" y="2406.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+4 more)</text>
+  <rect class="node-rect" x="624.0" y="2142.0" width="180.0" height="280.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
+  <text class="node-label" x="714.0" y="2164.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">StubSourceNames</text>
+  <line x1="624.0" y1="2186.0" x2="804.0" y2="2186.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="632.0" y="2199.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">GRADLE_GROOVY_STUB_DIR: String</text>
+  <text x="632.0" y="2214.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">GMAVENPLUS_STUB_DIR: String</text>
+  <text x="632.0" y="2229.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">GENERATED_SOURCES: String</text>
+  <text x="632.0" y="2244.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">MAX_BYTES: int</text>
+  <text x="632.0" y="2259.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">STREAM_MAGIC: int</text>
+  <text x="632.0" y="2274.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">STREAM_VERSION: int</text>
+  <text x="632.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+3 more)</text>
+  <line x1="624.0" y1="2303.0" x2="804.0" y2="2303.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="632.0" y="2316.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">kaptMetadataOf(Path): Path</text>
+  <text x="632.0" y="2331.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">kotlinFileName(Path, String): S…</text>
+  <text x="632.0" y="2346.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">groovyFileName(Path, String): S…</text>
+  <text x="632.0" y="2361.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">codeOf(Path): String</text>
+  <text x="632.0" y="2376.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">groovySourceDir(Path): Path</text>
+  <text x="632.0" y="2391.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">sourceDir(Path, int, String, in…</text>
+  <text x="632.0" y="2406.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+4 more)</text>
 </g>
 <g id="SubMarkers">
   <title>SubMarkers [CLASS]</title>
-  <rect class="node-rect" x="624.0" y="2142.0" width="180.0" height="86.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
-  <text class="node-label" x="714.0" y="2185.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">SubMarkers</text>
+  <rect class="node-rect" x="824.0" y="2142.0" width="180.0" height="86.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
+  <text class="node-label" x="914.0" y="2185.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">SubMarkers</text>
 </g>
 <g id="SupersededRegions">
   <title>SupersededRegions [CLASS]</title>
-  <rect class="node-rect" x="824.0" y="2142.0" width="180.0" height="162.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
-  <text class="node-label" x="914.0" y="2164.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">SupersededRegions</text>
-  <line x1="824.0" y1="2186.0" x2="1004.0" y2="2186.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="832.0" y="2199.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">among(Collection&lt;Region&gt;): Set&lt;…</text>
-  <text x="832.0" y="2214.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">coveredByTheirDescendants(Colle…</text>
-  <text x="832.0" y="2229.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">yieldsToAFresherRelative(Region…</text>
-  <text x="832.0" y="2244.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">outranks(Region, Region): boole…</text>
-  <text x="832.0" y="2259.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">yieldsOnSamePath(String, String…</text>
-  <text x="832.0" y="2274.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">isRootRegionId(String): boolean</text>
-  <text x="832.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+1 more)</text>
+  <rect class="node-rect" x="1024.0" y="2142.0" width="180.0" height="162.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
+  <text class="node-label" x="1114.0" y="2164.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">SupersededRegions</text>
+  <line x1="1024.0" y1="2186.0" x2="1204.0" y2="2186.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="1032.0" y="2199.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">among(Collection&lt;Region&gt;): Set&lt;…</text>
+  <text x="1032.0" y="2214.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">coveredByTheirDescendants(Colle…</text>
+  <text x="1032.0" y="2229.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">yieldsToAFresherRelative(Region…</text>
+  <text x="1032.0" y="2244.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">outranks(Region, Region): boole…</text>
+  <text x="1032.0" y="2259.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">yieldsOnSamePath(String, String…</text>
+  <text x="1032.0" y="2274.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">isRootRegionId(String): boolean</text>
+  <text x="1032.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+1 more)</text>
 </g>
 <g id="TomlValueSpans">
   <title>TomlValueSpans [CLASS]</title>
-  <rect class="node-rect" x="1024.0" y="2142.0" width="180.0" height="190.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
-  <text class="node-label" x="1114.0" y="2164.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">TomlValueSpans</text>
-  <line x1="1024.0" y1="2186.0" x2="1204.0" y2="2186.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="1032.0" y="2199.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">TABLES: String</text>
-  <text x="1032.0" y="2214.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">KEY_LINE: Pattern</text>
-  <text x="1032.0" y="2229.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">DOTTED_KEY_LINE: Pattern</text>
-  <text x="1032.0" y="2244.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">OPEN: String</text>
-  <text x="1032.0" y="2259.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">QUOTES: String</text>
-  <line x1="1024.0" y1="2273.0" x2="1204.0" y2="2273.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="1032.0" y="2286.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">bodyFrom(String): String</text>
-  <text x="1032.0" y="2301.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">merge(String, String): Outcome</text>
-  <text x="1032.0" y="2316.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">closingQuotes(String, int): int</text>
+  <rect class="node-rect" x="1224.0" y="2142.0" width="180.0" height="190.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
+  <text class="node-label" x="1314.0" y="2164.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">TomlValueSpans</text>
+  <line x1="1224.0" y1="2186.0" x2="1404.0" y2="2186.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="1232.0" y="2199.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">TABLES: String</text>
+  <text x="1232.0" y="2214.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">KEY_LINE: Pattern</text>
+  <text x="1232.0" y="2229.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">DOTTED_KEY_LINE: Pattern</text>
+  <text x="1232.0" y="2244.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">OPEN: String</text>
+  <text x="1232.0" y="2259.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">QUOTES: String</text>
+  <line x1="1224.0" y1="2273.0" x2="1404.0" y2="2273.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="1232.0" y="2286.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">bodyFrom(String): String</text>
+  <text x="1232.0" y="2301.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">merge(String, String): Outcome</text>
+  <text x="1232.0" y="2316.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">closingQuotes(String, int): int</text>
 </g>
 <g id="TransitiveManifest">
   <title>TransitiveManifest [CLASS]</title>
-  <rect class="node-rect" x="1224.0" y="2142.0" width="180.0" height="250.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
-  <text class="node-label" x="1314.0" y="2164.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">TransitiveManifest</text>
-  <line x1="1224.0" y1="2186.0" x2="1404.0" y2="2186.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="1232.0" y="2199.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">RESOURCE_PACKAGE: String</text>
-  <text x="1232.0" y="2214.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">RESOURCE_SUFFIX: String</text>
-  <text x="1232.0" y="2229.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">FORMAT_VERSION: int</text>
-  <text x="1232.0" y="2244.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">SAFETY_ANNOTATIONS: Set&lt;Class&lt;?…</text>
-  <text x="1232.0" y="2259.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">SAFETY_LABELS: Set&lt;String&gt;</text>
-  <line x1="1224.0" y1="2273.0" x2="1404.0" y2="2273.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="1232.0" y="2286.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">resourceNameFor(String): String</text>
-  <text x="1232.0" y="2301.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">tierOf(String): TransitiveRule.…</text>
-  <text x="1232.0" y="2316.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">membersOf(Annotation): Map&lt;Stri…</text>
-  <text x="1232.0" y="2331.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">equalsDefault(Method, Object): …</text>
-  <text x="1232.0" y="2346.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">render(Object): String</text>
-  <text x="1232.0" y="2361.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">toJson(String, String, List&lt;Tra…</text>
-  <text x="1232.0" y="2376.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+1 more)</text>
+  <rect class="node-rect" x="1424.0" y="2142.0" width="180.0" height="250.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
+  <text class="node-label" x="1514.0" y="2164.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">TransitiveManifest</text>
+  <line x1="1424.0" y1="2186.0" x2="1604.0" y2="2186.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="1432.0" y="2199.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">RESOURCE_PACKAGE: String</text>
+  <text x="1432.0" y="2214.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">RESOURCE_SUFFIX: String</text>
+  <text x="1432.0" y="2229.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">FORMAT_VERSION: int</text>
+  <text x="1432.0" y="2244.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">SAFETY_ANNOTATIONS: Set&lt;Class&lt;?…</text>
+  <text x="1432.0" y="2259.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">SAFETY_LABELS: Set&lt;String&gt;</text>
+  <line x1="1424.0" y1="2273.0" x2="1604.0" y2="2273.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="1432.0" y="2286.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">resourceNameFor(String): String</text>
+  <text x="1432.0" y="2301.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">tierOf(String): TransitiveRule.…</text>
+  <text x="1432.0" y="2316.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">membersOf(Annotation): Map&lt;Stri…</text>
+  <text x="1432.0" y="2331.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">equalsDefault(Method, Object): …</text>
+  <text x="1432.0" y="2346.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">render(Object): String</text>
+  <text x="1432.0" y="2361.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">toJson(String, String, List&lt;Tra…</text>
+  <text x="1432.0" y="2376.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">…(+1 more)</text>
 </g>
 <g id="TransitiveManifestWriter">
   <title>TransitiveManifestWriter [CLASS]</title>
-  <rect class="node-rect" x="1424.0" y="2142.0" width="180.0" height="145.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
-  <text class="node-label" x="1514.0" y="2164.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">TransitiveManifestWriter</text>
-  <line x1="1424.0" y1="2186.0" x2="1604.0" y2="2186.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="1432.0" y="2199.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">MARKER_FILE: String</text>
-  <line x1="1424.0" y1="2213.0" x2="1604.0" y2="2213.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="1432.0" y="2226.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">optedIn(Path): boolean</text>
-  <text x="1432.0" y="2241.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">originFrom(Path): String</text>
-  <text x="1432.0" y="2256.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">rulesByPackage(GuardrailModel, …</text>
-  <text x="1432.0" y="2271.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">emit(Filer, GuardrailModel, Str…</text>
+  <rect class="node-rect" x="24.0" y="2232.0" width="180.0" height="145.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
+  <text class="node-label" x="114.0" y="2254.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">TransitiveManifestWriter</text>
+  <line x1="24.0" y1="2276.0" x2="204.0" y2="2276.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="32.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">MARKER_FILE: String</text>
+  <line x1="24.0" y1="2303.0" x2="204.0" y2="2303.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="32.0" y="2316.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">optedIn(Path): boolean</text>
+  <text x="32.0" y="2331.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">originFrom(Path): String</text>
+  <text x="32.0" y="2346.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">rulesByPackage(GuardrailModel, …</text>
+  <text x="32.0" y="2361.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">emit(Filer, GuardrailModel, Str…</text>
 </g>
 <g id="TypeAnnotationText">
   <title>TypeAnnotationText [CLASS]</title>
-  <rect class="node-rect" x="24.0" y="2232.0" width="180.0" height="132.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
-  <text class="node-label" x="114.0" y="2254.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">TypeAnnotationText</text>
-  <line x1="24.0" y1="2276.0" x2="204.0" y2="2276.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="32.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">strip(String): String</text>
-  <text x="32.0" y="2304.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">skipAnnotation(String, int): int</text>
-  <text x="32.0" y="2319.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">isAnnotationNameChar(char): boo…</text>
-  <text x="32.0" y="2334.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">skipParenthesisedArgs(String, i…</text>
-  <text x="32.0" y="2349.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">skipQuotedLiteral(String, int, …</text>
+  <rect class="node-rect" x="224.0" y="2232.0" width="180.0" height="132.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
+  <text class="node-label" x="314.0" y="2254.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">TypeAnnotationText</text>
+  <line x1="224.0" y1="2276.0" x2="404.0" y2="2276.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="232.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">strip(String): String</text>
+  <text x="232.0" y="2304.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">skipAnnotation(String, int): int</text>
+  <text x="232.0" y="2319.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">isAnnotationNameChar(char): boo…</text>
+  <text x="232.0" y="2334.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">skipParenthesisedArgs(String, i…</text>
+  <text x="232.0" y="2349.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">skipQuotedLiteral(String, int, …</text>
 </g>
 <g id="Uncommented">
   <title>Uncommented [CLASS]</title>
-  <rect class="node-rect" x="224.0" y="2232.0" width="180.0" height="86.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
-  <text class="node-label" x="314.0" y="2275.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">Uncommented</text>
+  <rect class="node-rect" x="424.0" y="2232.0" width="180.0" height="86.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
+  <text class="node-label" x="514.0" y="2275.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">Uncommented</text>
 </g>
 <g id="UnpairedSurrogates">
   <title>UnpairedSurrogates [CLASS]</title>
-  <rect class="node-rect" x="424.0" y="2232.0" width="180.0" height="87.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
-  <text class="node-label" x="514.0" y="2254.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">UnpairedSurrogates</text>
-  <line x1="424.0" y1="2276.0" x2="604.0" y2="2276.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="432.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">firstIn(CharSequence): int</text>
-  <text x="432.0" y="2304.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">replaced(String): String</text>
+  <rect class="node-rect" x="624.0" y="2232.0" width="180.0" height="87.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
+  <text class="node-label" x="714.0" y="2254.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">UnpairedSurrogates</text>
+  <line x1="624.0" y1="2276.0" x2="804.0" y2="2276.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="632.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">firstIn(CharSequence): int</text>
+  <text x="632.0" y="2304.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">replaced(String): String</text>
 </g>
 <g id="UseSiteAnnotationValues">
   <title>UseSiteAnnotationValues [INTERFACE]</title>
-  <rect class="node-rect" x="624.0" y="2232.0" width="180.0" height="100.0" rx="6.0" fill="url(#grad-INTERFACE)" stroke="#1d4ed8" stroke-width="1.8" filter="url(#nodeShadow)"/>
-  <text class="node-label" x="714.0" y="2248.7" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#1d4ed8" font-style="italic">«interface»</text>
-  <text class="node-label" x="714.0" y="2263.7" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">UseSiteAnnotationValues</text>
-  <line x1="624.0" y1="2276.0" x2="804.0" y2="2276.0" stroke="#1d4ed8" stroke-width="0.8" opacity="0.4"/>
-  <text x="632.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">NAMED: Object</text>
-  <line x1="624.0" y1="2303.0" x2="804.0" y2="2303.0" stroke="#1d4ed8" stroke-width="0.8" opacity="0.4"/>
-  <text x="632.0" y="2316.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">useSiteValues(String): Map&lt;Stri…</text>
+  <rect class="node-rect" x="824.0" y="2232.0" width="180.0" height="100.0" rx="6.0" fill="url(#grad-INTERFACE)" stroke="#1d4ed8" stroke-width="1.8" filter="url(#nodeShadow)"/>
+  <text class="node-label" x="914.0" y="2248.7" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#1d4ed8" font-style="italic">«interface»</text>
+  <text class="node-label" x="914.0" y="2263.7" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">UseSiteAnnotationValues</text>
+  <line x1="824.0" y1="2276.0" x2="1004.0" y2="2276.0" stroke="#1d4ed8" stroke-width="0.8" opacity="0.4"/>
+  <text x="832.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">NAMED: Object</text>
+  <line x1="824.0" y1="2303.0" x2="1004.0" y2="2303.0" stroke="#1d4ed8" stroke-width="0.8" opacity="0.4"/>
+  <text x="832.0" y="2316.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">useSiteValues(String): Map&lt;Stri…</text>
 </g>
 <g id="ArchitectureRule">
   <title>ArchitectureRule [CLASS]</title>
@@ -3268,15 +3278,15 @@ text { font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe
 </g>
 <g id="WritePlan">
   <title>WritePlan [CLASS]</title>
-  <rect class="node-rect" x="824.0" y="2232.0" width="180.0" height="145.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
-  <text class="node-label" x="914.0" y="2254.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">WritePlan</text>
-  <line x1="824.0" y1="2276.0" x2="1004.0" y2="2276.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="832.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">writes: List&lt;Write&gt;</text>
-  <text x="832.0" y="2304.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">unmapped: List&lt;String&gt;</text>
-  <line x1="824.0" y1="2318.0" x2="1004.0" y2="2318.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
-  <text x="832.0" y="2331.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">of(Map&lt;String,String&gt;, Map&lt;Stri…</text>
-  <text x="832.0" y="2346.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">writes(): List&lt;Write&gt;</text>
-  <text x="832.0" y="2361.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">unmapped(): List&lt;String&gt;</text>
+  <rect class="node-rect" x="1024.0" y="2232.0" width="180.0" height="145.0" rx="6.0" fill="url(#grad-CLASS)" stroke="#374151" stroke-width="1.8" filter="url(#nodeShadow)"/>
+  <text class="node-label" x="1114.0" y="2254.0" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-size="13" font-weight="bold" fill="#1f2937">WritePlan</text>
+  <line x1="1024.0" y1="2276.0" x2="1204.0" y2="2276.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="1032.0" y="2289.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">writes: List&lt;Write&gt;</text>
+  <text x="1032.0" y="2304.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">unmapped: List&lt;String&gt;</text>
+  <line x1="1024.0" y1="2318.0" x2="1204.0" y2="2318.0" stroke="#374151" stroke-width="0.8" opacity="0.4"/>
+  <text x="1032.0" y="2331.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">of(Map&lt;String,String&gt;, Map&lt;Stri…</text>
+  <text x="1032.0" y="2346.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">writes(): List&lt;Write&gt;</text>
+  <text x="1032.0" y="2361.5" font-family="sans-serif" font-size="10" fill="#374151" dominant-baseline="central">unmapped(): List&lt;String&gt;</text>
 </g>
 <g id="Write">
   <title>Write [CLASS]</title>
