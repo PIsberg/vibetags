@@ -126,4 +126,50 @@ class EscapeTest {
             Escape.tomlMultiline("Enforce the following VibeTags guardrails."));
         assertEquals("Map<String, Object> is fine here", Escape.tomlMultiline("Map<String, Object> is fine here"));
     }
+
+    // ---------------------------------------------------------------- yaml()
+
+    @Test
+    void yaml_nullAndEmptyReturnedUnchanged() {
+        assertNull(Escape.yaml(null));
+        assertEquals("", Escape.yaml(""));
+    }
+
+    @Test
+    void yaml_escapesTheQuoteAndTheBackslash() {
+        assertEquals("say \\\"hi\\\"", Escape.yaml("say \"hi\""));
+        assertEquals("back\\\\slash", Escape.yaml("back\\slash"));
+    }
+
+    @Test
+    void yaml_escapesLineBreaksTabsAndEveryNonPrintableCharacter() {
+        assertEquals("\\n", Escape.yaml("\n"));
+        assertEquals("\\r", Escape.yaml("\r"));
+        assertEquals("\\t", Escape.yaml("\t"));
+        assertEquals("\\u0000", Escape.yaml(ch(0x00)));
+        assertEquals("\\u001f", Escape.yaml(ch(0x1f)));
+        assertEquals("\\u007f", Escape.yaml(ch(0x7f)));    // DEL: not printable in YAML
+        assertEquals("\\u0085", Escape.yaml(ch(0x85)));    // NEL: a line break to YAML 1.1
+        assertEquals("\\u009f", Escape.yaml(ch(0x9f)));    // last C1 control
+        assertEquals("\\u2028", Escape.yaml(ch(0x2028)));  // line separator
+        assertEquals("\\u2029", Escape.yaml(ch(0x2029)));  // paragraph separator
+        assertEquals("\\ufeff", Escape.yaml(ch(0xfeff)));  // byte order mark
+    }
+
+    @Test
+    void yaml_passesOrdinaryTextThroughIncludingYamlPunctuation() {
+        assertEquals("AI rules for role web", Escape.yaml("AI rules for role web"));
+        assertEquals("**/{api,web}/*.{java,kt}: # [x] 'y' & z", Escape.yaml("**/{api,web}/*.{java,kt}: # [x] 'y' & z"));
+        assertEquals(ch(0xa0) + "é" + ch(0xd83d) + ch(0xde00),
+            Escape.yaml(ch(0xa0) + "é" + ch(0xd83d) + ch(0xde00)));
+    }
+
+    @Test
+    void yaml_aDoubleQuotedScalarOfTheEscapedValueParsesBackToTheOriginal() {
+        for (String s : new String[] {"say \"hi\"", "back\\slash", "\\\"", "a\nb\tc",
+                ch(0x07) + ch(0x7f) + ch(0x85) + ch(0x2028) + ch(0xfeff), "end\\", "\"\"\""}) {
+            Object parsed = new org.yaml.snakeyaml.Yaml().load("v: \"" + Escape.yaml(s) + "\"");
+            assertEquals(java.util.Map.of("v", s), parsed, s);
+        }
+    }
 }

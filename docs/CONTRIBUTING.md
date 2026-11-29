@@ -116,7 +116,7 @@ not run.
 Two files govern what SpotBugs says in `vibetags`:
 
 - `vibetags/findsecbugs-taint-config.txt` declares the escapers (`Escape.xml`, `Escape.json`,
-  `Escape.tomlMultiline`, `CommonFormatterHelper.claudeReason`) as sanitizers, so escaped
+  `Escape.yaml`, `Escape.tomlMultiline`, `CommonFormatterHelper.claudeReason`) as sanitizers, so escaped
   interpolation is not reported. The format is one `class/Name.method(sig)ret:SAFE` per line and
   **comments are not supported** — a `#` line aborts the analysis with `Line format is not 'type
   signature:config info'` (blank lines are fine). Rename or move one of those methods and the entry
