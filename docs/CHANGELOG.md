@@ -60,6 +60,15 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **The working-tree file facts moved out of `PartialRoundDetector` into `SourceTrees`.** The source
+  root of a compiled file, its package, whether a file names the annotation package, the package a
+  file declares, and which directories are build output or generated sources were ten static
+  helpers and three constants. They touched none of the detector's state, and `ModuleRootResolver`
+  called into the detector for two of them. The detector goes from 717 to 513 lines. Its two
+  load-bearing conditions in `unreadAnnotatedSources` are unchanged. `SourceTreesTest` pinned the
+  root and package rules against the detector first, then the formerly private helpers after the
+  move (51 tests with the package-line cases); six deliberate breaks each turned it red.
+
 - **The source-file naming rules moved out of `ElementNaming` into `SourceFileName`.**
   `sourceFileName`, `isKotlinStub` and the kapt and Groovy stub markers they read are now
   `SourceFileName.of` and `SourceFileName.isKotlinStub`; `AnnotationCollector` calls them directly and

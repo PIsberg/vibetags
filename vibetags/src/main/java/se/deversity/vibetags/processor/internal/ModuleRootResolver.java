@@ -102,8 +102,8 @@ public final class ModuleRootResolver {
         if (sourceDir == null) {
             return;
         }
-        Path sourceRoot = PartialRoundDetector.sourceRootOf(
-            file, PartialRoundDetector.packageNameOf(sources.elements(), element));
+        Path sourceRoot = SourceTrees.sourceRootOf(
+            file, SourceTrees.packageNameOf(sources.elements(), element));
         String sourceSet = sourceSetOf(moduleRoot, sourceRoot != null ? sourceRoot : sourceDir);
         if (sourceSet != null) {
             sourceSets.add(sourceSet);
