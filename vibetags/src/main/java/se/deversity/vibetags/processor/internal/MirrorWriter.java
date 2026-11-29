@@ -70,7 +70,7 @@ public final class MirrorWriter {
      * As above, for one source set of the module.
      *
      * @param sourceSetSuffix {@code ""} for the primary source set, otherwise the
-     *        {@code __<sourceSet>} suffix {@code ModuleSidecar.scopedModuleId} gives a sidecar id.
+     *        {@code __<sourceSet>} suffix {@code ModuleIds.scopedModuleId} gives a sidecar id.
      *        The test round of a module writes and cleans up under its own namespace,
      *        {@code mirrored-<id>__test-}, because a namespace keyed on the module alone had each
      *        round delete what the other had mirrored: the target's rules flapped between the two
@@ -101,7 +101,7 @@ public final class MirrorWriter {
             return;
         }
 
-        String region = regionId != null ? regionId : ModuleSidecar.computeModuleId(moduleRoot, vibetagsRoot);
+        String region = regionId != null ? regionId : ModuleIds.computeModuleId(moduleRoot, vibetagsRoot);
         String moduleId = region + sourceSetSuffix;
         Set<String> shadowing = shadowingPrefixes(vibetagsRoot, region);
         int written = 0;
@@ -168,7 +168,7 @@ public final class MirrorWriter {
         Set<String> prefixes = new LinkedHashSet<>();
         String extended = regionId + "-";
         for (Path dir : moduleDirectories(root)) {
-            String id = ModuleSidecar.computeModuleId(dir, root);
+            String id = ModuleIds.computeModuleId(dir, root);
             if (id.startsWith(extended)) {
                 prefixes.add(MIRROR_PREFIX + id);
             }

@@ -46,7 +46,7 @@ public final class ModuleOutputWriter {
      */
     static String sourceSetSuffix(@Nullable String regionId, @Nullable String moduleId) {
         if (regionId == null || moduleId == null
-                || !moduleId.startsWith(regionId + ModuleSidecar.SOURCE_SET_SEPARATOR)) {
+                || !moduleId.startsWith(regionId + ModuleIds.SOURCE_SET_SEPARATOR)) {
             return "";
         }
         return moduleId.substring(regionId.length());

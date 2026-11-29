@@ -25,6 +25,7 @@ import se.deversity.vibetags.processor.internal.HandAuthoredYamlKeyWarner;
 import se.deversity.vibetags.processor.internal.RuleFileLengthWarner;
 import se.deversity.vibetags.processor.internal.MirrorConfig;
 import se.deversity.vibetags.processor.internal.ModuleIdentity;
+import se.deversity.vibetags.processor.internal.ModuleIds;
 import se.deversity.vibetags.processor.internal.ModuleRootResolver;
 import se.deversity.vibetags.processor.internal.ModuleOutputWriter;
 import se.deversity.vibetags.processor.internal.ModuleSidecar;
@@ -431,7 +432,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         // layout with no build file above the sources. Named so it reads next to -Avibetags.root.
         String moduleOption = options.get("vibetags.module");
         this.moduleIdOverride = (moduleOption != null && !moduleOption.isBlank())
-            ? ModuleSidecar.sanitizeId(moduleOption.trim()) : null;
+            ? ModuleIds.sanitizeId(moduleOption.trim()) : null;
     }
 
     private void configureLogging(Map<String, String> options, Messager messager) {
@@ -1190,7 +1191,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
      */
     private String currentRegionId() {
         return moduleIdOverride != null
-            ? moduleIdOverride : ModuleSidecar.computeModuleId(compilationRoot(), root);
+            ? moduleIdOverride : ModuleIds.computeModuleId(compilationRoot(), root);
     }
 
     /**
@@ -1238,7 +1239,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
     /** The sidecar id for this compilation: the region plus its source set. */
     private String currentModuleId() {
         String sourceSet = moduleIdentity != null ? moduleIdentity.sourceSet() : ModuleIdentity.MAIN;
-        return ModuleSidecar.scopedModuleId(currentRegionId(), sourceSet);
+        return ModuleIds.scopedModuleId(currentRegionId(), sourceSet);
     }
 
     /**
@@ -1915,7 +1916,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
             : Set.of();
         // Role/topic routing for granular files (.vibetags-roles); null when absent → per-class.
         return new RoundTargets(serviceFiles, activeServices, compilationRoot,
-            currentRegionId(), currentModuleId(), ModuleSidecar.computeModulePath(compilationRoot, root),
+            currentRegionId(), currentModuleId(), ModuleIds.computeModulePath(compilationRoot, root),
             moduleServiceFiles, moduleActiveServices,
             RoleConfig.load(root), nestedModule ? RoleConfig.load(compilationRoot) : null);
     }
@@ -2052,7 +2053,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
      */
     private void warnAboutModuleIdCollision() {
         identityDiagnostics(VibeTagsLogger.currentFor(root)).warnAboutIdCollision(
-            currentModuleId(), ModuleSidecar.computeModulePath(compilationRoot(), root));
+            currentModuleId(), ModuleIds.computeModulePath(compilationRoot(), root));
     }
 
     /** The source set this compilation compiles; {@code main} until a round has resolved it. */

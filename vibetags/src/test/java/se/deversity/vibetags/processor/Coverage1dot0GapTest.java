@@ -16,6 +16,7 @@ import se.deversity.vibetags.annotations.AIIdempotent;
 import se.deversity.vibetags.annotations.AIFeatureFlag;
 import se.deversity.vibetags.processor.internal.AnnotationCollector;
 import se.deversity.vibetags.processor.internal.GuardrailContentBuilder;
+import se.deversity.vibetags.processor.internal.ModuleIds;
 import se.deversity.vibetags.processor.internal.ModuleSidecar;
 import se.deversity.vibetags.processor.internal.WriteCache;
 import se.deversity.vibetags.processor.internal.content.Platform;
@@ -417,14 +418,14 @@ class Coverage1dot0GapTest {
     @Test
     void moduleSidecar_computeModuleId_equalPaths_returnsRoot() {
         Path root = Paths.get("/project/root");
-        assertEquals("_root_", ModuleSidecar.computeModuleId(root, root));
+        assertEquals("_root_", ModuleIds.computeModuleId(root, root));
     }
 
     @Test
     void moduleSidecar_computeModuleId_subPath_returnsRelative() {
         Path root = Paths.get("/project/root");
         Path child = root.resolve("module-graph");
-        assertEquals("module-graph", ModuleSidecar.computeModuleId(child, root));
+        assertEquals("module-graph", ModuleIds.computeModuleId(child, root));
     }
 
     @Test
@@ -432,7 +433,7 @@ class Coverage1dot0GapTest {
         // compilationRoot is NOT under vibetagsRoot — relative path starts with ".."
         Path vibetagsRoot = Paths.get("/project/root");
         Path outOfTree = Paths.get("/other/path");
-        String id = ModuleSidecar.computeModuleId(outOfTree, vibetagsRoot);
+        String id = ModuleIds.computeModuleId(outOfTree, vibetagsRoot);
         // Must not start with ".." and must be a non-empty valid filename fragment
         assertFalse(id.startsWith(".."), "Out-of-tree id must not start with '..'");
         assertFalse(id.isEmpty(), "Out-of-tree id must not be empty");
@@ -441,14 +442,14 @@ class Coverage1dot0GapTest {
     @Test
     void moduleSidecar_computeModulePath_equalPaths_returnsEmpty() {
         Path root = Paths.get("/project/root");
-        assertEquals("", ModuleSidecar.computeModulePath(root, root));
+        assertEquals("", ModuleIds.computeModulePath(root, root));
     }
 
     @Test
     void moduleSidecar_computeModulePath_subPath_returnsRelative() {
         Path root = Paths.get("/project/root");
         Path child = root.resolve("module-a");
-        assertEquals("module-a", ModuleSidecar.computeModulePath(child, root));
+        assertEquals("module-a", ModuleIds.computeModulePath(child, root));
     }
 
     @Test
@@ -457,7 +458,7 @@ class Coverage1dot0GapTest {
         // Must return "" so readAll() skips the stale-dir check
         Path vibetagsRoot = Paths.get("/project/root");
         Path outOfTree = Paths.get("/other/path");
-        assertEquals("", ModuleSidecar.computeModulePath(outOfTree, vibetagsRoot),
+        assertEquals("", ModuleIds.computeModulePath(outOfTree, vibetagsRoot),
             "computeModulePath for out-of-tree path must return empty string");
     }
 
@@ -465,13 +466,13 @@ class Coverage1dot0GapTest {
     void moduleSidecar_computeModuleId_dotRelPath_returnsRoot() {
         // When relativize gives "." (same dir) the method must return "_root_"
         Path p = Paths.get("/some/dir");
-        assertEquals("_root_", ModuleSidecar.computeModuleId(p, p));
+        assertEquals("_root_", ModuleIds.computeModuleId(p, p));
     }
 
     @Test
     void moduleSidecar_computeModulePath_dotRelPath_returnsEmpty() {
         Path p = Paths.get("/some/dir");
-        assertEquals("", ModuleSidecar.computeModulePath(p, p));
+        assertEquals("", ModuleIds.computeModulePath(p, p));
     }
 
     @Test

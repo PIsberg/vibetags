@@ -158,8 +158,8 @@ class ModuleSidecarMisreadSourceSetTest {
     }
 
     private static void save(Path root, String moduleId, List<String> sourceRoots, long mtime) throws IOException {
-        String region = moduleId.contains(ModuleSidecar.SOURCE_SET_SEPARATOR)
-            ? moduleId.substring(0, moduleId.indexOf(ModuleSidecar.SOURCE_SET_SEPARATOR)) : moduleId;
+        String region = moduleId.contains(ModuleIds.SOURCE_SET_SEPARATOR)
+            ? moduleId.substring(0, moduleId.indexOf(ModuleIds.SOURCE_SET_SEPARATOR)) : moduleId;
         ModuleSidecar sidecar = new ModuleSidecar(moduleId, region, region);
         sidecar.putBody("claude", "guardrails of " + moduleId);
         sidecar.setSourceRoots(sourceRoots);
