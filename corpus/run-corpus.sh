@@ -579,7 +579,7 @@ if [ "$status" -eq 0 ]; then
   echo "OK: $repos_run repositories, $total_visited members audited."
   echo "    VibeTags changed no exit code, added no diagnostic, and wrote no file."
   echo "    $total_annotated member(s) differ from javac by a type-use annotation only, which is"
-  echo "    deliberate (ElementNaming.typeString): the identity is the signature, not its"
+  echo "    deliberate (JavacSignature.typeString): the identity is the signature, not its"
   echo "    annotations. Every other member renders exactly as javac renders it."
 fi
 exit "$status"

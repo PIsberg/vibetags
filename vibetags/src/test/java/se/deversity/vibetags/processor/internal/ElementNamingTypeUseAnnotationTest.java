@@ -42,6 +42,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * rule filename, so adding a {@code @Nullable} in any of these places must not move it. Every
  * expected value is written out, and for each the test also checks that javac's own rendering
  * does carry the annotation, so a case cannot pass because the fixture lost it.
+ *
+ * <p>Written before the signature rendering moved out of {@code ElementNaming} into
+ * {@code JavacSignature}, and green on both sides of the move.
  */
 @DisplayName("Type-use annotations stay out of an element's identity in every position")
 class ElementNamingTypeUseAnnotationTest {
@@ -74,11 +77,17 @@ class ElementNamingTypeUseAnnotationTest {
             public void primitive(@Tag int a, @Tag("(") long b) {}
             public <@Tag T> void declaredTypeParameter(@Tag T t, List<@Tag T> ts) {}
             public void outerArguments(Outer<@Tag String>.@Tag Inner<@Tag Integer> x) {}
+            public void grandOuter(Outer<String>.Middle.Leaf.Tip x) {}
 
             public static class Inner {}
 
             public static class Outer<T> {
                 public class Inner<U> {}
+                public class Middle {
+                    public class Leaf {
+                        public class Tip {}
+                    }
+                }
             }
         }
         """;
@@ -103,7 +112,7 @@ class ElementNamingTypeUseAnnotationTest {
             task.setProcessors(List.of(new Collector()));
             assertTrue(task.call(), "the fixture failed to compile");
         }
-        assertTrue(RENDERINGS.size() >= 13, "the fixture lost members: " + RENDERINGS.keySet());
+        assertTrue(RENDERINGS.size() >= 14, "the fixture lost members: " + RENDERINGS.keySet());
     }
 
     @ParameterizedTest(name = "{0}")
@@ -132,11 +141,32 @@ class ElementNamingTypeUseAnnotationTest {
         assertEquals(expected, rendering[1]);
     }
 
+    /**
+     * Not an annotation case: a type three levels inside a parameterised one, where neither level
+     * between has arguments of its own. javac still writes the outer arguments, so the derivation
+     * has to look past every level in between, not only the nearest. Compared with javac's
+     * rendering itself.
+     */
+    @Test
+    @DisplayName("a type three levels inside a parameterised type keeps the outer arguments, as javac does")
+    void aTypeThreeLevelsInsideAParameterisedOneKeepsTheOuterArguments() {
+        String[] rendering = RENDERINGS.get("grandOuter");
+        assertEquals("fixture.Typed.grandOuter(fixture.Typed.Outer<java.lang.String>.Middle.Leaf.Tip)", rendering[0]);
+        assertEquals(rendering[0], rendering[1]);
+    }
+
     @Test
     @DisplayName("the rule filename stem of an annotated member is the unannotated one's")
     void theGranularStemIgnoresTheAnnotation() {
         assertEquals("fixture-Typed-typeArguments-java-util-Map-java-lang-String-java-util-List-java-lang-Integer---",
             ElementNaming.granularQName(RENDERINGS.get("typeArguments")[1]));
+    }
+
+    @Test
+    @DisplayName("the path is the enclosing type and the signature, for every member")
+    void thePathIsTheOwnerAndTheSignature() {
+        RENDERINGS.forEach((member, rendering) ->
+            assertEquals("fixture.Typed." + rendering[3], rendering[1], member));
     }
 
     @Test
@@ -147,7 +177,7 @@ class ElementNamingTypeUseAnnotationTest {
             RENDERINGS.get("declaredTypeParameter")[2]);
     }
 
-    /** Records javac's rendering, the derived path and the display name of every executable member. */
+    /** Records javac's rendering, the derived path, the display name and the signature of every executable member. */
     @SupportedAnnotationTypes("*")
     private static final class Collector extends AbstractProcessor {
         @Override
@@ -163,7 +193,8 @@ class ElementNamingTypeUseAnnotationTest {
                     if (kind == ElementKind.METHOD || kind == ElementKind.CONSTRUCTOR) {
                         String key = kind == ElementKind.CONSTRUCTOR ? "Typed" : member.getSimpleName().toString();
                         RENDERINGS.put(key, new String[] {
-                            root + "." + member, ElementNaming.elementPath(member), ElementNaming.elementDisplayName(member)});
+                            root + "." + member, ElementNaming.elementPath(member),
+                            ElementNaming.elementDisplayName(member), JavacSignature.of(member)});
                     }
                 }
             }

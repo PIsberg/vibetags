@@ -25,7 +25,8 @@ import static org.mockito.Mockito.when;
  * intersection, a kind a newer language adds) is rendered with {@code toString()} and its
  * annotations are taken back off by a hand-written scan. A character too many leaks an annotation
  * into {@code .vibetags-locks} and a rule filename; a character too few drops part of the type.
- * Every case asserts the exact result, through the public {@code elementPath}.
+ * Every case asserts the exact result, through the public {@code elementPath} (written before the
+ * scan moved to {@code TypeAnnotationText}) and directly.
  */
 @DisplayName("Stripping annotations from a type rendered by toString()")
 class TypeAnnotationStripTest {
@@ -62,6 +63,13 @@ class TypeAnnotationStripTest {
     @DisplayName("through elementPath")
     void throughElementPath(String description, String rendered, String expected) {
         assertEquals("com.example.Host.validate(" + expected + ")", ElementNaming.elementPath(methodTaking(rendered)));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("renderings")
+    @DisplayName("directly")
+    void directly(String description, String rendered, String expected) {
+        assertEquals(expected, TypeAnnotationText.strip(rendered));
     }
 
     /** {@code com.example.Host.validate(X)}, with X a type that only {@code toString()} can render. */

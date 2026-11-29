@@ -307,7 +307,7 @@ class ElementNamingUnitTest {
 
     @Test
     void elementPath_fallbackTypeWithAnnotationContainingClosingParenInStringOrNestedParens_stripsWholeAnnotation() {
-        // Issue #1204: when a type falls through to stripAnnotations(type.toString()), a ')' inside
+        // Issue #1204: when a type falls through to TypeAnnotationText.strip(type.toString()), a ')' inside
         // a string literal, a char literal, or nested annotation parentheses must not end the
         // annotation argument list early and leak the tail into the element's identity.
         Element enclosing = mock(Element.class);

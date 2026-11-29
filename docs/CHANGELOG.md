@@ -60,6 +60,17 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **A member's signature and the annotation strip moved out of `ElementNaming` into
+  `JavacSignature` and `TypeAnnotationText`.** Rendering a signature the way javac does and taking
+  type-use annotations off a `toString()` fallback were two pure clusters sharing nothing with the
+  rest of the class but `qualifiedName` and `simpleNameOf`. `ElementNaming` keeps the public
+  helpers and goes from 520 to 260 lines. Identities are unchanged: `ElementNamingTypeUseAnnotationTest`
+  (a `TYPE_USE` annotation in 13 positions, each identity exact) and `TypeAnnotationStripTest` (23
+  exact strips) came first and passed on the old code. Of eight deliberate breaks of the moved code,
+  seven turned them or `ElementNamingFormatParityTest` red at once; the eighth, a dropped recursion
+  that only matters for a type three levels inside a parameterised one, survived until that case was
+  added.
+
 - **The granular format table moved out of `GranularRulesWriter` into `GranularFormat` and
   `CommaFreeGlobs`.** The 16 services' extensions, front-matter builders and headings, and the brace
   expansion that keeps a comma-splitting reader from cutting a glob in two (#685, #696), were the

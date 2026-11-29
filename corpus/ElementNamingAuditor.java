@@ -100,7 +100,7 @@ public final class ElementNamingAuditor extends AbstractProcessor {
             // The one divergence VibeTags intends. javac renders an annotated parameter as
             // java.lang.@org.jspecify.annotations.Nullable String; ElementNaming drops the
             // annotation, because this string is the element's identity and a @Nullable coming
-            // or going must not rename a rule file or break a lock match. See ElementNaming's
+            // or going must not rename a rule file or break a lock match. See JavacSignature's
             // typeString javadoc. Counted rather than ignored, so the corpus can show that the
             // difference is real and bounded rather than silently tolerated.
             annotated++;
