@@ -113,6 +113,9 @@ public final class PartialRoundDetector {
     /** The keyword a package declaration starts with, trailing space included. */
     private static final String PACKAGE_KEYWORD = "package ";
 
+    /** The stem of the file that declares a package's annotations. */
+    private static final String PACKAGE_INFO = "package-info";
+
     private final Set<Path> compiledFiles = new LinkedHashSet<>();
     private final Set<Path> sourceRoots = new LinkedHashSet<>();
 
@@ -498,6 +501,9 @@ public final class PartialRoundDetector {
             return false;
         }
         String stem = fileName.substring(0, fileName.length() - ".java".length());
+        if (stem.equals(PACKAGE_INFO)) {
+            return declaresAMissingPackage(file, missing);
+        }
         if (!tokens.containsAll(List.of(ElementNaming.granularQName(stem).split("-")))
                 || !namesTheAnnotations(file)) {
             return false;
@@ -513,6 +519,21 @@ public final class PartialRoundDetector {
     }
 
     /**
+     * Whether {@code file}, a {@code package-info.java}, names the annotation package and declares a
+     * package whose id is missing. A package's id is the package itself ({@code com-extra}), which
+     * the file name {@code package-info} never matches, so the walk by name above never found one
+     * and the package's rule file was swept although it was still annotated (#1261). Only the
+     * package's own id counts: its types are declared in their own files.
+     */
+    private static boolean declaresAMissingPackage(Path file, Set<String> missing) {
+        if (!namesTheAnnotations(file)) {
+            return false;
+        }
+        String pkg = packageDeclaredIn(file);
+        return pkg != null && !pkg.isEmpty() && missing.contains(ElementNaming.granularQName(pkg));
+    }
+
+    /**
      * The package {@code file} declares: the name on its first {@code package} line, empty when an
      * {@code import} or the end of the file comes first (the default package), {@code null} when it
      * cannot be read. Read as ISO-8859-1 for the reason {@link #namesTheAnnotations(Path)} gives.
@@ -521,7 +542,7 @@ public final class PartialRoundDetector {
         try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.ISO_8859_1)) {
             String line;
             while ((line = reader.readLine()) != null) {
-                String trimmed = line.trim();
+                String trimmed = afterLeadingAnnotations(line.trim());
                 if (trimmed.startsWith(PACKAGE_KEYWORD)) {
                     int end = trimmed.indexOf(';');
                     String declared = end < 0 ? trimmed.substring(PACKAGE_KEYWORD.length())
@@ -536,6 +557,61 @@ public final class PartialRoundDetector {
             return null;
         }
         return "";
+    }
+
+    /**
+     * {@code line} past any annotations it starts with, so {@code @AIContext(focus = "x") package p;}
+     * in a {@code package-info.java} reads as the {@code package} line it is (#1261). Only a line that
+     * starts with {@code @} is touched, and the scan stops at the first token that is not an
+     * annotation: a {@code package} word in a comment or a string is never reached.
+     */
+    static String afterLeadingAnnotations(String line) {
+        int i = 0;
+        while (i < line.length() && line.charAt(i) == '@') {
+            i++;
+            while (i < line.length() && (Character.isJavaIdentifierPart(line.charAt(i)) || line.charAt(i) == '.')) {
+                i++;
+            }
+            i = skipSpaces(line, i);
+            if (i < line.length() && line.charAt(i) == '(') {
+                i = skipArguments(line, i);
+            }
+            i = skipSpaces(line, i);
+        }
+        return line.substring(i);
+    }
+
+    /** The index after the balanced parentheses opening at {@code open}, skipping string and char literals. */
+    private static int skipArguments(String line, int open) {
+        int depth = 0;
+        int i = open;
+        while (i < line.length()) {
+            char c = line.charAt(i);
+            if (c == '"' || c == '\'') {
+                int close = line.indexOf(c, i + 1);
+                while (close > 0 && line.charAt(close - 1) == '\\') {
+                    close = line.indexOf(c, close + 1);
+                }
+                if (close < 0) {
+                    return line.length();
+                }
+                i = close;
+            } else if (c == '(') {
+                depth++;
+            } else if (c == ')' && --depth == 0) {
+                return i + 1;
+            }
+            i++;
+        }
+        return line.length();
+    }
+
+    private static int skipSpaces(String line, int from) {
+        int i = from;
+        while (i < line.length() && Character.isWhitespace(line.charAt(i))) {
+            i++;
+        }
+        return i;
     }
 
     /**

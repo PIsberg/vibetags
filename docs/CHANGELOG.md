@@ -383,6 +383,19 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Fixed
 
+- **An incremental round keeps the rule file of an annotated `package-info.java` in a source root it
+  did not compile (#1261).** For a missing element that the module's own sidecar recorded, the walk
+  added for #1060 looks for the uncompiled file that declares it, matching the file's name against
+  the element's id. A package's id (`com-extra`) never matches `package-info`, so a package-level
+  guardrail in `src/main/extra` read as deleted, and a round that compiled only `src/main/java`
+  swept its rule file without a warning. A `package-info.java` that names the annotations is now
+  matched by the package it declares, and its `package` line is read past leading annotations, so
+  `@AIContext(focus = "x") package com.extra;` on one line counts too. One deleted, or left on disk
+  without its guardrail, still has its rule file retired. Both layouts failed first in
+  `PartialRoundGuardrailLossTest`. One of four breaks of the fix survived (dropping the
+  names-the-annotations check); the case of a `package-info.java` that lost its guardrail was then
+  added and catches it.
+
 - **Without the Tree API, an unrelated literal no longer vouches for a dependency constant (#1257).**
   On ECJ and under `vibetags-ksp`, whether a guardrail value comes from outside the round is read
   from the source text, and a string counted as spelled out if its literal appeared anywhere in
