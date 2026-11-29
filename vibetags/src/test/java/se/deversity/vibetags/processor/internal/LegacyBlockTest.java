@@ -5,7 +5,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The pre-marker upgrade: what survives when a legacy VibeTags block is stripped from a file before
@@ -21,7 +23,48 @@ class LegacyBlockTest {
     private static final String XML = "<project_guardrails>\n  <locked_files></locked_files>\n</project_guardrails>\n";
 
     private static String strip(String before) {
-        return new GuardrailFileWriter(HEADER + "\n", null, null).stripLegacyVibeTagsBlock(before);
+        return new LegacyBlock(HEADER + "\n").strip(before);
+    }
+
+    @Test
+    @DisplayName("the writer's public method answers the same as the block")
+    void theWritersDelegateAgrees() {
+        String text = "Above.\n" + COMMENTED + "\n" + XML + "Below.\n";
+        assertEquals(strip(text), new GuardrailFileWriter(HEADER + "\n", null, null).stripLegacyVibeTagsBlock(text));
+    }
+
+    @Nested
+    @DisplayName("hasHeaderLine")
+    class HasHeaderLine {
+
+        private final LegacyBlock block = new LegacyBlock(HEADER + "\n");
+
+        @Test
+        void theBareHeaderOnItsOwnLineCounts() {
+            assertTrue(block.hasHeaderLine("intro\n" + HEADER + "\nbody\n"));
+        }
+
+        @Test
+        void theCommentedHeaderOnItsOwnLineCounts() {
+            assertTrue(block.hasHeaderLine(COMMENTED + "\n" + XML));
+        }
+
+        @Test
+        void aQuotedHeaderDoesNotCount() {
+            assertFalse(block.hasHeaderLine("They wrote " + HEADER + " here.\n"));
+            assertFalse(block.hasHeaderLine("See " + COMMENTED + " here.\n"));
+        }
+
+        @Test
+        void noHeaderDoesNotCount() {
+            assertFalse(block.hasHeaderLine("# My rules\n"));
+            assertFalse(block.hasHeaderLine(""));
+        }
+
+        @Test
+        void theHeaderIsTrimmedOnceAtConstruction() {
+            assertTrue(new LegacyBlock("  " + HEADER + "\n\n").hasHeaderLine(HEADER + "\n"));
+        }
     }
 
     @Nested
