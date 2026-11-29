@@ -396,9 +396,9 @@ owner matching a role (first-match, config order — glob matched against the pa
 the type's source file name, `com/x/Invoice.kt`, a nested type as its outer type's file, or exact FQN) is grouped into one human-named file `<role>.<ext>` with the role's globs in the
 platform frontmatter; owners matching no role keep their per-class file (non-lossy). Loaded at the
 root in `generateFiles()`/`checkFiles()` and per module in `ModuleOutputWriter`; the config's
-`contentHash()` is folded into the fingerprint set so edits regenerate. The 12 per-platform
-frontmatter shapes are unified in `GranularRulesWriter.GranularFormat` — the single-glob (per-class,
-roles-off) path stays byte-for-byte identical.
+`contentHash()` is folded into the fingerprint set so edits regenerate. The front matter of all 16
+granular services is defined in `GranularFormat` (with the comma-free glob expansion in
+`CommaFreeGlobs`) — the single-glob (per-class, roles-off) path stays byte-for-byte identical.
 
 A role file spans several owners, so it is rendered in `GranularSections` *qualified* mode: organised
 by topic with fully-qualified element headings, and with each section's shared rule sentence hoisted
