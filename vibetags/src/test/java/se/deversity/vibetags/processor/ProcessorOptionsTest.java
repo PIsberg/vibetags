@@ -1,5 +1,7 @@
 package se.deversity.vibetags.processor;
 
+import se.deversity.vibetags.processor.internal.ProcessorOptions;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -35,7 +37,7 @@ class ProcessorOptionsTest {
     class BooleanOption {
 
         private boolean read(Map<String, String> options, boolean defaultValue) {
-            return AIGuardrailProcessor.booleanOption(options, "vibetags.check", defaultValue, messager);
+            return ProcessorOptions.bool(options, "vibetags.check", defaultValue, messager);
         }
 
         @Test
@@ -80,7 +82,7 @@ class ProcessorOptionsTest {
     class PathOption {
 
         private Path read(Map<String, String> options) {
-            return AIGuardrailProcessor.pathOption(options, "vibetags.root", messager);
+            return ProcessorOptions.path(options, "vibetags.root", messager);
         }
 
         @Test
@@ -106,6 +108,51 @@ class ProcessorOptionsTest {
                 warning);
             assertTrue(warning.endsWith("); option ignored."), warning);
             assertTrue(warning.chars().allMatch(c -> c >= 0x20), warning);
+        }
+    }
+
+    @Nested
+    @DisplayName("a non-negative integer option")
+    class NonNegativeIntOption {
+
+        private int read(Map<String, String> options) {
+            return ProcessorOptions.nonNegativeInt(options, "vibetags.manifest.max", messager);
+        }
+
+        @Test
+        void anAbsentOrBlankOptionIsNoLimit() {
+            assertEquals(0, read(Map.of()));
+            assertEquals(0, read(Map.of("vibetags.manifest.max", " ")));
+            assertEquals(List.of(), messager.all);
+        }
+
+        @Test
+        void aNumberIsReadStripped() {
+            assertEquals(5, read(Map.of("vibetags.manifest.max", "5")));
+            assertEquals(7, read(Map.of("vibetags.manifest.max", " 7 ")));
+            assertEquals(List.of(), messager.all);
+        }
+
+        @Test
+        void aNegativeNumberIsNoLimitWithoutAWarning() {
+            assertEquals(0, read(Map.of("vibetags.manifest.max", "-3")));
+            assertEquals(List.of(), messager.all);
+        }
+
+        @Test
+        void aValueThatIsNotAnIntWarnsWithTheRawValueAndIsNoLimit() {
+            assertEquals(0, read(Map.of("vibetags.manifest.max", "ten")));
+            assertEquals(0, read(Map.of("vibetags.manifest.max", "99999999999")));
+            assertEquals(List.of(
+                "WARNING VibeTags: -Avibetags.manifest.max is not a number ('ten'); no limit applied.",
+                "WARNING VibeTags: -Avibetags.manifest.max is not a number ('99999999999'); no limit applied."),
+                messager.all);
+        }
+
+        @Test
+        void theWarningNamesTheKeyItWasReadFrom() {
+            assertEquals(0, ProcessorOptions.nonNegativeInt(Map.of("x.y", "z"), "x.y", messager));
+            assertEquals(List.of("WARNING VibeTags: -Ax.y is not a number ('z'); no limit applied."), messager.all);
         }
     }
 
