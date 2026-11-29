@@ -60,6 +60,16 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **The write staging moved out of `GuardrailFileWriter` into `StagedFile`.** `stageAndMove`,
+  `moveIntoAbsent`, `AppearedDuringWrite` and the POSIX mode rule (#871) put bytes on disk: a temp
+  file in the target's directory, given the mode the target should keep, then moved over it, refusing
+  a file that appeared after the write found none (#1087). They used none of the writer's state.
+  Names and behaviour are unchanged. `GuardrailFileWriter` goes from 1428 to 1334 lines.
+  `GuardrailFileWriterStagingTest` (9) came first and passed on the old code on Windows and on Linux
+  (WSL), then `StagedFileTest` (8). Seven deliberate breaks each turned one red, three of them
+  POSIX-only and run on Linux. Swapping the group and others read bits passed the three existing
+  #871 cases and was caught only by the new ones.
+
 - **The lean root's index pointer moved out of `ModuleSidecar` into `IndexPointer`.** The text a
   root opted into `.vibetags-root-index` writes in place of a module's embedded body, and the scan
   of the module's own opt-in files it is judged from, were `buildIndexPointer` and four helpers
