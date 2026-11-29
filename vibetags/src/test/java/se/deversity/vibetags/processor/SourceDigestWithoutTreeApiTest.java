@@ -81,6 +81,39 @@ class SourceDigestWithoutTreeApiTest {
     }
 
     /**
+     * A dependency constant whose value also appears as an unrelated literal in the round (#1257).
+     * The text fallback used to accept the literal anywhere, so {@code return "billing"} vouched for
+     * {@code Reasons.LEDGER}, the next build was skipped, and {@code CLAUDE.md} kept the old reason
+     * after the constant changed. A literal now vouches only where a source could have given it to
+     * the annotation: after an assignment, as an annotation's argument, or in a brace initializer.
+     */
+    @Test
+    void anUnrelatedLiteralWithTheSameValueDoesNotVouchForADependencyConstant() throws IOException {
+        ProcessorTestHarness h = project("""
+            package com.example;
+
+            import se.deversity.vibetags.annotations.AILocked;
+
+            @AILocked(reason = com.lib.Reasons.LEDGER)
+            public class Ledger {
+                String auditNote() {
+                    return "billing";
+                }
+            }
+            """);
+        String[] classpath = {"-classpath", System.getProperty("java.class.path")
+            + File.pathSeparator + compileReasons("billing")};
+        compile(h, classpath);
+        assertTrue(read("CLAUDE.md").contains("billing"), "precondition:\n" + read("CLAUDE.md"));
+        compileReasons("settlement");
+
+        String second = notes(compile(h, classpath));
+
+        assertFalse(second.contains(EARLY_EXIT), "the constant changed behind the digest:\n" + second);
+        assertTrue(read("CLAUDE.md").contains("settlement"), read("CLAUDE.md"));
+    }
+
+    /**
      * The guard above must not cost the exit where the source spells every value out, and it shows
      * the exit is reachable without the Tree API at all, which is what makes the case above real.
      */

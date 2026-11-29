@@ -177,7 +177,9 @@ Beyond what the generated section below describes:
   because the early exit would vouch for a value it never read. Without the Tree API (ECJ,
   `vibetags-ksp`) the count comes from `SpelledOutValues`, which reads the round's source text: a
   string counts unless its Java literal is in the round, a number or boolean unless it is there as
-  a whole token (#1062). A coincidental literal still vouches for a dependency constant (#1257)
+  a whole token (#1062), and only where a source could give it to an annotation: after an
+  assignment, as an annotation's argument, or in an array. A literal returned, passed to a call or
+  compared does not vouch for a dependency constant of the same value (#1257)
 - `GuardrailModel` — sorts every bucket by `TaggedElement.path()` when it snapshots. Load-bearing:
   `getElementsAnnotatedWith` returns a `Set` with no specified iteration order, so preserving the
   order the collector received makes generated output and the `BuildFingerprint` depend on which

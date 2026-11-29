@@ -119,11 +119,11 @@ final class SpelledOutValues {
         }
         if (value instanceof String text) {
             String literal = javaLiteral(text);
-            return appearsInTheRound(source -> containsText(source, literal), element, roots, sources);
+            return appearsInTheRound(source -> givenAsText(source, literal), element, roots, sources);
         }
         if (isTokenPrimitive(value)) {
             String token = String.valueOf(value);
-            return appearsInTheRound(source -> containsToken(source, token), element, roots, sources);
+            return appearsInTheRound(source -> givenAsToken(source, token), element, roots, sources);
         }
         return false;
     }
@@ -211,33 +211,156 @@ final class SpelledOutValues {
         return text != null && found.test(text);
     }
 
-    /** Whether {@code text} contains {@code token} anywhere: how a string's Java literal is found. */
-    static boolean containsText(@Nullable String text, String token) {
-        return text != null && !token.isEmpty() && text.contains(token);
+    /**
+     * Whether {@code text} gives {@code literal}, a string's Java literal, as a value somewhere: an
+     * occurrence at a place {@link #givenAt} accepts. An occurrence that starts at an escaped quote,
+     * inside a longer literal, follows a backslash, which no accepted place does. How a string value
+     * is found.
+     */
+    static boolean givenAsText(@Nullable String text, String literal) {
+        if (text == null || literal.isEmpty()) {
+            return false;
+        }
+        for (int at = text.indexOf(literal); at >= 0; at = text.indexOf(literal, at + 1)) {
+            if (givenAt(text, at)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
-     * Whether {@code text} contains {@code token} where it is not part of a longer identifier or
-     * number ({@code 9} is not found in {@code 90}): how a number or boolean is found.
+     * Whether {@code text} gives {@code token} as a value somewhere: where it is not part of a longer
+     * identifier or number ({@code 9} is not found in {@code 90}), at a place {@link #givenAt}
+     * accepts. How a number or boolean is found.
      */
-    static boolean containsToken(@Nullable String text, String token) {
+    static boolean givenAsToken(@Nullable String text, String token) {
         if (text == null || token.isEmpty()) {
             return false;
         }
-        int from = 0;
-        while (true) {
-            int at = text.indexOf(token, from);
-            if (at < 0) {
-                return false;
-            }
+        for (int at = text.indexOf(token); at >= 0; at = text.indexOf(token, at + 1)) {
             int end = at + token.length();
             boolean before = at == 0 || !Character.isJavaIdentifierPart(text.charAt(at - 1));
             boolean after = end >= text.length() || !Character.isJavaIdentifierPart(text.charAt(end));
-            if (before && after) {
+            if (before && after && givenAt(text, at)) {
                 return true;
             }
-            from = at + 1;
         }
+        return false;
+    }
+
+    /**
+     * Whether a value starting at {@code at} sits where a source could give it to an annotation:
+     * after an assignment's {@code =} (an attribute, or a constant's initializer), as an
+     * annotation's argument ({@code @Name(...)}), or as an element of an array: a Java brace
+     * initializer, or Kotlin's {@code [...]} and {@code arrayOf(...)}, since {@code vibetags-ksp}
+     * reads Kotlin sources through here too. Anywhere
+     * else, a return, a method call's argument, a comparison or a concatenation, the same text is a
+     * coincidence, and it used to vouch for a dependency constant whose value it happened to equal
+     * (#1257). Still a heuristic over text: a local variable's initializer looks exactly like a
+     * constant's, an index {@code a[2]} looks like a Kotlin array, and a quote inside a comment can
+     * mislead the scan back over a list.
+     */
+    static boolean givenAt(String text, int at) {
+        int i = skipSpaceBack(text, at - 1);
+        if (i < 0) {
+            return false;
+        }
+        return switch (text.charAt(i)) {
+            case '=' -> i == 0 || "=!<>+-*/%&|^".indexOf(text.charAt(i - 1)) < 0;
+            case '{', '[', '(' -> opensAList(text, i);
+            case ',' -> inAnInitializerOrAnnotation(text, i);
+            default -> false;
+        };
+    }
+
+    /** Whether the {@code (} at {@code open} opens an annotation's arguments: {@code @} and a name before it. */
+    private static boolean isAnnotationArgumentList(String text, int open) {
+        int end = skipSpaceBack(text, open - 1);
+        int i = end;
+        while (i >= 0 && (Character.isJavaIdentifierPart(text.charAt(i)) || text.charAt(i) == '.')) {
+            i--;
+        }
+        if (i == end) {
+            return false;
+        }
+        i = skipSpaceBack(text, i);
+        return i >= 0 && text.charAt(i) == '@';
+    }
+
+    /**
+     * Whether the {@code (} at {@code open} follows Kotlin's {@code arrayOf} or a typed variant
+     * ({@code intArrayOf}), the other way a Kotlin annotation argument writes an array.
+     */
+    private static boolean isArrayOf(String text, int open) {
+        int end = skipSpaceBack(text, open - 1);
+        int start = end;
+        while (start >= 0 && Character.isJavaIdentifierPart(text.charAt(start))) {
+            start--;
+        }
+        String name = text.substring(start + 1, end + 1);
+        return name.equals("arrayOf") || name.endsWith("ArrayOf");
+    }
+
+    /**
+     * Whether the {@code ,} at {@code comma} separates the elements of a brace initializer or of an
+     * annotation's arguments: the nearest unclosed bracket before it, skipping quoted literals, is a
+     * {@code {}, a {@code [}, an annotation's {@code (} or an {@code arrayOf(}. A method call's {@code (} says no.
+     */
+    private static boolean inAnInitializerOrAnnotation(String text, int comma) {
+        int depth = 0;
+        int i = comma - 1;
+        while (i >= 0) {
+            char c = text.charAt(i);
+            if ((c == '"' || c == '\'') && !escaped(text, i)) {
+                i = openingQuote(text, i, c) - 1; // an unterminated literal ends the scan: -2
+                continue;
+            }
+            if (c == '(' || c == '[' || c == '{') {
+                if (depth == 0) {
+                    return opensAList(text, i);
+                }
+                depth--;
+            } else if (c == ')' || c == ']' || c == '}') {
+                depth++;
+            }
+            i--;
+        }
+        return false;
+    }
+
+    /** Whether the bracket at {@code open} opens an array or an annotation's arguments, not a call's. */
+    private static boolean opensAList(String text, int open) {
+        char c = text.charAt(open);
+        return c == '{' || c == '['
+            || c == '(' && (isAnnotationArgumentList(text, open) || isArrayOf(text, open));
+    }
+
+    /** The index of the unescaped {@code quote} that opens the literal closed at {@code close}, or -1. */
+    private static int openingQuote(String text, int close, char quote) {
+        for (int i = close - 1; i >= 0; i--) {
+            if (text.charAt(i) == quote && !escaped(text, i)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** Whether the character at {@code at} follows an odd run of backslashes. */
+    private static boolean escaped(String text, int at) {
+        int run = 0;
+        for (int i = at - 1; i >= 0 && text.charAt(i) == '\\'; i--) {
+            run++;
+        }
+        return run % 2 != 0;
+    }
+
+    private static int skipSpaceBack(String text, int from) {
+        int i = from;
+        while (i >= 0 && Character.isWhitespace(text.charAt(i))) {
+            i--;
+        }
+        return i;
     }
 
     /**

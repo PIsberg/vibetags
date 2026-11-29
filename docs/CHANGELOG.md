@@ -375,6 +375,20 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Fixed
 
+- **Without the Tree API, an unrelated literal no longer vouches for a dependency constant (#1257).**
+  On ECJ and under `vibetags-ksp`, whether a guardrail value comes from outside the round is read
+  from the source text, and a string counted as spelled out if its literal appeared anywhere in
+  the round. `@AILocked(reason = Reasons.LEDGER)` beside `return "billing";` therefore recorded a
+  source digest. Once `Reasons.LEDGER` changed, the next build was skipped and `CLAUDE.md` kept
+  `billing`. A value's text now vouches only where a source could give it to an annotation: after
+  an assignment `=` (an attribute or a constant), as an annotation's argument, or in a Java or
+  Kotlin array. A literal that is returned, passed to a call, compared or concatenated no longer
+  does, and numbers and booleans follow the same rule. It is still a heuristic: a local
+  variable's initializer looks like a constant's. `SourceDigestWithoutTreeApiTest` reproduced the
+  stale file and 12 `MethodBodyGuardrailScannerTextFallbackTest` cases failed before the change. Of
+  eight breaks of the new matcher, two survived; they showed two checks that could never decide
+  anything, so both were removed.
+
 - **A `$`, a currency sign or a connector character in a type-use annotation's name no longer
   leaks into an element's identity (#1254).** A parameter type with no structural rendering (an
   intersection, a kind a newer language adds) is read from `toString()` and its annotations are
