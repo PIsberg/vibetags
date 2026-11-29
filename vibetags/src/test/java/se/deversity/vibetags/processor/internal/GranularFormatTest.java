@@ -97,6 +97,26 @@ class GranularFormatTest {
     }
 
     @Test
+    @DisplayName("a quote or backslash is escaped in every double-quoted value, and nowhere else (#1251)")
+    void quotedValuesAreYamlEscaped() {
+        List<String> globs = List.of("**/a\"b.java", "**/c\\d.java");
+        String desc = "role say \"hi\" back\\slash";
+        String escDesc = "role say \\\"hi\\\" back\\\\slash";
+        assertEquals("---\ndescription: \"" + escDesc + "\"\nglobs: **/a\"b.java,**/c\\d.java\nalwaysApply: false\n---\n\n# Rules for X\n\n",
+            BY_KEY.get("cursor_granular").render(desc, "X", globs, ""));
+        assertEquals("---\nalwaysApply: false\nglobs: **/a\"b.java,**/c\\d.java\ndescription: \"" + escDesc + "\"\n---\n\n# Rules for X\n\n",
+            BY_KEY.get("trae_granular").render(desc, "X", globs, ""));
+        assertEquals("---\ndescription: \"" + escDesc + "\"\nglobs: [\"**/a\\\"b.java\", \"**/c\\\\d.java\"]\nalwaysApply: false\n---\n\n# Rules for X\n\n",
+            BY_KEY.get("continue_granular").render(desc, "X", globs, ""));
+        assertEquals("---\npaths: [\"**/a\\\"b.java\", \"**/c\\\\d.java\"]\n---\n\n# Rules for X\n\n",
+            BY_KEY.get("claude_granular").render(desc, "X", globs, ""));
+        assertEquals("---\napplyTo: \"**/a\\\"b.java,**/c\\\\d.java\"\n---\n\n# Copilot Instructions for X\n\n",
+            BY_KEY.get("copilot_granular").render(desc, "X", globs, ""));
+        assertEquals("---\ntrigger: glob\nglobs: **/a\"b.java,**/c\\d.java\n---\n\n# Rules for X\n\n",
+            BY_KEY.get("devin_granular").render(desc, "X", globs, ""));
+    }
+
+    @Test
     void severalGlobsAreJoinedWithCommasOrListedPerPlatform() {
         List<String> globs = List.of("**/A.java", "**/{b,c}/*.java");
         assertEquals("---\napplyTo: \"**/A.java,**/b/*.java,**/c/*.java\"\n---\n\n# Copilot Instructions for X\n\n",

@@ -1,5 +1,6 @@
 package se.deversity.vibetags.processor.internal;
 
+import se.deversity.vibetags.processor.internal.content.Escape;
 import se.deversity.vibetags.processor.internal.content.GranularPairing;
 
 import java.util.List;
@@ -76,14 +77,22 @@ final class GranularFormat {
         return frontmatter.apply(description, globs) + heading.apply(displayName) + body;
     }
 
+    /**
+     * A YAML flow list of double-quoted globs, each escaped (#1251): a glob from
+     * {@code .vibetags-roles} may hold {@code "} or {@code \}.
+     */
     private static String arr(List<String> globs) {
-        return "[\"" + String.join("\", \"", globs) + "\"]";
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < globs.size(); i++) {
+            sb.append(i == 0 ? "\"" : ", \"").append(Escape.yaml(globs.get(i))).append('"');
+        }
+        return sb.append(']').toString();
     }
 
     // YAML-frontmatter builders, keyed by the shape each platform uses. Methods rather than lambdas
     // in constants: the method reference reads the same at the use site and the body gets a name.
     private static String fmDescGlobsApply(String desc, List<String> globs) {
-        return "---\ndescription: \"" + desc + "\"\nglobs: " + arr(globs) + "\nalwaysApply: false\n---\n\n";
+        return "---\ndescription: \"" + Escape.yaml(desc) + "\"\nglobs: " + arr(globs) + "\nalwaysApply: false\n---\n\n";
     }
 
     /**
@@ -96,7 +105,7 @@ final class GranularFormat {
      * globs (#696). The evidence is in docs/PLATFORMS.md, Cursor.
      */
     private static String fmCursor(String desc, List<String> globs) {
-        return "---\ndescription: \"" + desc + "\"\nglobs: " + String.join(",", CommaFreeGlobs.of(globs))
+        return "---\ndescription: \"" + Escape.yaml(desc) + "\"\nglobs: " + String.join(",", CommaFreeGlobs.of(globs))
             + "\nalwaysApply: false\n---\n\n";
     }
 
@@ -108,7 +117,7 @@ final class GranularFormat {
      */
     private static String fmTrae(String desc, List<String> globs) {
         return "---\nalwaysApply: false\nglobs: " + String.join(",", CommaFreeGlobs.of(globs))
-            + "\ndescription: \"" + desc + "\"\n---\n\n";
+            + "\ndescription: \"" + Escape.yaml(desc) + "\"\n---\n\n";
     }
 
     /**
@@ -118,7 +127,7 @@ final class GranularFormat {
      * is not public, so the globs are made comma-free and every comma separates two whole globs.
      */
     private static String fmApplyTo(String desc, List<String> globs) {
-        return "---\napplyTo: \"" + String.join(",", CommaFreeGlobs.of(globs)) + "\"\n---\n\n";
+        return "---\napplyTo: \"" + Escape.yaml(String.join(",", CommaFreeGlobs.of(globs))) + "\"\n---\n\n";
     }
 
     /** No front matter at all — the platform reads the file by path, not by a globs declaration. */
