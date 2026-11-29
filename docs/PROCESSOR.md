@@ -586,7 +586,7 @@ was not compiled and names `se.deversity.vibetags.annotations`. When no such fil
 the module directory of the compiling module's own sidecar is walked, for the elements that sidecar
 recorded, for an uncompiled file that names the package and declares that element's own type: a second source root of the same
 source set (`src/main/extra`, added by build-helper or a Gradle `srcDir`) that the round compiled
-nothing from is found that way (#1060). Another module's sidecar never starts this walk: modules
+nothing from is found that way (#1060). A missing package is declared by its `package-info.java`, which is found by the package it declares rather than by its file name (#1261). Another module's sidecar never starts this walk: modules
 configured from one root build file share a directory, and the walk would find each other's
 sources. For the same reason a module whose directory another module shares walks only the source
 roots it recorded, never the shared directory itself (#1119). Build output, generated-source trees and hidden directories are not walked. The same

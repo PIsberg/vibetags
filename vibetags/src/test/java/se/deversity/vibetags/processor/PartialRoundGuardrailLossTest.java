@@ -233,6 +233,85 @@ class PartialRoundGuardrailLossTest {
     }
 
     /**
+     * The same round for a package-level guardrail (#1261). The walk for a missing element found its
+     * source by file name, and a package's id ({@code com-extra}) never matches the stem
+     * {@code package-info}, so the round was taken for a deletion and the package's rule file was
+     * swept although {@code package-info.java} is still annotated in the root this round did not
+     * compile. Both layouts: the annotation on its own line, and on the {@code package} line.
+     */
+    @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"own line", "same line"})
+    void aRoundThatCompilesOneRootKeepsThePackageGuardrailOfTheOtherRoot(String layout, @TempDir Path root)
+            throws Exception {
+        Files.createDirectories(root.resolve(".claude/rules"));
+        Files.createFile(root.resolve("CLAUDE.md"));
+        Path alpha = write(root, "Alpha", "alpha-routing");
+        Path info = writePackageInfo(root, "src/main/extra", layout.equals("own line") ? NL : " ");
+        compileAll(root, alpha, info);
+        Path packageRule = root.resolve(".claude/rules/com-extra.md");
+        assertTrue(Files.exists(packageRule), "precondition: the package's rule file was written");
+
+        ProcessorTestHarness.awaitFilesystemTick(root);
+        VibeTagsLogger.shutdown();
+        compileSubset(root, alpha);
+
+        assertTrue(Files.exists(packageRule),
+            "com.extra is still annotated in src/main/extra/com/extra/package-info.java, which this round "
+                + "never compiled; its rule file must not be retired");
+    }
+
+    /** The other half of #1261: a package-info.java deleted from that root still has its rule file retired. */
+    @Test
+    void aPackageInfoDeletedFromTheOtherRootStillHasItsRuleFileRetired(@TempDir Path root) throws Exception {
+        Files.createDirectories(root.resolve(".claude/rules"));
+        Files.createFile(root.resolve("CLAUDE.md"));
+        Path alpha = write(root, "Alpha", "alpha-routing");
+        Path info = writePackageInfo(root, "src/main/extra", NL);
+        compileAll(root, alpha, info);
+        Path packageRule = root.resolve(".claude/rules/com-extra.md");
+        assertTrue(Files.exists(packageRule), "precondition: the package's rule file was written");
+
+        Files.delete(info);
+        ProcessorTestHarness.awaitFilesystemTick(root);
+        VibeTagsLogger.shutdown();
+        compileSubset(root, alpha);
+
+        assertFalse(Files.exists(packageRule), "the package's guardrail is gone from disk, so its rule file goes too");
+    }
+
+    /**
+     * A package-info.java that stays on disk but no longer names the annotations has lost its
+     * guardrail, and the package's rule file goes. Without the check that the file names the
+     * annotation package, the walk found it by its package alone and kept the rule for good (#1261).
+     */
+    @Test
+    void aPackageInfoWhoseGuardrailWasRemovedStillHasItsRuleFileRetired(@TempDir Path root) throws Exception {
+        Files.createDirectories(root.resolve(".claude/rules"));
+        Files.createFile(root.resolve("CLAUDE.md"));
+        Path alpha = write(root, "Alpha", "alpha-routing");
+        Path info = writePackageInfo(root, "src/main/extra", NL);
+        compileAll(root, alpha, info);
+        Path packageRule = root.resolve(".claude/rules/com-extra.md");
+        assertTrue(Files.exists(packageRule), "precondition: the package's rule file was written");
+
+        Files.writeString(info, "package com.extra;" + NL, StandardCharsets.UTF_8);
+        ProcessorTestHarness.awaitFilesystemTick(root);
+        VibeTagsLogger.shutdown();
+        compileSubset(root, alpha);
+
+        assertFalse(Files.exists(packageRule), "com.extra carries no guardrail any more, so its rule file goes");
+    }
+
+    /** {@code com.extra}'s package-info.java under {@code sourceRoot}, the annotation then {@code gap} then the package line. */
+    private static Path writePackageInfo(Path root, String sourceRoot, String gap) throws IOException {
+        Path p = root.resolve(sourceRoot + "/com/extra/package-info.java");
+        Files.createDirectories(p.getParent());
+        Files.writeString(p, "@AIContext(focus = " + Q + "extra-routing" + Q + ")" + gap + "package com.extra;" + NL
+            + "import se.deversity.vibetags.annotations.AIContext;" + NL, StandardCharsets.UTF_8);
+        return p;
+    }
+
+    /**
      * The same round with a sidecar written before #1065, which recorded no source roots: then the
      * module directory is all the walk for the missing element has, and it is what finds Beta in
      * the root this round did not compile. No other case needed the directory, because a sidecar
