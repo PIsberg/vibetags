@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+A refactor that changes no output goes under `### Refactored`, between `### Changed` and
+`### Fixed`, so `### Changed` lists only what acts differently in a consumer's build (#1245).
+`ChangelogUnreleasedSectionsTest` checks the Unreleased section's headings and their order.
+
 ## [Unreleased]
 
 ### Added
@@ -31,6 +35,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   methods, recorded in `docs/analysis/2026-11-22-quality-gate-whole-code.md`.
 
 ### Changed
+
+- **Dependabot no longer opens bumps that cannot pass (#1038).** Its Maven entry now ignores the
+  KSP artifacts and `maven-compiler-plugin`, the two pins it can see whose versions are also copied
+  into files it does not edit (the kotlin-ksp example, README snippets, the example poms). Each such
+  bump arrived with `BuildVersionParityTest` red in every Maven and Gradle job until the copies were
+  synced by hand: #1024 and #1092, both `ksp.version`. `tools/bump-dependencies.sh` reports both
+  pins and `tools/sync-version-mirrors.py` writes their copies. The new `DependabotMirroredPinsTest`
+  derives the ignore list from the poms and `version-mirrors.txt`, so a newly mirrored pin fails the
+  build until it is ignored; it was seen failing on the four unignored coordinates before the entries
+  were added. `dependabot-mirrors.yml`, which was to push the synced copies with a GitHub App token,
+  is removed: the App was never created, so on #1092 it ran and pushed nothing.
+- **Dependency bumps (#1055, #1092, #1115, #1124, #1125, #1127 and the rest of the report).** From
+  `tools/bump-dependencies.sh` and the registries, one commit each: logback 1.6.7 -> 1.6.8,
+  async-test-lib 1.14.2 -> 1.14.3, KSP 2.3.13 -> 2.3.14 (its API still declares kotlin-stdlib 2.4.0,
+  so `kotlin-stdlib.version` stays), exec-maven-plugin 3.6.4 -> 3.7.0 (needs Maven 3.9.0, already
+  required), Error Prone 2.52.0 -> 2.53.0, NullAway 0.14.3 -> 0.14.4, Gradle 9.9.1 -> 9.9.2, the
+  publishing Maven 3.10.0 -> 3.10.2 (SHA-512 from apache.org, matched against the archive on Maven
+  Central), Node 24.22.0 -> 26.13.1 (the current LTS), gh-actions-lock 0.4.1 -> 0.5.1,
+  claude-code-action 1.0.276 -> 1.0.286, `@openai/codex` 0.167.1 -> 0.171.0 and
+  `@anthropic-ai/claude-code` 2.1.326 -> 2.1.330. Verified locally on JDK 25 with the full
+  processor suite (`-Pe2e`, 4,429 tests), the KSP front end (47 tests), the BOM, CLI and load-tests
+  builds, `vibetags`'s Gradle build and the kotlin, kotlin-ksp, groovy, scala and basic examples.
+
+### Refactored
 
 - **The module-id helpers moved out of `ModuleSidecar` into `ModuleIds`.** `computeModuleId`,
   `computeModulePath`, `scopedModuleId`, `sanitizeId` and `isUnidentifiableModule` are pure functions
@@ -295,28 +323,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `replace(target, content)` is the one call the sidecar, cache and baseline writes make.
   `ModuleSidecar` goes from 3,160 to 3,014 lines. No change to the files written; the retry tests moved
   unchanged into `AtomicFileReplacerTest`.
-
-- **Dependabot no longer opens bumps that cannot pass (#1038).** Its Maven entry now ignores the
-  KSP artifacts and `maven-compiler-plugin`, the two pins it can see whose versions are also copied
-  into files it does not edit (the kotlin-ksp example, README snippets, the example poms). Each such
-  bump arrived with `BuildVersionParityTest` red in every Maven and Gradle job until the copies were
-  synced by hand: #1024 and #1092, both `ksp.version`. `tools/bump-dependencies.sh` reports both
-  pins and `tools/sync-version-mirrors.py` writes their copies. The new `DependabotMirroredPinsTest`
-  derives the ignore list from the poms and `version-mirrors.txt`, so a newly mirrored pin fails the
-  build until it is ignored; it was seen failing on the four unignored coordinates before the entries
-  were added. `dependabot-mirrors.yml`, which was to push the synced copies with a GitHub App token,
-  is removed: the App was never created, so on #1092 it ran and pushed nothing.
-- **Dependency bumps (#1055, #1092, #1115, #1124, #1125, #1127 and the rest of the report).** From
-  `tools/bump-dependencies.sh` and the registries, one commit each: logback 1.6.7 -> 1.6.8,
-  async-test-lib 1.14.2 -> 1.14.3, KSP 2.3.13 -> 2.3.14 (its API still declares kotlin-stdlib 2.4.0,
-  so `kotlin-stdlib.version` stays), exec-maven-plugin 3.6.4 -> 3.7.0 (needs Maven 3.9.0, already
-  required), Error Prone 2.52.0 -> 2.53.0, NullAway 0.14.3 -> 0.14.4, Gradle 9.9.1 -> 9.9.2, the
-  publishing Maven 3.10.0 -> 3.10.2 (SHA-512 from apache.org, matched against the archive on Maven
-  Central), Node 24.22.0 -> 26.13.1 (the current LTS), gh-actions-lock 0.4.1 -> 0.5.1,
-  claude-code-action 1.0.276 -> 1.0.286, `@openai/codex` 0.167.1 -> 0.171.0 and
-  `@anthropic-ai/claude-code` 2.1.326 -> 2.1.330. Verified locally on JDK 25 with the full
-  processor suite (`-Pe2e`, 4,429 tests), the KSP front end (47 tests), the BOM, CLI and load-tests
-  builds, `vibetags`'s Gradle build and the kotlin, kotlin-ksp, groovy, scala and basic examples.
 
 ### Fixed
 
