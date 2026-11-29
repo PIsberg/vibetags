@@ -182,7 +182,7 @@ class RoleConfigTest {
     @DisplayName("a package and a class of the same name are not one cached answer")
     void kindIsPartOfTheRoleLookup(@TempDir Path dir) throws IOException {
         // roleFor is memoised, because the same element is asked several times per build: twice or
-        // three times by GranularRulesWriter.plan and once per indexed aggregate. A memo keyed only
+        // three times by GranularPlan.of and once per indexed aggregate. A memo keyed only
         // by qualified name would answer this second call with the first call's role, which is the
         // one way memoising here can be wrong, and it would be wrong silently.
         RoleConfig roles = write(dir,

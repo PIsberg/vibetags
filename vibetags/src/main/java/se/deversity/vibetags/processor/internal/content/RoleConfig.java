@@ -129,7 +129,7 @@ public final class RoleConfig {
      * exact name.
      *
      * <p>Cost is roles times globs regex matches per element, and the same element is asked several
-     * times per build — once by {@code GranularRulesWriter.plan}, which itself runs two to three
+     * times per build — once by {@code GranularPlan.of}, which itself runs two to three
      * times, and once per indexed aggregate through {@code GranularIndexSection.scopedPath}.
      * Memoised in {@link #roleMemo} because the answer depends only on this config and the element,
      * both of which are fixed for the life of this object.

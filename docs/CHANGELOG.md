@@ -60,6 +60,15 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **The granular rule plan moved out of `GranularRulesWriter` into `GranularPlan`.** Which rule
+  files a round writes and what each holds (role routing, role files sharing a sanitized stem
+  (#365), stems that differ only in case or not at all (#510), the mirrored prefix and extra globs)
+  was `plan` and nine private helpers and records, none of which wrote anything. `GranularPlan.of`
+  now holds them; the writer writes from it and `contributionsFor` records it, as before. No
+  generated file changes. `GranularRulesWriter` goes from 594 to 383 lines.
+  `GranularRulesPlanTest` (10) came first and passed on the old code, then `GranularPlanTest` (4).
+  Eight deliberate breaks each turned one red.
+
 - **The text of `.vibetags-cache` moved out of `WriteCache` into `WriteCacheFile`.** The format
   version, the header prefixes, `Section` and `Entry`, the writer (`formatCache`, now
   `WriteCacheFile.format`) and the reader (`HeaderReader`, the row and path parsing, now a pure
