@@ -60,6 +60,16 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **The text of `.vibetags-cache` moved out of `WriteCache` into `WriteCacheFile`.** The format
+  version, the header prefixes, `Section` and `Entry`, the writer (`formatCache`, now
+  `WriteCacheFile.format`) and the reader (`HeaderReader`, the row and path parsing, now a pure
+  `WriteCacheFile.read(lines, rootDir)`) are the file's format, which every module of a reactor
+  reads, possibly with another processor version. `WriteCache` keeps loading, merging on flush and
+  every decision, and the file is byte for byte what it was. `WriteCache` goes from 932 to
+  641 lines. `WriteCacheFlushedTextTest` (13) came first and passed on the old code, then
+  `WriteCacheFileTest` (9). Eight deliberate breaks each turned one red. Writing the legacy section
+  after the modules passed every older suite and was caught only by the new ones.
+
 - **The write staging moved out of `GuardrailFileWriter` into `StagedFile`.** `stageAndMove`,
   `moveIntoAbsent`, `AppearedDuringWrite` and the POSIX mode rule (#871) put bytes on disk: a temp
   file in the target's directory, given the mode the target should keep, then moved over it, refusing
