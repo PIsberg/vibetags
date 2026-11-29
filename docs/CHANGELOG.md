@@ -60,6 +60,14 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **A sidecar's recorded geometry moved out of `PartialRoundDetector` into `SidecarGeometry`.**
+  `moduleDirOf`, `sourceSetOf` and `recordedSourceRoots` say where a sidecar's module lives. They
+  read only the sidecar, and `ModuleSidecar` and `ModuleRootResolver` called into the detector for
+  them, so `ModuleSidecar` and the detector depended on each other. Every caller now names
+  `SidecarGeometry`; the names are unchanged and no delegate was kept. The detector goes from 513 to
+  466 lines. `SidecarGeometryTest` (15) came first and passed on the old code; four deliberate
+  breaks each turned it red.
+
 - **The working-tree file facts moved out of `PartialRoundDetector` into `SourceTrees`.** The source
   root of a compiled file, its package, whether a file names the annotation package, the package a
   file declares, and which directories are build output or generated sources were ten static
