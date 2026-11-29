@@ -55,7 +55,12 @@ class TypeAnnotationStripTest {
             Arguments.of("a trailing @", "T@", "T"),
             Arguments.of("an unterminated argument list runs to the end", "T @a.B(x", "T "),
             Arguments.of("an unterminated string runs to the end", "T @a.B(\"x) U", "T "),
-            Arguments.of("an escape as the last character", "T @a.B(\"\\", "T "));
+            Arguments.of("an escape as the last character", "T @a.B(\"\\", "T "),
+            // #1254: every Java identifier character belongs to the name, not only letters and digits.
+            Arguments.of("a $ in the name", "@a.Outer$Inner T", "T"),
+            Arguments.of("a currency sign in the name", "@a.Pound" + (char) 0xA3 + " T", "T"),
+            Arguments.of("a connector character in the name", "@a.Tie" + (char) 0x203F + "Up T", "T"),
+            Arguments.of("a $ in the name before the arguments", "@a.Outer$Inner(1) java.lang.String", "java.lang.String"));
     }
 
     @ParameterizedTest(name = "{0}")

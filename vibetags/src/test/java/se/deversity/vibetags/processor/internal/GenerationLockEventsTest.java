@@ -111,6 +111,34 @@ class GenerationLockEventsTest {
             "WARN generate.lock.skip module=cli reason=timeout detail=waitedMs=100"), events());
     }
 
+    /**
+     * A deadline already passed on the first look at a held gate (#1255). Under load the time
+     * between taking the deadline and that look can use up a short wait, and the gate then gave up
+     * without saying it had waited: a skip for a timeout with no wait before it. A zero wait makes
+     * that first look deterministic.
+     */
+    @Test
+    void aGateHeldWithNoTimeLeftStillSaysItWaited_beforeTheTimeout() {
+        try (GenerationLock first = GenerationLock.acquireFile(lockFile(), "core", null, Duration.ofSeconds(5));
+             GenerationLock second = acquire("cli", Duration.ZERO)) {
+            assertFalse(second.held());
+        }
+        assertEquals(List.of("INFO generate.lock.wait module=cli reason=sibling-generating",
+            "WARN generate.lock.skip module=cli reason=timeout detail=waitedMs=0"), events());
+    }
+
+    /** The same zero wait on the file lock: the poll already said it waited first, and must keep doing so. */
+    @Test
+    void aFileLockedWithNoTimeLeftSaysItWaited_beforeTheTimeout() throws Exception {
+        try (FileChannel other = FileChannel.open(lockFile(), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+             FileLock raw = other.lock();
+             GenerationLock second = acquire("cli", Duration.ZERO)) {
+            assertFalse(second.held());
+        }
+        assertEquals(List.of("INFO generate.lock.wait module=cli reason=sibling-generating",
+            "WARN generate.lock.skip module=cli reason=timeout detail=waitedMs=0"), events());
+    }
+
     @Test
     void anInterruptWhileWaitingAtTheGateIsSkipped_andTheInterruptKept() throws Exception {
         AtomicBoolean held = new AtomicBoolean(true);

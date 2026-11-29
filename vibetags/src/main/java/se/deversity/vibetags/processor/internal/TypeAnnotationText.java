@@ -58,8 +58,13 @@ final class TypeAnnotationText {
         return i;
     }
 
+    /**
+     * A character of a qualified annotation name: any Java identifier character, or the dot between
+     * the parts. Letters and digits alone stopped the scan at a {@code $}, a currency sign or a
+     * connector, and the rest of the name stayed in the identity (#1254).
+     */
     private static boolean isAnnotationNameChar(char c) {
-        return Character.isLetterOrDigit(c) || c == '_' || c == '.';
+        return Character.isJavaIdentifierPart(c) || c == '.';
     }
 
     /**

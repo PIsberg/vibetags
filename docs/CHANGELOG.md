@@ -361,6 +361,25 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Fixed
 
+- **A `$`, a currency sign or a connector character in a type-use annotation's name no longer
+  leaks into an element's identity (#1254).** A parameter type with no structural rendering (an
+  intersection, a kind a newer language adds) is read from `toString()` and its annotations are
+  taken off by `TypeAnnotationText`. The scan read the annotation's name as letters, digits, `_`
+  and `.`, so `@a.Outer$Inner T` became `$Inner T` instead of `T`, and that string is what
+  `.vibetags-locks` records and what names a rule file. The name is now any run of Java identifier
+  characters and dots. Four new `TypeAnnotationStripTest` cases failed on both routes before the
+  change; the 23 earlier ones are unchanged.
+
+- **A reactor module that times out at the in-JVM generation gate says it waited before it skips
+  (#1255).** `GenerationLock` logs `generate.lock.wait` once and then `generate.lock.acquired` or
+  `generate.lock.skip`. The file-lock poll logged the wait before checking its deadline, but the
+  gate checked first, so a deadline used up before the first look (a short wait on a loaded
+  machine) logged `generate.lock.skip reason=timeout` with no wait line before it. That is also
+  why `GenerationLockEventsTest` failed once in a full local run and passed alone. The gate now
+  logs in the poll's order. `aGateHeldWithNoTimeLeftStillSaysItWaited_beforeTheTimeout` (a zero
+  wait, so the first look is past the deadline every time) failed before the change; its twin
+  on the file lock passed before and after.
+
 - **A quote or backslash in a `.vibetags-roles` role name or glob no longer breaks a granular rule
   file's front matter (#1251).** The values were written between double quotes unescaped, so a
   role named `say "hi"` wrote `description: "AI rules for role say "hi""`, a glob `**/a"b.java`

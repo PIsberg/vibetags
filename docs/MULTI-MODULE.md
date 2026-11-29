@@ -280,8 +280,9 @@ log:
 - **It never fails a build.** A root that will not open the file, a filesystem that refuses locks, an
   interrupt, or a wait over two minutes proceed unlocked, as every build did before, and say so:
   `generate.lock.skip module= reason=unopenable|unsupported|interrupted|timeout` (WARN). A module
-  that had to wait logs `generate.lock.wait module= reason=sibling-generating` and then
-  `generate.lock.acquired module= waitedMs=` (INFO).
+  that had to wait logs `generate.lock.wait module= reason=sibling-generating` first, and then
+  `generate.lock.acquired module= waitedMs=` (INFO) or the `timeout` skip, also when the wait ran
+  out before its first look (#1255).
 
 Generation is milliseconds to seconds per module, so the cost is that much serialisation on the
 VibeTags step only; compilation itself still runs in parallel.
