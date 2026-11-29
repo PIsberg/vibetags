@@ -361,6 +361,15 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Fixed
 
+- **A `$`, a currency sign or a connector character in a type-use annotation's name no longer
+  leaks into an element's identity (#1254).** A parameter type with no structural rendering (an
+  intersection, a kind a newer language adds) is read from `toString()` and its annotations are
+  taken off by `TypeAnnotationText`. The scan read the annotation's name as letters, digits, `_`
+  and `.`, so `@a.Outer$Inner T` became `$Inner T` instead of `T`, and that string is what
+  `.vibetags-locks` records and what names a rule file. The name is now any run of Java identifier
+  characters and dots. Four new `TypeAnnotationStripTest` cases failed on both routes before the
+  change; the 23 earlier ones are unchanged.
+
 - **A reactor module that times out at the in-JVM generation gate says it waited before it skips
   (#1255).** `GenerationLock` logs `generate.lock.wait` once and then `generate.lock.acquired` or
   `generate.lock.skip`. The file-lock poll logged the wait before checking its deadline, but the
