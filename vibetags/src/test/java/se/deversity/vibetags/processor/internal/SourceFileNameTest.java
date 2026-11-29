@@ -32,7 +32,8 @@ import static org.mockito.Mockito.when;
  * generated {@code .java} stub, so the stub's markers decide the language: kapt's
  * {@code @kotlin.Metadata} (its {@code k} says a file facade), Groovy's {@code GroovyObject} or
  * {@code @groovy.transform.Trait}. Until this test the rules were reached only through whole
- * Kotlin and Groovy builds; each case here asserts the exact name.
+ * Kotlin and Groovy builds; each case here asserts the exact name. Written against
+ * {@code ElementNaming.sourceFileName} before the rules moved to {@link SourceFileName}.
  */
 @DisplayName("The source file name of a top-level type")
 class SourceFileNameTest {
@@ -69,16 +70,16 @@ class SourceFileNameTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource
     void names(String shape, TypeElement type, String recorded, String expected) {
-        assertEquals(expected, ElementNaming.sourceFileName(type, recorded), shape);
+        assertEquals(expected, SourceFileName.of(type, recorded), shape);
     }
 
     @Test
     void onlyKotlinMetadataMarksAKaptStub() {
-        assertTrue(ElementNaming.isKotlinStub(kotlin("Ledger", 1)));
-        assertTrue(ElementNaming.isKotlinStub(kotlin("BillingKt", 2)));
-        assertTrue(ElementNaming.isKotlinStub(kotlin("Ledger", null)));
-        assertFalse(ElementNaming.isKotlinStub(java("Ledger")));
-        assertFalse(ElementNaming.isKotlinStub(groovyClass("Ledger")));
+        assertTrue(SourceFileName.isKotlinStub(kotlin("Ledger", 1)));
+        assertTrue(SourceFileName.isKotlinStub(kotlin("BillingKt", 2)));
+        assertTrue(SourceFileName.isKotlinStub(kotlin("Ledger", null)));
+        assertFalse(SourceFileName.isKotlinStub(java("Ledger")));
+        assertFalse(SourceFileName.isKotlinStub(groovyClass("Ledger")));
     }
 
     // ---------------------------------------------------------------- fixtures

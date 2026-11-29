@@ -344,7 +344,7 @@ public final class AnnotationCollector {
      * (#973), so a Java build reads no extra file.
      */
     private static String stubSourceName(TypeElement type, Path stub, String name) {
-        if (ElementNaming.isKotlinStub(type)) {
+        if (SourceFileName.isKotlinStub(type)) {
             String kotlin = StubSourceNames.kotlinFileName(stub, type.getQualifiedName().toString().replace('.', '/'));
             return kotlin != null ? kotlin : name;
         }
@@ -756,7 +756,7 @@ public final class AnnotationCollector {
             .fileStem(ElementNaming.fileStem(e));
         TypeElement outermost = e instanceof TypeElement ? ElementNaming.outermostType(e) : null;
         if (outermost != null) {
-            builder.sourceFile(ElementNaming.sourceFileName(outermost, fileNames.get(outermost)));
+            builder.sourceFile(SourceFileName.of(outermost, fileNames.get(outermost)));
         }
         return builder
             .kind(tagOf(e))

@@ -60,6 +60,14 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **The source-file naming rules moved out of `ElementNaming` into `SourceFileName`.**
+  `sourceFileName`, `isKotlinStub` and the kapt and Groovy stub markers they read are now
+  `SourceFileName.of` and `SourceFileName.isKotlinStub`; `AnnotationCollector` calls them directly and
+  no delegate was kept. `ElementNaming` goes from 260 to 181 lines. Names are unchanged:
+  `SourceFileNameTest` (20 exact names) came first and passed on the old code. Until then the rules
+  were reached only through whole Kotlin and Groovy builds. Seven deliberate breaks of the moved
+  code each turned it red.
+
 - **The scanner's text fallback moved out of `MethodBodyGuardrailScanner` into `SpelledOutValues`.**
   Without the Tree API, whether a guardrail value comes from outside the round is answered from
   the round's source text (#1062). That was 215 lines of the scanner sharing two fields with the
