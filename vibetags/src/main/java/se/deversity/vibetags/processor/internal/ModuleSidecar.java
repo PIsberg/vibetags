@@ -1230,21 +1230,7 @@ public final class ModuleSidecar {
         List<String> contributed = INDEXABLE_AGGREGATES.stream()
             .filter(agg -> bodies.containsKey(agg) || unroutedBodies.containsKey(agg))
             .toList();
-        // Only the eight keys buildIndexPointer consults, and only for aggregates this module
-        // actually contributes to. resolveActiveServices would stat every opt-in path instead:
-        // measured at 85 per call, 4 calls per build of the indexed example, 340 of that build's
-        // 850 opt-in stats, to read 8 answers. Its one post-filter drops codex, which is not among
-        // the eight, so narrowing changes no verdict.
-        Map<String, Path> moduleFiles = ServiceRegistry.buildServiceFileMap(moduleDir);
-        Set<String> moduleActive = new LinkedHashSet<>();
-        for (String agg : contributed) {
-            addIfOptedIn(moduleActive, moduleFiles, agg);
-            addIfOptedIn(moduleActive, moduleFiles, aggregateGranularKey(agg));
-        }
-        for (String agg : contributed) {
-            String pointer = buildIndexPointer(agg, modulePath, moduleActive);
-            if (pointer != null) indexPointers.put(agg, pointer);
-        }
+        indexPointers.putAll(IndexPointer.forModule(moduleDir, modulePath, contributed));
     }
 
     /**
@@ -1421,67 +1407,6 @@ public final class ModuleSidecar {
             }
         }
         return modules;
-    }
-
-    /** Glob-scoped granular directory (no trailing slash) for an aggregate service, else {@code null}. */
-    private static @Nullable String aggregateScopedDir(String service) {
-        GranularPairing pairing = GranularPairing.forAggregate(service);
-        return pairing == null ? null : pairing.scopedDir();
-    }
-
-    /** Granular service key governing an aggregate service (e.g. {@code claude} → {@code claude_granular}). */
-    private static @Nullable String aggregateGranularKey(String service) {
-        GranularPairing pairing = GranularPairing.forAggregate(service);
-        return pairing == null ? null : pairing.granularKey();
-    }
-
-    /** Adds {@code key} to {@code into} when its file or directory is present under the module. */
-    private static void addIfOptedIn(Set<String> into, Map<String, Path> moduleFiles, @Nullable String key) {
-        if (key == null) return;
-        Path file = moduleFiles.get(key);
-        if (file != null && ServiceRegistry.isOptedIn(key, file)) {
-            into.add(key);
-        }
-    }
-
-    /** The always-loaded aggregate file name for an aggregate service, else {@code null}. */
-    private static @Nullable String aggregateFileName(String service) {
-        GranularPairing pairing = GranularPairing.forAggregate(service);
-        return pairing == null ? null : pairing.aggregateFile();
-    }
-
-    /**
-     * Builds the pointer text that replaces a module's embedded aggregate body, or {@code null} when
-     * the module has no per-module output for this service (in which case the body stays embedded so
-     * no guardrails are lost). {@code moduleActive} is the module directory's own file-existence
-     * opt-in set — the pointer names only the files the module actually generates.
-     */
-    private static @Nullable String buildIndexPointer(String service, String modulePath,
-                                                      Set<String> moduleActive) {
-        String scopedDir = aggregateScopedDir(service);
-        if (scopedDir == null) return null;
-        boolean hasGranular = moduleActive.contains(aggregateGranularKey(service));
-        GranularPairing pairing = GranularPairing.forAggregate(service);
-        boolean loadsOnOpen = pairing == null || pairing.loadsScopedFilesOnOpen();
-        boolean hasAggregate = moduleActive.contains(service);
-        if (!hasGranular && !hasAggregate) return null; // module keeps nothing of its own → embed as before
-
-        String mp = PathStrings.forwardSlashes(modulePath);
-        StringBuilder p = new StringBuilder();
-        p.append("Guardrails for module `").append(mp).append("` are maintained in that module's own files");
-        if (hasGranular) {
-            p.append(", in the scoped rules under `").append(mp).append('/').append(scopedDir)
-             .append("/` (")
-             .append(loadsOnOpen
-                 ? "loaded automatically when you open a matching source file"
-                 : "not loaded by themselves: open the matching rule file before you edit a source file")
-             .append(')');
-        }
-        if (hasAggregate) {
-            p.append(hasGranular ? " and `" : ", in `").append(mp).append('/').append(aggregateFileName(service)).append('`');
-        }
-        p.append(". Consult those for this module's full guardrails.");
-        return p.toString();
     }
 
     /**

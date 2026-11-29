@@ -60,6 +60,16 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **The lean root's index pointer moved out of `ModuleSidecar` into `IndexPointer`.** The text a
+  root opted into `.vibetags-root-index` writes in place of a module's embedded body, and the scan
+  of the module's own opt-in files it is judged from, were `buildIndexPointer` and four helpers
+  that read none of the sidecar's state. Three of the helpers looked up the same
+  `GranularPairing`, which the new class now reads once. `ModuleSidecar.linkFromRoot` keeps the
+  guards (never the root module, never a departed one) and stores what
+  `IndexPointer.forModule` returns. No generated file changes. `ModuleSidecar` goes from
+  1982 to 1907 lines. `ModuleSidecarIndexPointerTest` (19) came first and passed on the old code, then
+  `IndexPointerTest` (6); seven deliberate breaks each turned one of them red.
+
 - **A sidecar's recorded geometry moved out of `PartialRoundDetector` into `SidecarGeometry`.**
   `moduleDirOf`, `sourceSetOf` and `recordedSourceRoots` say where a sidecar's module lives. They
   read only the sidecar, and `ModuleSidecar` and `ModuleRootResolver` called into the detector for
