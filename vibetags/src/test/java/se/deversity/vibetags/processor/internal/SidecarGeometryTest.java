@@ -34,19 +34,19 @@ class SidecarGeometryTest {
         """)
     void theModuleDirectoryIsTheModulePathResolvedAgainstTheRoot(String shape, String modulePath, String expected) {
         ModuleSidecar sidecar = new ModuleSidecar("core", modulePath, "core");
-        assertEquals(ROOT.resolve(expected).normalize(), PartialRoundDetector.moduleDirOf(ROOT, sidecar), shape);
+        assertEquals(ROOT.resolve(expected).normalize(), SidecarGeometry.moduleDirOf(ROOT, sidecar), shape);
     }
 
     @Test
     void aModuleOutsideTheRootIsResolvedThere() {
         ModuleSidecar sidecar = new ModuleSidecar("sibling", "../sibling", "sibling");
-        assertEquals(ROOT.getParent().resolve("sibling"), PartialRoundDetector.moduleDirOf(ROOT, sidecar));
+        assertEquals(ROOT.getParent().resolve("sibling"), SidecarGeometry.moduleDirOf(ROOT, sidecar));
     }
 
     @Test
     void aModulePathThatIsNotAPathHasNoDirectory() {
         ModuleSidecar sidecar = new ModuleSidecar("core", "a" + (char) 0 + "b", "core");
-        assertNull(PartialRoundDetector.moduleDirOf(ROOT, sidecar));
+        assertNull(SidecarGeometry.moduleDirOf(ROOT, sidecar));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -58,12 +58,12 @@ class SidecarGeometryTest {
         an id with a separator in another place | lib__core__test       | lib   | core__test
         """)
     void theSourceSetIsWhatFollowsTheRegionAndTheSeparator(String shape, String moduleId, String region, String expected) {
-        assertEquals(expected, PartialRoundDetector.sourceSetOf(new ModuleSidecar(moduleId, "", region)), shape);
+        assertEquals(expected, SidecarGeometry.sourceSetOf(new ModuleSidecar(moduleId, "", region)), shape);
     }
 
     @Test
     void aSidecarBuiltWithoutARegionIsItsOwnRegion() {
-        assertEquals("main", PartialRoundDetector.sourceSetOf(new ModuleSidecar("core__test", "")));
+        assertEquals("main", SidecarGeometry.sourceSetOf(new ModuleSidecar("core__test", "")));
     }
 
     @Test
@@ -73,8 +73,8 @@ class SidecarGeometryTest {
 
         assertEquals(Set.of(ROOT.resolve("core/src/main/java"), ROOT.resolve("core/src/extra"),
                 ROOT.getParent().resolve("shared/src")),
-            Set.copyOf(PartialRoundDetector.recordedSourceRoots(ROOT, sidecar)));
-        assertEquals(3, PartialRoundDetector.recordedSourceRoots(ROOT, sidecar).size());
+            Set.copyOf(SidecarGeometry.recordedSourceRoots(ROOT, sidecar)));
+        assertEquals(3, SidecarGeometry.recordedSourceRoots(ROOT, sidecar).size());
     }
 
     @Test
@@ -83,11 +83,11 @@ class SidecarGeometryTest {
         sidecar.setSourceRoots(List.of("/abs/src", ROOT.resolve("elsewhere").toString(), "bad" + (char) 0 + "path",
             "core/src/main/java"));
 
-        assertEquals(List.of(ROOT.resolve("core/src/main/java")), PartialRoundDetector.recordedSourceRoots(ROOT, sidecar));
+        assertEquals(List.of(ROOT.resolve("core/src/main/java")), SidecarGeometry.recordedSourceRoots(ROOT, sidecar));
     }
 
     @Test
     void aSidecarThatRecordedNoRootsHasNone() {
-        assertEquals(List.of(), PartialRoundDetector.recordedSourceRoots(ROOT, new ModuleSidecar("core", "core", "core")));
+        assertEquals(List.of(), SidecarGeometry.recordedSourceRoots(ROOT, new ModuleSidecar("core", "core", "core")));
     }
 }

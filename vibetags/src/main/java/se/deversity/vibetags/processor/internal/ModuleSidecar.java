@@ -1092,7 +1092,7 @@ public final class ModuleSidecar {
         private void dropMisreadSourceSets() {
             List<Loaded> misread = new ArrayList<>();
             for (Loaded candidate : loaded) {
-                String set = PartialRoundDetector.sourceSetOf(candidate.sidecar());
+                String set = SidecarGeometry.sourceSetOf(candidate.sidecar());
                 if (!ModuleIdentity.MAIN.equals(set)
                         && !recordsItsOwnSetRoot(root, candidate.sidecar(), set)
                         && hasANoOlderSiblingOnAFlatSrcRoot(candidate)) {
@@ -1125,8 +1125,8 @@ public final class ModuleSidecar {
      * (#1214).
      */
     private static boolean recordsEveryRootOf(Path root, ModuleSidecar sibling, ModuleSidecar candidate) {
-        return PartialRoundDetector.recordedSourceRoots(root, sibling)
-            .containsAll(PartialRoundDetector.recordedSourceRoots(root, candidate));
+        return SidecarGeometry.recordedSourceRoots(root, sibling)
+            .containsAll(SidecarGeometry.recordedSourceRoots(root, candidate));
     }
 
     /**
@@ -1134,9 +1134,9 @@ public final class ModuleSidecar {
      * {@code src/<set>}, the conventional tree of the source set the sidecar is named after.
      */
     private static boolean recordsItsOwnSetRoot(Path root, ModuleSidecar sidecar, String set) {
-        Path dir = PartialRoundDetector.moduleDirOf(root, sidecar);
+        Path dir = SidecarGeometry.moduleDirOf(root, sidecar);
         if (dir == null) return false;
-        for (Path sourceRoot : PartialRoundDetector.recordedSourceRoots(root, sidecar)) {
+        for (Path sourceRoot : SidecarGeometry.recordedSourceRoots(root, sidecar)) {
             if (sourceRoot.startsWith(dir) && hasSegmentPair(dir.relativize(sourceRoot), "src", set)) {
                 return true;
             }
@@ -1156,9 +1156,9 @@ public final class ModuleSidecar {
 
     /** True when {@code sidecar} records a source root below its module whose first {@code src} segment is its last. */
     private static boolean recordsAFlatSrcRoot(Path root, ModuleSidecar sidecar) {
-        Path dir = PartialRoundDetector.moduleDirOf(root, sidecar);
+        Path dir = SidecarGeometry.moduleDirOf(root, sidecar);
         if (dir == null) return false;
-        for (Path sourceRoot : PartialRoundDetector.recordedSourceRoots(root, sidecar)) {
+        for (Path sourceRoot : SidecarGeometry.recordedSourceRoots(root, sidecar)) {
             if (!sourceRoot.startsWith(dir) || sourceRoot.equals(dir)) continue;
             Path rel = dir.relativize(sourceRoot);
             for (int k = 0; k < rel.getNameCount(); k++) {

@@ -200,7 +200,7 @@ public final class PartialRoundDetector {
         for (ModuleSidecar sidecar : sidecars) {
             boolean own = ModuleIds.sanitizeId(moduleId).equals(sidecar.getModuleId());
             if (!describesThisCompilation(root, sidecar, moduleRoot, own)
-                    || !ModuleIds.sanitizeId(sourceSet).equals(sourceSetOf(sidecar))) {
+                    || !ModuleIds.sanitizeId(sourceSet).equals(SidecarGeometry.sourceSetOf(sidecar))) {
                 continue;
             }
             Set<String> notSeen = new LinkedHashSet<>(sidecar.getElementIds());
@@ -237,12 +237,12 @@ public final class PartialRoundDetector {
      * so its rule file could never be retired (#1119).
      */
     private static @Nullable Path walkableModuleDir(Path root, ModuleSidecar own, List<ModuleSidecar> sidecars) {
-        Path dir = moduleDirOf(root, own);
-        if (dir == null || recordedSourceRoots(root, own).isEmpty()) {
+        Path dir = SidecarGeometry.moduleDirOf(root, own);
+        if (dir == null || SidecarGeometry.recordedSourceRoots(root, own).isEmpty()) {
             return dir;
         }
         for (ModuleSidecar other : sidecars) {
-            if (!other.getRegionId().equals(own.getRegionId()) && dir.equals(moduleDirOf(root, other))) {
+            if (!other.getRegionId().equals(own.getRegionId()) && dir.equals(SidecarGeometry.moduleDirOf(root, other))) {
                 return null;
             }
         }
@@ -256,41 +256,11 @@ public final class PartialRoundDetector {
      */
     private static void addRecordedSourceRoots(Path root, ModuleSidecar sidecar, Set<Path> dirs) {
         Set<Path> covered = Set.copyOf(dirs);
-        for (Path sourceRoot : recordedSourceRoots(root, sidecar)) {
+        for (Path sourceRoot : SidecarGeometry.recordedSourceRoots(root, sidecar)) {
             if (covered.stream().noneMatch(sourceRoot::startsWith) && Files.isDirectory(sourceRoot)) {
                 dirs.add(sourceRoot);
             }
         }
-    }
-
-    /**
-     * The source roots {@code sidecar} recorded, resolved against {@code root}. A recorded value that
-     * is absolute or is not a path is skipped: the processor never writes one.
-     */
-    static List<Path> recordedSourceRoots(Path root, ModuleSidecar sidecar) {
-        Path base = root.toAbsolutePath().normalize();
-        List<Path> roots = new ArrayList<>();
-        for (String recorded : sidecar.getSourceRoots()) {
-            try {
-                Path relative = Path.of(recorded);
-                if (!relative.isAbsolute() && relative.getRoot() == null) {
-                    roots.add(base.resolve(relative).normalize());
-                }
-            } catch (RuntimeException notAPath) {
-                // A hand-edited or foreign value: nothing to resolve.
-            }
-        }
-        return roots;
-    }
-
-    /**
-     * The source set {@code sidecar} records: {@code main} when its id is its region's, otherwise
-     * what follows the separator ({@code core__test} in region {@code core} is {@code test}).
-     */
-    static String sourceSetOf(ModuleSidecar sidecar) {
-        String prefix = sidecar.getRegionId() + ModuleIds.SOURCE_SET_SEPARATOR;
-        String id = sidecar.getModuleId();
-        return id.startsWith(prefix) ? id.substring(prefix.length()) : ModuleIdentity.MAIN;
     }
 
     /**
@@ -313,7 +283,7 @@ public final class PartialRoundDetector {
      * keeps the drifted-identity case covered.
      */
     private boolean describesThisCompilation(Path root, ModuleSidecar sidecar, Path moduleRoot, boolean own) {
-        Path moduleDir = moduleDirOf(root, sidecar);
+        Path moduleDir = SidecarGeometry.moduleDirOf(root, sidecar);
         if (moduleDir == null) {
             return false;
         }
@@ -321,7 +291,7 @@ public final class PartialRoundDetector {
         if (module.startsWith(moduleDir) && !module.equals(moduleDir)) {
             return false;
         }
-        List<Path> recorded = recordedSourceRoots(root, sidecar);
+        List<Path> recorded = SidecarGeometry.recordedSourceRoots(root, sidecar);
         for (Path sourceRoot : sourceRoots) {
             if (recorded.stream().anyMatch(sourceRoot::startsWith)) {
                 return true;
@@ -336,18 +306,6 @@ public final class PartialRoundDetector {
             }
         }
         return false;
-    }
-
-    /** The directory {@code sidecar} records its module at, or {@code null} when that is no path. */
-    static @Nullable Path moduleDirOf(Path root, ModuleSidecar sidecar) {
-        String modulePath = sidecar.getModulePath();
-        try {
-            return ("_root_".equals(modulePath) || modulePath.isEmpty())
-                ? root.toAbsolutePath().normalize()
-                : root.resolve(modulePath).toAbsolutePath().normalize();
-        } catch (RuntimeException notAPath) {
-            return null;
-        }
     }
 
     /**
