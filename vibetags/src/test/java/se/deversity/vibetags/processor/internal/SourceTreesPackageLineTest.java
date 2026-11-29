@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * package. Only leading annotations are skipped: a {@code package} word anywhere else on a line
  * must stay out of reach.
  */
-class PartialRoundDetectorPackageLineTest {
+class SourceTreesPackageLineTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', textBlock = """
@@ -31,6 +31,6 @@ class PartialRoundDetectorPackageLineTest {
         a word before is left alone        | public class X {} // package p;                      | public class X {} // package p;
         """)
     void leadingAnnotationsAreSkipped(String shape, String line, String expected) {
-        assertEquals(expected, PartialRoundDetector.afterLeadingAnnotations(line), shape);
+        assertEquals(expected, SourceTrees.afterLeadingAnnotations(line), shape);
     }
 }
