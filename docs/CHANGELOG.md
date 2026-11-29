@@ -60,6 +60,13 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **The legacy-block upgrade moved out of `GuardrailFileWriter` into `LegacyBlock`.** Recognising a
+  pre-marker VibeTags block and stripping it while keeping the hand-written text around it was
+  about 100 lines of pure text rules reading two writer fields nothing else used. The writer keeps
+  `stripLegacyVibeTagsBlock` as a one-line delegate and goes from 1,521 to 1,428 lines. Output is unchanged: `LegacyBlockTest` (20
+  exact-output cases, among them a 60-entry block past the 2,000-character window, #936) was
+  written against the writer first, and six deliberate breaks of the moved code each turned it red.
+
 - **The module-id helpers moved out of `ModuleSidecar` into `ModuleIds`.** `computeModuleId`,
   `computeModulePath`, `scopedModuleId`, `sanitizeId` and `isUnidentifiableModule` are pure functions
   of two paths and never touched the sidecar format around them. Every caller now names `ModuleIds`
