@@ -174,7 +174,10 @@ Beyond what the generated section below describes:
   `SourcePositionResolver.treesFor`), and a unit is scanned only when it imports the annotations
   package. The same pass counts guardrail annotation values the round's sources do not determine
   (a constant off the classpath or `-sourcepath`); a build that has one records no source digest,
-  because the early exit would vouch for a value it never read
+  because the early exit would vouch for a value it never read. Without the Tree API (ECJ,
+  `vibetags-ksp`) the count comes from `SpelledOutValues`, which reads the round's source text: a
+  string counts unless its Java literal is in the round, a number or boolean unless it is there as
+  a whole token (#1062). A coincidental literal still vouches for a dependency constant (#1257)
 - `GuardrailModel` — sorts every bucket by `TaggedElement.path()` when it snapshots. Load-bearing:
   `getElementsAnnotatedWith` returns a `Set` with no specified iteration order, so preserving the
   order the collector received makes generated output and the `BuildFingerprint` depend on which

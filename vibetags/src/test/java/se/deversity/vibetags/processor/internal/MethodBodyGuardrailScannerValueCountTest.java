@@ -76,7 +76,7 @@ class MethodBodyGuardrailScannerValueCountTest {
             Arguments.of("an array with a dependency value", "@AIAudit(checkFor = {\"a\", JarFile.MANIFEST_NAME})", 1),
             Arguments.of("a single value for an array attribute", "@AIAudit(checkFor = JarFile.MANIFEST_NAME)", 1),
             Arguments.of("two dependency values in one annotation",
-                "@AISunset(jira = JarFile.MANIFEST_NAME, reason = JarFile.MANIFEST_NAME)", 2),
+                "@AIContext(focus = JarFile.MANIFEST_NAME, avoids = JarFile.MANIFEST_NAME)", 2),
             Arguments.of("a constant of a type nested in a round type", "@AILocked(reason = Consts.Inner.NESTED)", 0),
             Arguments.of("a constant of the annotated class, by simple name", "@AILocked(reason = OWN)", 0),
             Arguments.of("an enum constant", "@AIThreadSafe(strategy = AIThreadSafe.Strategy.IMMUTABLE)", 0),
@@ -200,6 +200,11 @@ class MethodBodyGuardrailScannerValueCountTest {
         task.setProcessors(List.of(probe));
         task.call();
         assertTrue(probe.ran, "the probe never ran: " + diagnostics.getDiagnostics());
+        // A case that does not compile measures a model with the broken value missing: the
+        // "two dependency values" case named an attribute @AISunset does not have for a while.
+        assertEquals(List.of(), diagnostics.getDiagnostics().stream()
+            .filter(d -> d.getKind() == javax.tools.Diagnostic.Kind.ERROR).map(d -> d.getMessage(null)).toList(),
+            "the fixture must compile");
         return probe;
     }
 

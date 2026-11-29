@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * {@link MethodBodyGuardrailScanner#topLevel}: from any element, the outermost type around it, whose
+ * {@link SpelledOutValues#topLevel}: from any element, the outermost type around it, whose
  * source file is where the early exit looks for an annotation value's spelling (#1062).
  *
  * <p>Landing one level too low reads the wrong file, or none: the value is then judged to come from
@@ -47,7 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * nesting shape a source can declare, and on every {@link ElementKind} constant this JDK has, so a
  * kind added by a later JDK fails here until someone decides which side it is on.
  */
-class MethodBodyGuardrailScannerTopLevelTest {
+class SpelledOutValuesTopLevelTest {
 
     // ------------------------------------------------------------------ real javac elements
 
@@ -148,20 +148,20 @@ class MethodBodyGuardrailScannerTopLevelTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("nestedInOuter")
     void everythingDeclaredInsideOuterLandsOnOuter(String path) {
-        assertSame(element("Outer"), MethodBodyGuardrailScanner.topLevel(element(path)), path);
+        assertSame(element("Outer"), SpelledOutValues.topLevel(element(path)), path);
     }
 
     @Test
     void aSecondTopLevelTypeInTheSameFileIsItsOwnTopLevel() {
-        assertSame(element("Sibling"), MethodBodyGuardrailScanner.topLevel(element("Sibling")));
-        assertSame(element("Sibling"), MethodBodyGuardrailScanner.topLevel(element("Sibling/siblingMethod")));
+        assertSame(element("Sibling"), SpelledOutValues.topLevel(element("Sibling")));
+        assertSame(element("Sibling"), SpelledOutValues.topLevel(element("Sibling/siblingMethod")));
     }
 
     @Test
     void thePackageIsNotClimbedPast() {
         Element pkg = element("package p");
         assertTrue(pkg instanceof PackageElement, pkg.getClass().getName());
-        assertSame(pkg, MethodBodyGuardrailScanner.topLevel(pkg), "a package's enclosing module is not a type");
+        assertSame(pkg, SpelledOutValues.topLevel(pkg), "a package's enclosing module is not a type");
     }
 
     @Test
@@ -207,14 +207,14 @@ class MethodBodyGuardrailScannerTopLevelTest {
         Element element = fake(ElementKind.METHOD, enclosing);
 
         Element expected = CLIMBS.contains(enclosingKind) ? enclosing : element;
-        assertSame(expected, MethodBodyGuardrailScanner.topLevel(element),
+        assertSame(expected, SpelledOutValues.topLevel(element),
             "an element enclosed by " + enclosingKind + (CLIMBS.contains(enclosingKind) ? " climbs to it" : " stays put"));
     }
 
     @Test
     void anElementWithNothingAroundItIsItsOwnTopLevel() {
         Element alone = fake(ElementKind.CLASS, null);
-        assertSame(alone, MethodBodyGuardrailScanner.topLevel(alone));
+        assertSame(alone, SpelledOutValues.topLevel(alone));
     }
 
     @Test
@@ -228,7 +228,7 @@ class MethodBodyGuardrailScannerTopLevelTest {
         for (ElementKind kind : shapes) {
             current = fake(kind, current);
         }
-        assertSame(outermost, MethodBodyGuardrailScanner.topLevel(fake(ElementKind.PARAMETER, current)));
+        assertSame(outermost, SpelledOutValues.topLevel(fake(ElementKind.PARAMETER, current)));
     }
 
     @Test
@@ -238,7 +238,7 @@ class MethodBodyGuardrailScannerTopLevelTest {
         Element module = fake(ElementKind.MODULE, outer);
         Element inner = fake(ElementKind.CLASS, module);
         Element member = fake(ElementKind.FIELD, inner);
-        assertSame(inner, MethodBodyGuardrailScanner.topLevel(member),
+        assertSame(inner, SpelledOutValues.topLevel(member),
             "an enclosing kind outside the climb set ends the walk even with a type above it");
     }
 
