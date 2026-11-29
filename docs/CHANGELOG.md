@@ -60,6 +60,15 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **The granular format table moved out of `GranularRulesWriter` into `GranularFormat` and
+  `CommaFreeGlobs`.** The 16 services' extensions, front-matter builders and headings, and the brace
+  expansion that keeps a comma-splitting reader from cutting a glob in two (#685, #696), were the
+  writer's last 210 lines and touched none of its state. `GranularRulesWriter` goes from 813 to 594
+  lines. Output is unchanged: `GranularFrontMatterGoldenEndToEndTest` came first and pins every
+  platform's header byte for byte for a brace-glob role with all 16 directories opted in;
+  `GranularFormatTest` (10) and `CommaFreeGlobsTest` (12) followed the move, and six deliberate
+  breaks each turned them red.
+
 - **The `-A` option readers moved out of `AIGuardrailProcessor` into `ProcessorOptions`.**
   `pathOption`, `booleanOption` and `parsePositiveInt` are now `ProcessorOptions.path`, `bool` and
   `nonNegativeInt`; the last takes its key, so its warning names the option it read rather than a
