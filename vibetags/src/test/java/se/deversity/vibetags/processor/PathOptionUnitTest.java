@@ -1,5 +1,7 @@
 package se.deversity.vibetags.processor;
 
+import se.deversity.vibetags.processor.internal.ProcessorOptions;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,7 +13,7 @@ import javax.tools.Diagnostic;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@link AIGuardrailProcessor#pathOption} on its own: the root case cannot go through the
+ * {@link ProcessorOptions#path} on its own: the root case cannot go through the
  * harness, since a rejected root falls back to the working directory and generation would land
  * in the module being built.
  */
@@ -22,7 +24,7 @@ class PathOptionUnitTest {
     @Test
     void aRootTheFilesystemRejectsIsNoOverrideAndWarnsWithoutEchoingTheByte() {
         RecordingMessager messager = new RecordingMessager();
-        Path resolved = AIGuardrailProcessor.pathOption(
+        Path resolved = ProcessorOptions.path(
             Map.of("vibetags.root", "bad" + NUL + "root"), "vibetags.root", messager);
         assertEquals(null, resolved, "an unusable value resolves to no override");
         assertEquals(1, messager.warnings.size(), messager.warnings.toString());
@@ -34,8 +36,8 @@ class PathOptionUnitTest {
     @Test
     void aBlankOrAbsentPathOptionIsNoOverrideAndNoWarning() {
         RecordingMessager messager = new RecordingMessager();
-        assertEquals(null, AIGuardrailProcessor.pathOption(Map.of("vibetags.root", "  "), "vibetags.root", messager));
-        assertEquals(null, AIGuardrailProcessor.pathOption(Map.of(), "vibetags.root", messager));
+        assertEquals(null, ProcessorOptions.path(Map.of("vibetags.root", "  "), "vibetags.root", messager));
+        assertEquals(null, ProcessorOptions.path(Map.of(), "vibetags.root", messager));
         assertTrue(messager.warnings.isEmpty());
     }
 
@@ -43,7 +45,7 @@ class PathOptionUnitTest {
     void aUsablePathOptionIsStrippedAndReturned() {
         RecordingMessager messager = new RecordingMessager();
         assertEquals(Path.of("sub", "dir"),
-            AIGuardrailProcessor.pathOption(Map.of("vibetags.root", " sub/dir "), "vibetags.root", messager));
+            ProcessorOptions.path(Map.of("vibetags.root", " sub/dir "), "vibetags.root", messager));
         assertTrue(messager.warnings.isEmpty());
     }
 

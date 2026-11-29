@@ -43,6 +43,7 @@ import se.deversity.vibetags.processor.model.TaggedElement;
 import se.deversity.vibetags.processor.internal.ServiceRegistry;
 import se.deversity.vibetags.processor.internal.MethodBodyGuardrailScanner;
 import se.deversity.vibetags.processor.internal.PathStrings;
+import se.deversity.vibetags.processor.internal.ProcessorOptions;
 import se.deversity.vibetags.processor.internal.SourcePositionResolver;
 import se.deversity.vibetags.processor.internal.TransitiveManifestReader;
 import se.deversity.vibetags.processor.internal.TransitiveManifestWriter;
@@ -403,7 +404,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
 
     /** {@code -Avibetags.root}, else the JVM working directory; both named in a NOTE. */
     private void resolveRoot(Map<String, String> options, Messager messager) {
-        Path rootOverride = pathOption(options, "vibetags.root", messager);
+        Path rootOverride = ProcessorOptions.path(options, "vibetags.root", messager);
         this.root = (rootOverride != null ? rootOverride : Paths.get("")).toAbsolutePath().normalize();
 
         messager.printMessage(Diagnostic.Kind.NOTE, "VibeTags: Root resolved: " + this.root);
@@ -436,7 +437,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
     }
 
     private void configureLogging(Map<String, String> options, Messager messager) {
-        Path logPathOption = pathOption(options, "vibetags.log.path", messager);
+        Path logPathOption = ProcessorOptions.path(options, "vibetags.log.path", messager);
         this.logPath = logPathOption == null ? null : logPathOption.toString();
         this.logLevel = options.get("vibetags.log.level");
         log = VibeTagsLogger.forRoot(this.root, logPath, logLevel);
@@ -444,8 +445,8 @@ public class AIGuardrailProcessor extends AbstractProcessor {
 
     /** Check mode, baseline recording and the enforced families, and what they need collected. */
     private void readEnforcementOptions(Map<String, String> options, Messager messager) {
-        this.checkMode = booleanOption(options, "vibetags.check", false, messager);
-        this.baselineUpdate = booleanOption(options, "vibetags.baseline.update", false, messager);
+        this.checkMode = ProcessorOptions.bool(options, "vibetags.check", false, messager);
+        this.baselineUpdate = ProcessorOptions.bool(options, "vibetags.baseline.update", false, messager);
         this.enforceFamilies = new GuardrailEnforcer(messager, log).parseFamilies(options.get("vibetags.enforce"));
         // Structural signatures are read by nothing except the enforcing mode, and computing one
         // walks and sorts a type's whole visible member set. Same opt-in shape as the locks report
@@ -478,7 +479,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
      * After {@link #readOutputOptions}: the context is made of the project and module names.
      */
     private void createWriters(Map<String, String> options, Messager messager) {
-        if (booleanOption(options, "vibetags.cache", true, messager)) {
+        if (ProcessorOptions.bool(options, "vibetags.cache", true, messager)) {
             this.writeCache = new WriteCache(this.root.resolve(WriteCache.DEFAULT_FILE_NAME));
             // Options that shape output without being part of the annotation fingerprint: the
             // project name (the llms.txt H1) and the module override (the region a reactor merge
@@ -508,8 +509,8 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         }
         this.transitiveReader = TransitiveManifestReader.optedIn(this.root)
             ? new TransitiveManifestReader(log) : null;
-        this.maxTransitiveAdvisory = parsePositiveInt(options.get("vibetags.manifest.max"), messager);
-        Path dirOption = pathOption(options, "vibetags.manifest.dir", messager);
+        this.maxTransitiveAdvisory = ProcessorOptions.nonNegativeInt(options, "vibetags.manifest.max", messager);
+        Path dirOption = ProcessorOptions.path(options, "vibetags.manifest.dir", messager);
         this.manifestDir = dirOption != null ? this.root.resolve(dirOption).normalize() : null;
         String packagesOption = options.get("vibetags.manifest.packages");
         this.manifestPackages = (packagesOption == null || packagesOption.isBlank())
@@ -1240,81 +1241,6 @@ public class AIGuardrailProcessor extends AbstractProcessor {
     private String currentModuleId() {
         String sourceSet = moduleIdentity != null ? moduleIdentity.sourceSet() : ModuleIdentity.MAIN;
         return ModuleIds.scopedModuleId(currentRegionId(), sourceSet);
-    }
-
-    /**
-     * A path-valued option, or {@code null} when it is absent, blank, or not a path this
-     * filesystem can represent. The last case used to throw InvalidPathException out of
-     * {@link #init}, which nothing catches: process() guards generation, init() guarded nothing,
-     * and one illegal character in {@code -Avibetags.manifest.dir} failed the whole compilation
-     * with an uncaught-exception diagnostic. The reason is reported, the raw value is not: it can
-     * hold the very byte a terminal cannot print.
-     */
-    static @Nullable Path pathOption(Map<String, String> options, String key, Messager messager) {
-        String value = options.get(key);
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        try {
-            return Paths.get(value.strip());
-        } catch (InvalidPathException rejected) {
-            // Windows puts the offending character inside the reason ("Illegal char <?>"), so
-            // the reason is filtered the same way the value is withheld.
-            String reason = rejected.getReason().codePoints().filter(c -> c >= 0x20)
-                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
-                .toString();
-            messager.printMessage(Diagnostic.Kind.WARNING,
-                "VibeTags: -A" + key + " is not a valid path on this filesystem ("
-                    + reason + "); option ignored.");
-            return null;
-        }
-    }
-
-    /**
-     * A boolean option. A bare {@code -Akey} is true, {@code true}/{@code false} in any case are
-     * themselves, and anything else warns and keeps the default. Until this existed each option
-     * read its own literal ({@code check} only "true", {@code cache} only "false") and every other
-     * spelling was silently the default: a CI gate written {@code -Avibetags.check=yes} generated
-     * instead of checking and was green forever.
-     */
-    static boolean booleanOption(Map<String, String> options, String key, boolean defaultValue,
-                                 Messager messager) {
-        if (!options.containsKey(key)) {
-            return defaultValue;
-        }
-        String value = options.get(key);
-        if (value == null || value.isBlank()) {
-            return true; // javac hands a bare -Akey over with no value
-        }
-        String normalised = value.strip();
-        if ("true".equalsIgnoreCase(normalised)) {
-            return true;
-        }
-        if ("false".equalsIgnoreCase(normalised)) {
-            return false;
-        }
-        messager.printMessage(Diagnostic.Kind.WARNING,
-            "VibeTags: -A" + key + "=" + value + " is not true or false; using the default ("
-                + defaultValue + ").");
-        return defaultValue;
-    }
-
-    /**
-     * Parses a non-negative integer option, warning and falling back to "no limit" on nonsense.
-     * A mistyped cap must not fail somebody's compile over an advisory feature.
-     */
-    private static int parsePositiveInt(@Nullable String value, Messager messager) {
-        if (value == null || value.isBlank()) {
-            return 0;
-        }
-        try {
-            int parsed = Integer.parseInt(value.strip());
-            return Math.max(parsed, 0);
-        } catch (NumberFormatException e) {
-            messager.printMessage(Diagnostic.Kind.WARNING,
-                "VibeTags: -Avibetags.manifest.max is not a number ('" + value + "'); no limit applied.");
-            return 0;
-        }
     }
 
     /**
