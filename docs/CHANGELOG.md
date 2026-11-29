@@ -350,6 +350,18 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Fixed
 
+- **A quote or backslash in a `.vibetags-roles` role name or glob no longer breaks a granular rule
+  file's front matter (#1251).** The values were written between double quotes unescaped, so a
+  role named `say "hi"` wrote `description: "AI rules for role say "hi""`, a glob `**/a"b.java`
+  closed its entry in Claude Code's and Cline's `paths:` list, and a `\` started an escape YAML does
+  not define. A platform that parses the header then could not, and the rule never attached. Every
+  double-quoted value (Cursor's, Trae's and Continue's `description`, the `paths`/`globs` lists,
+  Copilot's `applyTo`) now goes through the new `Escape.yaml`; a name or glob without those
+  characters is written byte for byte as before. The bare comma-joined `globs:` value of Cursor,
+  Trae, Windsurf and Devin is left as it is: their readers split it without YAML (#699).
+  `GranularFrontMatterYamlEscapeEndToEndTest` parses each header back with SnakeYAML and failed
+  before the change.
+
 - **The Locked Files Guard no longer charges a pull request with locked edits main merged after
   it was opened (#1235).** The action diffed against `pull_request.base.sha`, which GitHub never
   moves when the base branch advances, so #1233 failed twice on `generateFiles()` for an approved
