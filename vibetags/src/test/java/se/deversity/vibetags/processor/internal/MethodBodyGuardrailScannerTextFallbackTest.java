@@ -101,8 +101,14 @@ class MethodBodyGuardrailScannerTextFallbackTest {
             Arguments.of("a number only inside a longer number", "@AITestDriven(coverageGoal = Short.SIZE)", 1),
             Arguments.of("a string with a quote and a backslash", "@AILocked(reason = \"say \\\"hi\\\" C:\\\\tmp\")", 0),
             Arguments.of("a text block: its value is not its own literal", "@AILocked(reason = \"\"\"\n        block\n        \"\"\")", 1),
-            Arguments.of("a dependency constant whose value is a literal elsewhere (#1257, wrong today)",
-                "@AILocked(reason = q.Lib.ECHO)", 0));
+            Arguments.of("a dependency constant whose value is an unrelated literal elsewhere (#1257)",
+                "@AILocked(reason = q.Lib.ECHO)", 1),
+            Arguments.of("a single value for an array attribute, as the annotation's argument",
+                "@AICallersOnly(\"com.example.Billing\")", 0),
+            Arguments.of("an array of literals as the annotation's argument",
+                "@AICallersOnly({\"com.example.Billing\", \"com.example.Audit(x)\"})", 0),
+            Arguments.of("an attribute written across lines, with no spaces round the =",
+                "@AILocked(reason=\n        \"plain\")", 0));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -124,6 +130,51 @@ class MethodBodyGuardrailScannerTextFallbackTest {
         assertNull(probe.trees, "the Tree API must be hidden, or this tests the other path");
         assertEquals(expected, probe.outside, shape);
         assertEquals(0, probe.warnings, "the text fallback never warns: " + shape);
+    }
+
+    /**
+     * Where a literal with the dependency constant's value may appear without vouching for it, and
+     * where it still does (#1257). Before the change every one of these vouched.
+     */
+    static Stream<Arguments> coincidences() {
+        String reason = "@AILocked(reason = q.Lib.ECHO)";
+        String goal = "@AITestDriven(coverageGoal = q.Lib.TWO)";
+        String flag = "@AIFeatureFlag(flag = \"billing\", defaultValue = q.Lib.ON)";
+        return Stream.of(
+            Arguments.of("returned", "String a() { return \"echo\"; }", reason, 1),
+            Arguments.of("a method call's only argument", "void a() { System.out.println(\"echo\"); }", reason, 1),
+            Arguments.of("a method call's second argument", "void a() { String.join(\"-\", \"echo\"); }", reason, 1),
+            Arguments.of("a method call's argument after one holding a brace",
+                "void a() { String.join(String.valueOf('{'), \"echo\"); }", reason, 1),
+            Arguments.of("compared with ==", "boolean a(String s) { return s == \"echo\"; }", reason, 1),
+            Arguments.of("compared with !=", "boolean a(String s) { return s != \"echo\"; }", reason, 1),
+            Arguments.of("appended with +=", "void a(String s) { s += \"echo\"; }", reason, 1),
+            Arguments.of("concatenated", "String a = \"x\" + \"echo\";", reason, 1),
+            Arguments.of("a number returned", "int a() { return 2; }", goal, 1),
+            Arguments.of("a number as a call argument", "void a() { Math.abs(2); }", goal, 1),
+            // false, because Consts.FLAG = true gives true in this round.
+            Arguments.of("a boolean returned", "boolean a() { return false; }", flag, 1),
+            // Still vouched for: an assignment or an initializer looks exactly like a constant's.
+            Arguments.of("assigned to a local (still vouches: a heuristic)", "void a() { String s = \"echo\"; }", reason, 0),
+            Arguments.of("an element of an array initializer (still vouches)", "String[] a = {\"x\", \"echo\"};", reason, 0),
+            Arguments.of("a number assigned (still vouches)", "int a = 2;", goal, 0),
+            Arguments.of("a boolean assigned (still vouches)", "boolean a = false;", flag, 0));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource
+    void coincidences(String shape, String member, String annotation, int expected) throws IOException {
+        Probe probe = compile("""
+            package p;
+            import se.deversity.vibetags.annotations.*;
+            public class Host {
+                %s
+                %s
+                public void guarded() { }
+            }
+            """.formatted(member, annotation));
+
+        assertEquals(expected, probe.outside, shape);
     }
 
     /** A local class is invisible to processing, so the fallback, which walks processing's elements, never sees it. */
@@ -249,7 +300,7 @@ class MethodBodyGuardrailScannerTextFallbackTest {
     private Probe compile(String host, int scans) throws IOException {
         Path hostFile = write("p/Host.java", host);
         Path constsFile = write("p/Consts.java", CONSTS);
-        Path libFile = write("lib/q/Lib.java", "package q;\npublic class Lib { public static final String ECHO = \"echo\"; }\n");
+        Path libFile = write("lib/q/Lib.java", "package q;\npublic class Lib { public static final String ECHO = \"echo\"; public static final int TWO = 2; public static final boolean ON = false; }\n");
         Path libOut = Files.createDirectories(dir.resolve("lib-classes"));
         JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
         assertEquals(0, javac.run(null, null, null, "-d", libOut.toString(), libFile.toString()));
