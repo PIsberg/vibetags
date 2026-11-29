@@ -216,14 +216,17 @@ public final class GenerationLock implements AutoCloseable {
         boolean waited = false;
         synchronized (monitor) {
             while (System.getProperty(gate) != null) {
-                long remaining = deadline - System.nanoTime();
-                if (remaining <= 0) {
-                    return Gate.TIMED_OUT;
-                }
+                // Said before the deadline is checked, as pollOn does: a deadline already used up
+                // by the time of the first look (a short wait on a loaded machine) must not skip
+                // for a timeout without first saying it waited (#1255).
                 if (!waited && log != null) {
                     log.info("generate.lock.wait module={} reason=sibling-generating", moduleId);
                 }
                 waited = true;
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0) {
+                    return Gate.TIMED_OUT;
+                }
                 monitor.wait(Math.max(1, Duration.ofNanos(remaining).toMillis()));
             }
             System.setProperty(gate, moduleId);
