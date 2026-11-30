@@ -292,7 +292,7 @@ class ModuleSidecarDirectoryQuestionsTest {
 
         @Test
         void noSidecarUnderTheIdIsNoCollision(@TempDir Path root) {
-            assertNull(ModuleSidecar.collidingModulePath(root, "a_b", "a/b"));
+            assertNull(SidecarDirectory.collidingModulePath(root, "a_b", "a/b"));
         }
 
         @Test
@@ -300,9 +300,9 @@ class ModuleSidecarDirectoryQuestionsTest {
             Files.createDirectories(root.resolve("a/b"));
             saved(root, "a_b", "a/b", Set.of());
 
-            assertNull(ModuleSidecar.collidingModulePath(root, "a_b", "a/b"));
-            assertNull(ModuleSidecar.collidingModulePath(root, "a_b", "a/b/"), "a trailing slash is the same path");
-            assertNull(ModuleSidecar.collidingModulePath(root, "a_b", "a\\b"), "so is a backslash");
+            assertNull(SidecarDirectory.collidingModulePath(root, "a_b", "a/b"));
+            assertNull(SidecarDirectory.collidingModulePath(root, "a_b", "a/b/"), "a trailing slash is the same path");
+            assertNull(SidecarDirectory.collidingModulePath(root, "a_b", "a\\b"), "so is a backslash");
         }
 
         @Test
@@ -311,7 +311,7 @@ class ModuleSidecarDirectoryQuestionsTest {
             Files.createDirectories(root.resolve("a_b"));
             saved(root, "a_b", "a/b/", Set.of());
 
-            assertEquals("a/b", ModuleSidecar.collidingModulePath(root, "a_b", "a_b"),
+            assertEquals("a/b", SidecarDirectory.collidingModulePath(root, "a_b", "a_b"),
                 "named in comparable form: no trailing separator");
         }
 
@@ -320,7 +320,7 @@ class ModuleSidecarDirectoryQuestionsTest {
             Files.createDirectories(root.resolve("a_b"));
             saved(root, "a_b", "a/b", Set.of());
 
-            assertNull(ModuleSidecar.collidingModulePath(root, "a_b", "a_b"));
+            assertNull(SidecarDirectory.collidingModulePath(root, "a_b", "a_b"));
         }
 
         @Test
@@ -329,8 +329,8 @@ class ModuleSidecarDirectoryQuestionsTest {
             saved(root, "core", "", Set.of());
             saved(root, "legacy", "_root_", Set.of());
 
-            assertNull(ModuleSidecar.collidingModulePath(root, "core", "core"));
-            assertNull(ModuleSidecar.collidingModulePath(root, "legacy", "core"));
+            assertNull(SidecarDirectory.collidingModulePath(root, "core", "core"));
+            assertNull(SidecarDirectory.collidingModulePath(root, "legacy", "core"));
         }
 
         @Test
@@ -338,7 +338,7 @@ class ModuleSidecarDirectoryQuestionsTest {
             Files.createDirectories(root.resolve("other"));
             raw(root, "core", "# version=99\nmoduleId=core\nmodulePath=other\nregionId=core\n# end\n");
 
-            assertNull(ModuleSidecar.collidingModulePath(root, "core", "core"),
+            assertNull(SidecarDirectory.collidingModulePath(root, "core", "core"),
                 "a file this processor cannot read says nothing about who owns the id");
         }
     }
@@ -352,11 +352,13 @@ class ModuleSidecarDirectoryQuestionsTest {
         @Test
         void aModuleWithBodiesButNoneForTheServiceWrittenBeforeTheOptInIsBehind(@TempDir Path root)
                 throws IOException {
+            ModuleSidecar mike = withBody(root, "mike", "cursor", OPTED_IN_AT - 1);
             ModuleSidecar zulu = withBody(root, "zulu", "cursor", OPTED_IN_AT - 1);
             ModuleSidecar alpha = withBody(root, "alpha", "cursor", OPTED_IN_AT - 5_000);
 
-            assertEquals(List.of("alpha", "zulu"),
-                ModuleSidecar.modulesPredatingOptIn(root, "claude", OPTED_IN_AT, List.of(zulu, alpha)),
+            // Neither the input order nor its reverse: only a sort gives alpha, mike, zulu.
+            assertEquals(List.of("alpha", "mike", "zulu"),
+                SidecarDirectory.modulesPredatingOptIn(root, "claude", OPTED_IN_AT, List.of(mike, zulu, alpha)),
                 "sorted by region id, whatever order the sidecars came in");
         }
 
@@ -366,7 +368,7 @@ class ModuleSidecarDirectoryQuestionsTest {
             ModuleSidecar later = withBody(root, "later", "cursor", OPTED_IN_AT + 1);
 
             assertEquals(List.of(),
-                ModuleSidecar.modulesPredatingOptIn(root, "claude", OPTED_IN_AT, List.of(same, later)));
+                SidecarDirectory.modulesPredatingOptIn(root, "claude", OPTED_IN_AT, List.of(same, later)));
         }
 
         @Test
@@ -374,7 +376,7 @@ class ModuleSidecarDirectoryQuestionsTest {
             ModuleSidecar current = withBody(root, "current", "claude", OPTED_IN_AT - 1);
 
             assertEquals(List.of(),
-                ModuleSidecar.modulesPredatingOptIn(root, "claude", OPTED_IN_AT, List.of(current)));
+                SidecarDirectory.modulesPredatingOptIn(root, "claude", OPTED_IN_AT, List.of(current)));
         }
 
         @Test
@@ -385,7 +387,7 @@ class ModuleSidecarDirectoryQuestionsTest {
                 FileTime.fromMillis(OPTED_IN_AT - 1));
 
             assertEquals(List.of(),
-                ModuleSidecar.modulesPredatingOptIn(root, "claude", OPTED_IN_AT, List.of(empty)),
+                SidecarDirectory.modulesPredatingOptIn(root, "claude", OPTED_IN_AT, List.of(empty)),
                 "it renders nothing anywhere, so its absence from one file is not a lag");
         }
 
@@ -395,7 +397,7 @@ class ModuleSidecarDirectoryQuestionsTest {
             unsaved.putBody("cursor", "rules");
 
             assertEquals(List.of(),
-                ModuleSidecar.modulesPredatingOptIn(root, "claude", OPTED_IN_AT, List.of(unsaved)));
+                SidecarDirectory.modulesPredatingOptIn(root, "claude", OPTED_IN_AT, List.of(unsaved)));
         }
 
         @Test
@@ -407,7 +409,7 @@ class ModuleSidecarDirectoryQuestionsTest {
                 FileTime.fromMillis(OPTED_IN_AT - 1));
 
             assertEquals(List.of("core"),
-                ModuleSidecar.modulesPredatingOptIn(root, "claude", OPTED_IN_AT, List.of(test)));
+                SidecarDirectory.modulesPredatingOptIn(root, "claude", OPTED_IN_AT, List.of(test)));
         }
 
         private ModuleSidecar withBody(Path root, String id, String service, long writtenAt) throws IOException {

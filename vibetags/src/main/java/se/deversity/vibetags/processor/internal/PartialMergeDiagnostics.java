@@ -146,7 +146,7 @@ public final class PartialMergeDiagnostics {
             return;
         }
         List<String> behind =
-            ModuleSidecar.modulesPredatingOptIn(root, service, optedInAt, allSidecars);
+            SidecarDirectory.modulesPredatingOptIn(root, service, optedInAt, allSidecars);
         if (behind.isEmpty()) {
             return;
         }

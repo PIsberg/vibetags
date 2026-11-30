@@ -187,7 +187,7 @@ public final class ModuleIdentityDiagnostics {
      * early exit too, like every warning a no-op rebuild must repeat (#859).
      */
     public void warnAboutIdCollision(String moduleId, String modulePath) {
-        String theirs = ModuleSidecar.collidingModulePath(root, moduleId, modulePath);
+        String theirs = SidecarDirectory.collidingModulePath(root, moduleId, modulePath);
         if (theirs == null) {
             return;
         }
