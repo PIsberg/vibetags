@@ -132,9 +132,13 @@ final class MarkerBlockText {
     }
 
     /**
-     * {@code content} with its generated block taken out and the rest trimmed, or null when it holds
-     * no complete block. A Markdown start marker decides the style: once one is found, a hash-marked
-     * block is not looked for, even when the Markdown block has no end.
+     * {@code content} with its generated block taken out, or null when it holds no complete block. A
+     * Markdown start marker decides the style: once one is found, a hash-marked block is not looked
+     * for, even when the Markdown block has no end.
+     *
+     * <p>Blank lines at either end and trailing whitespace go; the first line's indentation stays. A
+     * {@code trim()} here took it, which turns an indented Markdown code block above the removed
+     * block into a paragraph (#1276), as the write path once did below one (#1163).
      */
     static @Nullable String withoutGeneratedBlock(String content) {
         int mdStart = MarkerLines.indexOfBlockStart(content, GuardrailFileWriter.MARKER_START_MD);
@@ -142,7 +146,7 @@ final class MarkerBlockText {
             ? withoutBlockAt(content, mdStart, GuardrailFileWriter.MARKER_START_MD, GuardrailFileWriter.MARKER_END_MD)
             : withoutBlockAt(content, MarkerLines.indexOfBlockStart(content, GuardrailFileWriter.MARKER_START_HASH),
                 GuardrailFileWriter.MARKER_START_HASH, GuardrailFileWriter.MARKER_END_HASH);
-        return remaining == null ? null : remaining.trim();
+        return remaining == null ? null : withoutLeadingBlankLines(remaining).stripTrailing();
     }
 
     /**
@@ -159,7 +163,7 @@ final class MarkerBlockText {
             return null;
         }
         String before = content.substring(0, start).stripTrailing();
-        String after = content.substring(end + endMarker.length()).stripLeading();
+        String after = withoutLeadingBlankLines(content.substring(end + endMarker.length()));
         return afterBlankLine(before, after);
     }
 

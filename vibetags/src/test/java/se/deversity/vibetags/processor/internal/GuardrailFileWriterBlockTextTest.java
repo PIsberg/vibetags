@@ -387,18 +387,35 @@ class GuardrailFileWriterBlockTextTest {
             assertTrue(writer.removeGeneratedBlock(f));
 
             assertTrue(Files.exists(f), "text that is not a header is the developer's, so the file stays");
-            // As the removal reads today: the remaining text is trimmed whole, so the first line's
-            // indentation goes with the block's surroundings.
-            assertEquals("---\nnot yaml\n  ---\n", read(f));
+            assertEquals("  ---\nnot yaml\n  ---\n", read(f), "and it keeps its indentation (#1276)");
         }
 
         @Test
-        void theFirstHandLineLosesItsIndentationAsTheRemovalReadsToday() throws IOException {
+        void theFirstHandLineAboveTheBlockKeepsItsIndentation() throws IOException {
+            // Four spaces make a Markdown code block; trimming the remaining text made it a paragraph (#1276).
             Path f = file("a.md", "    code line\n\n" + OLD_BLOCK + "\n");
 
             assertTrue(writer.removeGeneratedBlock(f));
 
-            assertEquals("code line\n", read(f));
+            assertEquals("    code line\n", read(f));
+        }
+
+        @Test
+        void theFirstHandLineBelowTheBlockKeepsItsIndentation() throws IOException {
+            Path f = file("a.md", OLD_BLOCK + "\n\n\n    indented code\nafter\n");
+
+            assertTrue(writer.removeGeneratedBlock(f));
+
+            assertEquals("    indented code\nafter\n", read(f));
+        }
+
+        @Test
+        void blankLinesAboveTheHandTextStillGo() throws IOException {
+            Path f = file("a.md", "\n\n  \n  # Mine\n\n" + OLD_BLOCK + "\n\n\n");
+
+            assertTrue(writer.removeGeneratedBlock(f));
+
+            assertEquals("  # Mine\n", read(f), "blank lines go, the first line's indentation stays");
         }
 
         @Test

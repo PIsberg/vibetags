@@ -110,6 +110,8 @@ class MarkerBlockTextTest {
     @Test
     void removalLeavesTheTextAroundTheBlockOrNothing() {
         assertEquals("a\n\nb", MarkerBlockText.withoutGeneratedBlock("a\n" + START + "\nx\n" + END + "\nb\n"));
+        assertEquals("  a\n\n  b", MarkerBlockText.withoutGeneratedBlock("\n  a\n" + START + "\nx\n" + END + "\n\n  b\n  \n"),
+            "indentation on either side stays; blank lines and trailing whitespace go (#1276)");
         assertEquals("", MarkerBlockText.withoutGeneratedBlock(START + "\nx\n" + END));
         assertNull(MarkerBlockText.withoutGeneratedBlock("a\n" + START + "\nx\n"), "no end: nothing is removed");
         assertNull(MarkerBlockText.withoutGeneratedBlock("a\n"), "no block: not ours");
