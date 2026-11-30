@@ -11,7 +11,7 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ## [Unreleased]
 
-## [1.5.0] - 2026-11-30
+## [1.5.0] - 2026-12-01
 
 **Upgrade note: no generated file moves.** The consumer sweep built five downstream repositories at
 1.5.0 and compared them with the same builds at 1.4.2, the last version on Maven Central.
