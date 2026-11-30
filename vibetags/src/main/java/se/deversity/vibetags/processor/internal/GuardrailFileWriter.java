@@ -531,10 +531,8 @@ public final class GuardrailFileWriter {
         private final boolean hasNewRules;
         private final String markerStart;
         private final String markerEnd;
-        /** The rendered YAML header, {@code ""} when the content has none. */
-        private final String frontMatter;
-        /** The rendered body between its markers, any marker line inside it defused. */
-        private final String wrappedBody;
+        /** What the file should hold in each case, worked out without touching it. */
+        private final MarkerBlockText text;
 
         private String existing = "";
         private String bom = "";
@@ -548,11 +546,7 @@ public final class GuardrailFileWriter {
             this.hasNewRules = hasNewRules;
             this.markerStart = markers[0];
             this.markerEnd = markers[1];
-            // Front-matter: markers MUST come after the YAML header
-            int renderedClose = FrontMatter.end(content);
-            this.frontMatter = renderedClose == -1 ? "" : content.substring(0, renderedClose).trim();
-            String body = renderedClose == -1 ? content : content.substring(renderedClose).trim();
-            this.wrappedBody = markerStart + "\n" + MarkerLines.neutraliseMarkers(body.trim(), markers) + "\n" + markerEnd;
+            this.text = new MarkerBlockText(content, markers, legacyBlock);
         }
 
         /**
@@ -584,16 +578,7 @@ public final class GuardrailFileWriter {
 
         /** The ordinary case: a block is there, and the text around it stays where it is. */
         private boolean replaceBlock(int start, int end) throws IOException {
-            String before = handTextBefore(start);
-            String after = withoutLeadingBlankLines(existing.substring(end));
-
-            StringBuilder sb = new StringBuilder();
-            if (!before.isEmpty()) sb.append(before).append("\n\n");
-            sb.append(wrappedBody);
-            if (!after.isEmpty()) sb.append("\n\n").append(after);
-            // Only the end is normalised: leading whitespace at the top of the file is the
-            // developer's, and trimming it took a first line's indentation (#1163).
-            String merged = sb.toString().stripTrailing() + "\n";
+            String merged = text.replacing(existing, start, end);
 
             if (contentMatches(existing, merged)) {
                 debug("write.skip file={} reason=identical-bytes bytes={} markers=true",
@@ -616,7 +601,7 @@ public final class GuardrailFileWriter {
             // text is a generated block that lost its END. A real block opens with the generated
             // header; without it the START line is stray (an example the developer pasted, a
             // leftover) and the text after it is theirs, so nothing is rewritten (#865).
-            if (!legacyBlock.hasHeaderLine(existing.substring(start + markerStart.length()))) {
+            if (!text.generatedAfter(existing, start)) {
                 messager.printMessage(Diagnostic.Kind.WARNING,
                     "VibeTags: " + path + " has a " + markerStart + " line with no " + markerEnd
                         + " after it, and the text after it is not a generated block, so the file was left"
@@ -626,7 +611,7 @@ public final class GuardrailFileWriter {
             }
             messager.printMessage(Diagnostic.Kind.WARNING,
                 "VibeTags: malformed markers in " + path + " (no end marker). Preserving content before start marker.");
-            String merged = afterBlankLine(handTextBefore(start), wrappedBody + "\n");
+            String merged = text.repairing(existing, start);
             if (contentMatches(existing, merged)) {
                 debug("write.skip file={} reason=identical-bytes markers=malformed", fileName);
                 return leftCurrent();
@@ -647,11 +632,7 @@ public final class GuardrailFileWriter {
          * rewriting the whole file from the rendered content alone deleted it.
          */
         private boolean upgradeLegacyFile() throws IOException {
-            String human = stripLegacyVibeTagsBlock(existing);
-            String before = human.isEmpty() ? frontMatter : withRenderedFrontMatter(human, frontMatter);
-            // Stripped as replaceBlock strips the text above its block, so the next build, which finds
-            // the block and takes that path, has nothing left to change (#1162).
-            String merged = afterBlankLine(before.stripTrailing(), wrappedBody + "\n");
+            String merged = text.upgrading(existing);
             if (contentMatches(existing, merged)) {
                 debug("write.skip file={} reason=identical-bytes bytes={} markers=legacy",
                     fileName, merged.length());
@@ -669,9 +650,7 @@ public final class GuardrailFileWriter {
 
         /** No block and nothing of ours in the file: the block goes at the end, or is the file. */
         private boolean appendBlock() throws IOException {
-            String merged = existing.isEmpty()
-                ? (frontMatter.isEmpty() ? "" : frontMatter + "\n\n") + wrappedBody + "\n"
-                : withRenderedFrontMatter(existing.stripTrailing(), frontMatter) + "\n\n" + wrappedBody + "\n";
+            String merged = text.appending(existing);
             if (contentMatches(existing, merged)) {
                 return leftCurrent();
             }
@@ -683,12 +662,6 @@ public final class GuardrailFileWriter {
             String action = existing.isEmpty() ? "wrote" : "appended";
             messager.printMessage(Diagnostic.Kind.NOTE, "VibeTags: " + action + " " + fileName);
             return true;
-        }
-
-        /** The hand-written text above the block, under the rendered front matter when there is one. */
-        private String handTextBefore(int start) {
-            return withRenderedFrontMatter(
-                stripLegacyVibeTagsBlock(existing.substring(0, start).stripTrailing()), frontMatter);
         }
 
         /** The file already holds what this write would produce: record it as current. */
@@ -877,46 +850,6 @@ public final class GuardrailFileWriter {
             writeCache.recordFailure(filePath);
         }
         return false;
-    }
-
-    /**
-     * Puts the front matter this round rendered where the file's current one is.
-     *
-     * <p>A YAML header VibeTags renders — the {@code globs:} / {@code paths:} / {@code applyTo:}
-     * list of a granular rule file, the {@code name}/{@code description} of the Claude skill — is
-     * generated content that the format forces to sit <em>outside</em> the markers, at the top of
-     * the file. It changes when its inputs change: a role in {@code .vibetags-roles} gains a glob,
-     * an FQN-only role gains a member, a mirror adds a target glob. Keeping the on-disk header
-     * across an update therefore froze the rule's scope at the first write while the fingerprint,
-     * the sidecar and check mode all believed the file had been refreshed. So when the rendered
-     * content carries a header and the file's leading block is one, the rendered header replaces
-     * it; anything else before the marker is hand-authored and stays.
-     *
-     * <p>When the renderer emits no header ({@code frontMatter} is empty), a header the file
-     * carries is a hand-written one — CLAUDE.md, a Junie rules file — and is preserved
-     * untouched, as before. When the renderer emits one and the file has none — a role file
-     * somebody wrote by hand before the build, or a file an earlier round left headerless — the
-     * rendered header is put in front of what is there.
-     *
-     * @param before      the file's content ahead of the start marker (or the whole file when
-     *                    there is none), legacy block already stripped
-     * @param frontMatter the rendered header, {@code ""} when the content has none
-     */
-    private static String withRenderedFrontMatter(String before, String frontMatter) {
-        if (frontMatter.isEmpty()) {
-            return before;
-        }
-        int close = FrontMatter.end(before);
-        if (close == -1) {
-            // No header to replace, so the rendered one opens the file. It has to: the glob list
-            // in it is what the editor reads to decide when the rule loads at all, and appending
-            // the block beneath a hand-written file without it left a rule nothing ever applied.
-            // A leading block this parser does not read as YAML stays where it is, below ours;
-            // the next round then finds the rendered header first and replaces only that.
-            return before.isEmpty() ? frontMatter : frontMatter + "\n\n" + before;
-        }
-        String rest = before.substring(close).stripLeading();
-        return rest.isEmpty() ? frontMatter : frontMatter + "\n\n" + rest;
     }
 
     /**
@@ -1167,7 +1100,7 @@ public final class GuardrailFileWriter {
         // generated front matter from FrontMatter.end once the block was gone, so a file holding
         // only that header was kept. Written back when the file is.
         String bom = content.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : "";
-        String remaining = withoutGeneratedBlock(content.substring(bom.length()));
+        String remaining = MarkerBlockText.withoutGeneratedBlock(content.substring(bom.length()));
         if (remaining == null) {
             return false;
         }
@@ -1175,7 +1108,7 @@ public final class GuardrailFileWriter {
             dryRunChanges.add(p.toString());
             return true;
         }
-        if (isEmptyOrBoilerplate(remaining)) {
+        if (MarkerBlockText.isEmptyOrBoilerplate(remaining)) {
             // Through deleteIfExists, which logs the removal, drops the cache entry, and
             // records a failed delete for the next build to retry.
             return deleteIfExists(p);
@@ -1190,72 +1123,6 @@ public final class GuardrailFileWriter {
         }
         if (writeCache != null) writeCache.invalidate(p);
         return true;
-    }
-
-    /**
-     * {@code content} with its generated block taken out and the rest trimmed, or null when it holds
-     * no complete block. A Markdown start marker decides the style: once one is found, a hash-marked
-     * block is not looked for, even when the Markdown block has no end.
-     */
-    private static @Nullable String withoutGeneratedBlock(String content) {
-        int mdStart = MarkerLines.indexOfBlockStart(content, MARKER_START_MD);
-        String remaining = mdStart >= 0
-            ? withoutBlockAt(content, mdStart, MARKER_START_MD, MARKER_END_MD)
-            : withoutBlockAt(content, MarkerLines.indexOfBlockStart(content, MARKER_START_HASH), MARKER_START_HASH, MARKER_END_HASH);
-        return remaining == null ? null : remaining.trim();
-    }
-
-    /**
-     * The text around the block that starts at {@code start}, joined by one blank line; null when
-     * there is no start, or no end marker after it, in which case everything after the start may be
-     * the developer's and nothing is removed.
-     */
-    private static @Nullable String withoutBlockAt(String content, int start, String startMarker, String endMarker) {
-        if (start < 0) {
-            return null;
-        }
-        int end = MarkerLines.indexOfMarkerLine(content, endMarker, start + startMarker.length());
-        if (end == -1) {
-            return null;
-        }
-        String before = content.substring(0, start).stripTrailing();
-        String after = content.substring(end + endMarker.length()).stripLeading();
-        return afterBlankLine(before, after);
-    }
-
-    /**
-     * Whether nothing of the developer's is left: no text, or only a front-matter header. Only a
-     * header fenced by lines of its own counts: a substring search for the next "---" read one inside
-     * the developer's prose as the closing fence, and deleted a file whose only content was their
-     * note (#875).
-     */
-    private static boolean isEmptyOrBoilerplate(String content) {
-        int headerEnd = FrontMatter.end(content);
-        return content.isEmpty() || (headerEnd != -1 && content.substring(headerEnd).isBlank());
-    }
-
-    /**
-     * {@code text} from its first line that holds anything but whitespace, that line's indentation
-     * included, or {@code ""} when it is all whitespace. {@code stripLeading()} took the indentation
-     * of the first hand-written line below a block too, and four spaces make a Markdown code block
-     * (#1163). The rest of the end marker's own line counts as a blank line.
-     */
-    private static String withoutLeadingBlankLines(String text) {
-        int lineStart = 0;
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (c == '\n') {
-                lineStart = i + 1;
-            } else if (!Character.isWhitespace(c)) {
-                return text.substring(lineStart);
-            }
-        }
-        return "";
-    }
-
-    /** {@code rest} after {@code before} with one blank line between them; just {@code rest} when {@code before} is empty. */
-    private static String afterBlankLine(String before, String rest) {
-        return (before.isEmpty() ? "" : before + "\n\n") + rest;
     }
 
     /**
