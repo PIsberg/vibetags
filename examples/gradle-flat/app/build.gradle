@@ -21,8 +21,8 @@ allprojects {
     }
 
     dependencies {
-        implementation platform('se.deversity.vibetags:vibetags-bom:1.4.3')
-        annotationProcessor platform('se.deversity.vibetags:vibetags-bom:1.4.3')
+        implementation platform('se.deversity.vibetags:vibetags-bom:1.5.0')
+        annotationProcessor platform('se.deversity.vibetags:vibetags-bom:1.5.0')
         compileOnly 'se.deversity.vibetags:vibetags-annotations'
         annotationProcessor 'se.deversity.vibetags:vibetags-processor'
     }
