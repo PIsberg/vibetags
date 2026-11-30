@@ -60,6 +60,18 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **The text of a marker write and of a block removal moved out of `GuardrailFileWriter` into
+  `MarkerBlockText`.** What a marker file should hold once this round's rendering goes in (the block
+  replaced, a block that lost its end repaired, a legacy pre-marker file upgraded, or the block
+  appended, with the rendered front matter put in place) and what is left once a block is taken out
+  of a granular rule file were computed inside `MarkerWrite` and the cleanup, beside the reads,
+  writes, warnings and log events. `MarkerBlockText` holds the text, with no I/O; the writer keeps
+  every decision, message and event. No generated file changes. `GuardrailFileWriter` goes from
+  1,335 to 1202 lines. `GuardrailFileWriterBlockTextTest` (47) came first and passed on the old
+  code, byte for byte on real files; `MarkerBlockTextTest` (13) calls the class directly. Fourteen
+  deliberate breaks each turned one red. Pinning the removal found #1276: the text left after a
+  block is taken out is trimmed whole, so the first hand-written line loses its indentation.
+
 - **The early exit's state and rules moved out of `AIGuardrailProcessor` into `EarlyExit`.** The
   first round's source digest, whether it matched, how many rounds had sources and what validation
   printed while they were live were six processor fields; deciding the skip (#834), reading back the
