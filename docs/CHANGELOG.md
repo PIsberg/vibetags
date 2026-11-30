@@ -60,6 +60,18 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **The read of every sidecar under a root moved out of `ModuleSidecar` into `SidecarRootRead`.**
+  What `readAll`, `peekAll` and `peekAllAfterSaving` leave out of a merge, and which of those
+  files `readAll` deletes, was the nested `RootRead` plus eleven private helpers: the per-file
+  verdicts (unreadable and newer-processor files skipped and never deleted, malformed, stale-format
+  and departed ones dropped), the substitution of the sidecar about to be saved (#766), the region
+  join the superseded rule sees, and the misread source-set rule (#1068, #1159, #1214).
+  `SidecarRootRead.of` holds it now; the three reads call it as before. No generated file changes.
+  `ModuleSidecar` goes from 1,699 to 1351 lines. `ModuleSidecarRootReadTest` (19) came first
+  and passed on the old code. Thirteen deliberate breaks each turned it red; not joining a region's
+  source sets passed until a case made the join decide which region is fresher, where both of the
+  module's own sidecars were then retired.
+
 - **The questions asked of the sidecar directory moved out of `ModuleSidecar` into
   `SidecarDirectory`.** Which modules departed (`anyStale`, `staleModulePaths`,
   `staleGranularStems`), the stamp the fingerprint short-circuit compares (`computeSidecarStamp`),
