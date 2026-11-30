@@ -129,6 +129,30 @@ class TransitiveOrchestrationEndToEndTest {
         assertTrue(!log.contains("transitive.skip"), log);
     }
 
+    @Test
+    void aRelativeManifestDirectoryIsReadFromTheVibeTagsRoot() throws IOException {
+        // Relative to -Avibetags.root, where the opt-in files are, not to the JVM's working
+        // directory, which in a reactor build is wherever the build tool was started.
+        Files.createFile(root.resolve(".vibetags-transitive"));
+        Files.createFile(root.resolve("CLAUDE.md"));
+        Path manifests = Files.createDirectories(root.resolve("deps/manifests"));
+        Files.writeString(manifests.resolve("com.acme.api.json"), """
+            {"manifestVersion": 1, "origin": "com.acme:api:1.0", "package": "com.acme.api",
+             "rules": [{"annotation": "@AIContext", "members": {"focus": "the wire format"}}]}""",
+            StandardCharsets.UTF_8);
+        ProcessorTestHarness h = new ProcessorTestHarness(root, false);
+        h.writeSourceFile("src/main/java/com/example/Ledger.java", LEDGER);
+
+        List<String> inherited = h.compileReturningDiagnostics("-Avibetags.manifest.dir=deps/manifests").stream()
+            .filter(d -> d.getKind() == Diagnostic.Kind.NOTE)
+            .map(d -> d.getMessage(null))
+            .filter(m -> m.contains("inherited"))
+            .toList();
+
+        assertEquals(1, inherited.size(), "the relative directory was found: " + inherited);
+        assertTrue(inherited.get(0).startsWith("VibeTags: inherited 1 guardrail(s) from dependencies"), inherited.get(0));
+    }
+
     private ProcessorTestHarness library() throws IOException {
         Files.createFile(root.resolve("CLAUDE.md"));
         ProcessorTestHarness h = new ProcessorTestHarness(root, false);

@@ -564,6 +564,22 @@ class TransitiveGuardrailLifecycleE2ETest {
     }
 
     @Test
+    void anExplicitPackageListIsReadWithSpacesAndEmptyEntriesAround() throws Exception {
+        // As a build script may write it: blanks around each key and a trailing comma.
+        Path jar = buildLibraryJar(tmp, "com.acme:crypto-core:2.4.0");
+        Path app = consumerRoot(tmp, true);
+
+        compile(app,
+            List.of("-classpath", classpathWith(jar),
+                    "-Avibetags.manifest.packages= com.nothing.here ,  com.acme.crypto.api , ,"),
+            sourceFile(app, "app/App.java", "package app;\npublic class App {}\n"));
+
+        String claude = Files.readString(app.resolve("CLAUDE.md"), StandardCharsets.UTF_8);
+        assertTrue(claude.contains("Never construct a raw Cipher"),
+            "a key with blanks around it is the key:\n" + report(app, "CLAUDE.md"));
+    }
+
+    @Test
     void theAdvisoryCapDropsAdvisoryRulesButNeverSafetyOnes() throws Exception {
         // The fixture package carries one safety rule (@AISecure) and two advisory ones
         // (@AIContext, @AIThreadSafe), so a cap of 1 has something to drop and something to
