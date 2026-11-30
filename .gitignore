@@ -74,7 +74,8 @@ __pycache__/
 # flatten-maven-plugin's output: the parent-free, ${revision}-resolved POM that gets
 # installed and deployed. A build artifact, regenerated every time, and committing it
 # would put a second copy of every version under source control — the opposite of the
-# point. `mvn clean` removes it via the plugin's flatten.clean execution.
+# point. Since flatten-maven-plugin 1.10 it is written to target/, which is ignored anyway; this
+# entry stays for the copy an older build left beside a module's pom.xml.
 .flattened-pom.xml
 
 # Prompt-lineage staging written by the SessionEnd hook (.claude/hooks/capture-lineage.sh).

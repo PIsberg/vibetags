@@ -36,6 +36,12 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Changed
 
+- **flatten-maven-plugin 1.9.0 -> 1.10.1 (#1206).** 1.10.0 moved the flattened POM from beside each
+  module's `pom.xml` to `target/.flattened-pom.xml`, so `build-central-bundles.sh` found no POM and
+  the Central Bundle Shape check failed on the Dependabot bump. The script now reads it from
+  `target/`. The published POMs are unchanged: the check compares each bundled POM's coordinates,
+  name, description, licenses and developers as before.
+
 - **Dependabot no longer opens bumps that cannot pass (#1038).** Its Maven entry now ignores the
   KSP artifacts and `maven-compiler-plugin`, the two pins it can see whose versions are also copied
   into files it does not edit (the kotlin-ksp example, README snippets, the example poms). Each such
