@@ -494,6 +494,15 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Fixed
 
+- **Removing a generated block from a rule file no longer strips the indentation of the hand-written
+  lines around it (#1276).** The orphan sweep and `removeGeneratedBlock` trimmed the text left
+  once the block was taken out, and stripped the text below it, so the first hand-written line on
+  either side lost its leading whitespace: four spaces make a Markdown code block, and it became a
+  paragraph. Blank lines at either end and trailing whitespace still go; the first line's
+  indentation stays, as on the write path since #1163. Five cases in
+  `GuardrailFileWriterBlockTextTest` and `MarkerBlockTextTest` were red first; restoring either
+  half of the old code turns its cases red again.
+
 - **An incremental round keeps the rule file of an annotated `package-info.java` in a source root it
   did not compile (#1261).** For a missing element that the module's own sidecar recorded, the walk
   added for #1060 looks for the uncompiled file that declares it, matching the file's name against
