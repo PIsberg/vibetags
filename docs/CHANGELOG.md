@@ -60,6 +60,18 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **The parse and render of a Markdown body moved out of `MarkdownSectionMerge` into
+  `MarkdownOutline`.** Reading a rendered body into its lead and its sections keyed by heading path
+  (#1190), each a list of paragraphs and bullets with their blank-line counts, and writing such an
+  outline back were half of the merge class beside the merge policy (the tail, the fold, the
+  intro and closing rules, where a new section goes, #1192). `MarkdownOutline` holds the model;
+  the merge keeps every decision. No generated file changes. `MarkdownSectionMerge` goes from 510
+  to 355 lines. `MarkdownSectionMergeRoundTripTest` (5) came first and passed on the old code: every
+  committed aggregate of the 14 renderers that merge through it, merged with itself, comes back
+  byte for byte, as do eight edge shapes. `MarkdownOutlineTest` (10) reads the outline directly.
+  Ten deliberate breaks each turned one red; closing deeper headings showed only once a case opened
+  a heading below the closed one.
+
 - **Whether a file found current may be recorded in the write cache moved out of
   `GuardrailFileWriter` into `CurrentFileRecord`.** The decision `noteCurrent` made from two stats
   and the length of the text compared (record it, or record a failure because the file was replaced
