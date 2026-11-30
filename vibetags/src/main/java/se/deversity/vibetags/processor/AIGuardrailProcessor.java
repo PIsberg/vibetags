@@ -33,7 +33,6 @@ import se.deversity.vibetags.processor.internal.OrphanWarner;
 import se.deversity.vibetags.processor.internal.ElementExclusions;
 import se.deversity.vibetags.processor.internal.PartialRoundDetector;
 import se.deversity.vibetags.processor.internal.ProcessorCoexistence;
-import se.deversity.vibetags.processor.internal.ReplayableDiagnostic;
 import se.deversity.vibetags.processor.internal.RoundSources;
 import se.deversity.vibetags.processor.internal.ProcessorVersion;
 import se.deversity.vibetags.processor.internal.content.ContentHash;
@@ -242,35 +241,10 @@ public class AIGuardrailProcessor extends AbstractProcessor {
     private PartialRoundDetector sourceLedger = new PartialRoundDetector();
 
     /**
-     * The early exit's key for this compilation (#834), taken on the first round that has sources,
-     * or {@code null} when this compilation may not be skipped. See {@link SourceDigest}.
+     * The early exit (#834) for this compilation: the first round's source digest, the skip it
+     * decides, and the record it leaves for the next build. Replaced by {@link #resetRunState}.
      */
-    private volatile @Nullable String sourceDigest;
-
-    /** Set when {@link #sourceDigest} matched the last clean run: the walk and every write are skipped. */
-    private final AtomicBoolean sourcesUnchanged = new AtomicBoolean();
-
-    /** Set when a round after the skipped one brought sources, so the skip no longer holds. */
-    private final AtomicBoolean sourcesAppearedAfterSkip = new AtomicBoolean();
-
-    /** Rounds that had root elements. A recorded digest vouches for a compilation with exactly one. */
-    private final java.util.concurrent.atomic.AtomicInteger roundsWithSources = new java.util.concurrent.atomic.AtomicInteger();
-
-    /** Validation errors the live rounds raised. A build that erred is never recorded as skippable. */
-    private final java.util.concurrent.atomic.AtomicInteger liveErrors = new java.util.concurrent.atomic.AtomicInteger();
-
-    /**
-     * Every warning and note validation printed in the live rounds, in order. Recorded beside the
-     * source digest so a build skipped on it repeats them (#856); see {@link ReplayableDiagnostic}.
-     */
-    private final List<ReplayableDiagnostic> liveDiagnostics =
-        java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-
-    /**
-     * Past this many diagnostics a build is not recorded as skippable: the record is repeated on
-     * every rebuild, and a project raising more than this has a problem a skipped walk would not help.
-     */
-    static final int MAX_REPLAYED_DIAGNOSTICS = 1000;
+    private EarlyExit earlyExit = new EarlyExit(null, root, () -> "");
 
     /** Set once the orphan check ran this build, wherever it was called from (#860). */
     private final AtomicBoolean orphansChecked = new AtomicBoolean();
@@ -543,12 +517,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         this.processed.set(false);
         this.moduleIdentity = null;
         this.sourceLedger = new PartialRoundDetector();
-        this.sourceDigest = null;
-        this.sourcesUnchanged.set(false);
-        this.sourcesAppearedAfterSkip.set(false);
-        this.roundsWithSources.set(0);
-        this.liveErrors.set(0);
-        this.liveDiagnostics.clear();
+        this.earlyExit = new EarlyExit(this.writeCache, this.root, this::currentModuleId);
         this.peersChecked = false;
         this.collectionFailed.set(false);
         collector.reset();
@@ -632,7 +601,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         }
         // The first round matched the last clean run's source digest, so there is no
         // collected model to publish, enforce, check or render (#834).
-        if (sourcesUnchanged.get()) {
+        if (earlyExit.unchanged()) {
             finishUnchangedBuild();
             return;
         }
@@ -732,7 +701,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
             // Cleared before, recorded after: a generation that fails part-way must
             // not leave the last run's digest vouching for files it may have
             // half-written.
-            forgetSourceDigest();
+            earlyExit.forget();
             // Asked before generation, whose sidecar read retires these modules.
             Set<String> departedModules = ModuleSidecar.staleModulePaths(root);
             generateFiles();
@@ -740,7 +709,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
             checkOrphansIfShortCircuited();
             warnAboutMergeStateIfShortCircuited();
             forgetOptedOutOutputs(departedModules);
-            recordSourceDigest();
+            earlyExit.record(bodyScanner.warningsReported(), bodyScanner.valuesFromOutsideTheRound());
         }
     }
 
@@ -922,54 +891,17 @@ public class AIGuardrailProcessor extends AbstractProcessor {
 
     /**
      * Whether this live round is skipped because the first round with sources matched the last
-     * clean run (#834). Decides on that first round and remembers the answer for the rest.
+     * clean run (#834); {@link EarlyExit#skipRound} decides, from what this processor knows.
      */
     private boolean skipThisRound(RoundEnvironment roundEnv, RoundSources sources) {
-        if (roundEnv.getRootElements().isEmpty()) {
-            return sourcesUnchanged.get();
-        }
-        int round = roundsWithSources.incrementAndGet();
-        if (sourcesUnchanged.get()) {
-            // Another processor generated sources after the first round was skipped. The recorded
-            // run never had them, so the skip can no longer be vouched for.
-            sourcesAppearedAfterSkip.set(true);
-            return true;
-        }
-        if (round == 1 && earlyExitAllowed()) {
-            String digest = digestOf(sources);
-            sourceDigest = digest;
-            List<ReplayableDiagnostic> recorded = digest != null && inputsUnchangedSince(digest)
-                ? recordedDiagnostics() : null;
-            sourcesUnchanged.set(recorded != null);
-            if (recorded != null) {
+        return earlyExit.skipRound(!roundEnv.getRootElements().isEmpty(), earlyExitAllowed(),
+            () -> digestOf(sources), recorded -> {
                 // Here, in the live round the walk would have run in, so each anchor still resolves
                 // to its element and javac places the warning where the cold build placed it.
                 Messager messager = processingEnv.getMessager();
                 Elements elements = sources.elements();
                 recorded.forEach(d -> d.replay(messager, elements));
-            }
-        }
-        return sourcesUnchanged.get();
-    }
-
-    /**
-     * What the last clean run's validation printed, decoded, or {@code null} when a line of the
-     * record cannot be read: a build that cannot repeat its warnings exactly must walk (#856).
-     */
-    private @Nullable List<ReplayableDiagnostic> recordedDiagnostics() {
-        WriteCache cache = writeCache;
-        if (cache == null) {
-            return null;
-        }
-        List<ReplayableDiagnostic> decoded = new java.util.ArrayList<>();
-        for (String line : cache.getSourceDiagnostics()) {
-            ReplayableDiagnostic d = ReplayableDiagnostic.decode(line);
-            if (d == null) {
-                return null;
-            }
-            decoded.add(d);
-        }
-        return decoded;
+            });
     }
 
     /** This round's {@link SourceDigest}, or {@code null} when the round cannot be vouched for. */
@@ -981,28 +913,6 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         return SourceDigest.of(VERSION, processingEnv.getOptions(), currentModuleId(),
             moduleIdentity != null && moduleIdentity.isTestSourceSet(), root, compilationRoot(), files,
             SourceDigest.annotationsIdentity(processingEnv.getFiler()));
-    }
-
-    /**
-     * Whether {@code digest} is what the last clean run of this module recorded, and nothing the
-     * digest cannot see has moved since: the same checks the fingerprint short-circuit in
-     * {@code generateFiles()} makes, taken here because a skipped walk leaves nothing to regenerate
-     * from if one of them fails later.
-     */
-    private boolean inputsUnchangedSince(String digest) {
-        WriteCache cache = writeCache;
-        if (cache == null) {
-            return false;
-        }
-        cache.bindModule(currentModuleId());
-        String recorded = cache.getSourceDigest();
-        // Not a secret, but isEqual says what is meant, byte for byte, with no special case.
-        return recorded != null
-            && java.security.MessageDigest.isEqual(digest.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                recorded.getBytes(java.nio.charset.StandardCharsets.UTF_8))
-            && Long.toHexString(ModuleSidecar.computeSidecarStamp(root)).equals(cache.getSidecarStamp())
-            && !ModuleSidecar.anyStale(root)
-            && cache.allCachedFilesStable();
     }
 
     /**
@@ -1022,9 +932,8 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         avoids = "Adding one there without a call here: a no-op rebuild that takes the early exit drops it in silence (#859)")
     private void finishUnchangedBuild() {
         Messager messager = processingEnv.getMessager();
-        String digest = sourceDigest;
-        String shortDigest = digest == null ? "" : digest.substring(0, 12);
-        if (sourcesAppearedAfterSkip.get()) {
+        String shortDigest = earlyExit.shortDigest();
+        if (earlyExit.appearedAfterSkip()) {
             // The flush re-reads and rewrites the root .vibetags-cache, so in a reactor it takes the
             // lock generation flushes under: racing a sibling's flush, either side's changes could
             // be lost, this clear among them, leaving a digest that vouches for a skip (#916).
@@ -1032,7 +941,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
             try (@SuppressWarnings("PMD.UnusedLocalVariable") GenerationLock generation = sharesRootWithSiblings()
                     ? GenerationLock.acquire(root, currentModuleId(), log)
                     : GenerationLock.none()) {
-                forgetSourceDigest();
+                earlyExit.forget();
             }
             messager.printMessage(Diagnostic.Kind.NOTE,
                 "VibeTags: another processor generated sources after the first round was skipped as"
@@ -1052,7 +961,8 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         if (log != null) {
             log.info("Inputs unchanged (source digest {}). Skipping the collection walk and generate phase.",
                 shortDigest);
-            log.debug("round.skip reason=sources-unchanged digest={} rounds={}", shortDigest, roundsWithSources.get());
+            log.debug("round.skip reason=sources-unchanged digest={} rounds={}", shortDigest,
+                earlyExit.roundsWithSources());
         }
         warnAboutHandAuthoredYamlKeys();
         warnAboutModuleIdCollision();
@@ -1101,16 +1011,6 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         }
     }
 
-    /** Clears this module's recorded source digest, so nothing vouches for the next build yet. */
-    private void forgetSourceDigest() {
-        WriteCache cache = writeCache;
-        if (cache != null) {
-            cache.bindModule(currentModuleId());
-            cache.setSourceDigest(null);
-            cache.flush();
-        }
-    }
-
     /**
      * Drops the write cache's record of every output whose opt-in has been deleted, at the root and
      * in the compiling module's own directory. Without it a platform that was opted out kept every
@@ -1118,7 +1018,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
      * directories this round resolves opt-ins in: a sibling module's are its own round's to judge.
      * The exception is a module that has left the build: no round of its own will come, its nested
      * output went with its directory, and the record of it blocked the remaining modules the same
-     * way. Before {@link #recordSourceDigest}, which flushes.
+     * way. Before {@link EarlyExit#record}, which flushes.
      *
      * @param departedModules module paths whose directory was gone when this generation started
      */
@@ -1145,35 +1045,6 @@ public class AIGuardrailProcessor extends AbstractProcessor {
                 }
             }
         }
-    }
-
-    /**
-     * Records this compilation's source digest after a completed generation, when the next build
-     * may be skipped on its strength: the round was digestible, it was the only round with sources,
-     * and everything it printed during the walk can be printed again. Validation's warnings and
-     * notes are recorded with the digest and replayed (#856). The method-body scanner's are not: they
-     * are anchored to a local declaration that has no {@code Element} to name, so a build that
-     * raised one still walks next time. Neither is a build with an annotation value that the round's
-     * sources do not determine, a constant off the classpath: the digest is of those sources, and
-     * would vouch for a value it never read. Otherwise the digest stays cleared, and the next build walks.
-     */
-    private void recordSourceDigest() {
-        WriteCache cache = writeCache;
-        if (cache == null) {
-            return;
-        }
-        String digest = sourceDigest;
-        List<String> diagnostics;
-        synchronized (liveDiagnostics) {
-            diagnostics = liveDiagnostics.stream().map(ReplayableDiagnostic::encode).toList();
-        }
-        boolean vouched = digest != null && roundsWithSources.get() == 1
-            && liveErrors.get() == 0 && bodyScanner.warningsReported() == 0
-            && bodyScanner.valuesFromOutsideTheRound() == 0
-            && diagnostics.size() <= MAX_REPLAYED_DIAGNOSTICS;
-        cache.bindModule(currentModuleId());
-        cache.setSourceDigest(vouched ? digest : null, vouched ? diagnostics : List.of());
-        cache.flush();
     }
 
     /**
@@ -2524,12 +2395,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
 
         private void record(Diagnostic.Kind kind, CharSequence msg, @Nullable Element e,
                             javax.lang.model.element.@Nullable AnnotationMirror a) {
-            if (kind == Diagnostic.Kind.ERROR) {
-                liveErrors.incrementAndGet();
-            } else if (kind == Diagnostic.Kind.WARNING || kind == Diagnostic.Kind.MANDATORY_WARNING
-                    || kind == Diagnostic.Kind.NOTE) {
-                liveDiagnostics.add(ReplayableDiagnostic.of(kind, msg, e, a));
-            }
+            earlyExit.witness(kind, msg, e, a);
         }
 
         @Override public void printMessage(Diagnostic.Kind kind, CharSequence msg) {
