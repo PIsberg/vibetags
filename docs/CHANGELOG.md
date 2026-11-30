@@ -66,7 +66,7 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   between the stats, #1145, or is too recent to tell from another write of its size, #1211), the
   racy-clean windows and the UTF-8 length are now a pure `CurrentFileRecord.judge`; the writer
   takes the stats and acts on the verdict. No generated file changes. `GuardrailFileWriter` goes
-  from 1202 to 1120 lines. `GuardrailFileWriterCurrentFileRecordTest` (7) came first and passed
+  from 1202 to 1120 lines. `GuardrailFileWriterCurrentFileRecordTest` (8) came first and passed
   on the old code through the real writer and cache, with mtimes set rather than waited for;
   `CurrentFileRecordTest` (8) drives every branch with stats built by hand, so the A-B-A
   replacement of #1145 is a case rather than a timing. Eight deliberate breaks each turned one red.

@@ -92,6 +92,26 @@ class GuardrailFileWriterCurrentFileRecordTest {
     }
 
     @Test
+    void aCurrentHandWrittenPrAgentConfigIsRecorded() throws IOException {
+        // Spliced into the developer's own TOML (#933), then found current: what is compared is the
+        // merged file, not the rendering, and its length is the merged file's.
+        String body = "Enforce: `com.example.Ledger` is locked, café";
+        String rendered = HEADER + "[pr_reviewer]\nextra_instructions = \"\"\"\n" + body + "\n\"\"\"\n\n"
+            + "[pr_code_suggestions]\nextra_instructions = \"\"\"\n" + body + "\n\"\"\"\n";
+        Path f = dir.resolve(".pr_agent.toml");
+        Files.writeString(f, "# team settings, naïve\n[pr_reviewer]\nnum_code_suggestions = 3\n", StandardCharsets.UTF_8);
+        assertTrue(new GuardrailFileWriter(HEADER, null, null).writeFileIfChanged(f.toString(), rendered, true),
+            "the first write splices the guardrails in");
+        Files.setLastModifiedTime(f, LONG_AGO);
+        WriteCache cache = cache();
+
+        assertFalse(writer(cache).writeFileIfChanged(f.toString(), rendered, true), "the second finds it current");
+
+        assertTrue(cache.isUnchanged(f, rendered));
+        assertTrue(Files.readString(f, StandardCharsets.UTF_8).contains("num_code_suggestions = 3"));
+    }
+
+    @Test
     void aCurrentFileWithOtherLineEndingsIsRecordedAsItIsOnDisk() throws IOException {
         WriteCache cache = cache();
         String rendered = "## Rules\n- one\n";
