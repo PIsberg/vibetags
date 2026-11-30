@@ -11,6 +11,40 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-01
+
+**Upgrade note: no generated file moves.** The consumer sweep built five downstream repositories at
+1.5.0 and compared them with the same builds at 1.4.2, the last version on Maven Central.
+skill3's generated files are byte-identical to its 1.4.2 build; async-test-lib's only change from
+its 1.4.1 pin is the `~roots=` sidecar line 1.4.2 introduced; blindbean, codekarta and
+common-license-lib's generated files did not move. All five compile and generate on 1.5.0.
+blindbean's test suite fails identically on its 1.4.2 pin and on 1.5.0 (270 run, 2 failures, 60
+errors), every one of them its own native FHE library failing to load, which is not VibeTags.
+
+**Load tests.** Measured on an i7-1260P with Oracle JDK 25.0.5.1, cap `-Dstress.max.classes=1000`.
+Earlier baselines used Temurin 26, so only the same-session comparison below compares across
+versions.
+
+- **Allocation, 1.4.2 against 1.5.0 back-to-back, alternating versions (1.4.2, 1.5.0, 1.4.2,
+  1.5.0) and switching only `-Dprocessor.version`:** `MemoryVolumeStressTest`'s overhead rises by
+  315 KB (+0.84 %) at N=100, 773 KB (+0.60 %) at N=500 and 989 KB (+0.41 %) at N=1000. Two runs of
+  one version agreed to within 0.41 % at N=100 and 0.26 % at N=500 and N=1000, and the harness has
+  historically reproduced to 0.6 %, so the claim is a small increase of about 1 MB at N=1000, not
+  a regression worth chasing and not "unchanged". It was not bisected. The overhead column includes
+  javac's own annotation-processing tax, so the absolute figures are not VibeTags' cost; the
+  difference is.
+- **`OutputSize(B)` is byte-identical to 1.4.2** at every N (14 180 / 101 297 / 495 657 / 988 898),
+  measured with `AnnotationVolumeStressTest` on both versions in the same session: the 56 refactors
+  under Refactored render exactly what they rendered before.
+- **Wall-clock and JMH are a single run each and are not compared with anything.** The one timing
+  result that does not depend on that is the cache-hit ratio in `WriteCacheHitBenchmark`: a cache
+  hit costs 16.6 us/op against 275 us/op without the cache at the small size, and 834 against
+  4 758 us/op at the large one.
+- **Skipped, not passed:** the cap leaves N=5000 and N=10000 unmeasured (`Tests run: 13,
+  Skipped: 4`), and `ProcessorTaxStressTest`, `IncrementalRebuildStressTest`,
+  `PlatformBreadthStressTest`, `AnnotationBreadthStressTest`, `SignatureCaptureStressTest` and
+  `TestingMdRoutingStressTest` were not run.
+
 ### Added
 
 - **A weekly report of pins with a newer stable release (#1135).** `.github/workflows/pin-report.yml`
@@ -8082,7 +8116,8 @@ The `writeFileIfChanged_smallWrite` and `writeFileIfChanged_largeWrite` columns 
 - API and generated file formats may change before 1.0.0.
 - Publishes to both GitHub Packages and Maven Central (Sonatype OSSRH).
 
-[Unreleased]: https://github.com/PIsberg/vibetags/compare/v1.4.3...HEAD
+[Unreleased]: https://github.com/PIsberg/vibetags/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/PIsberg/vibetags/compare/v1.4.3...v1.5.0
 [1.4.3]: https://github.com/PIsberg/vibetags/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/PIsberg/vibetags/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/PIsberg/vibetags/compare/v1.4.0...v1.4.1

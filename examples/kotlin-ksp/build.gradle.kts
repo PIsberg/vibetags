@@ -28,8 +28,8 @@ repositories {
 }
 
 dependencies {
-    implementation(platform("se.deversity.vibetags:vibetags-bom:1.4.3"))
-    ksp(platform("se.deversity.vibetags:vibetags-bom:1.4.3"))
+    implementation(platform("se.deversity.vibetags:vibetags-bom:1.5.0"))
+    ksp(platform("se.deversity.vibetags:vibetags-bom:1.5.0"))
 
     // compileOnly is enough: every @AI* annotation is RetentionPolicy.SOURCE.
     compileOnly("se.deversity.vibetags:vibetags-annotations")
