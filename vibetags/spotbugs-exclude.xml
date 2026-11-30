@@ -201,10 +201,10 @@
     <Method name="loadIfNeeded"/>
     <Bug pattern="PATH_TRAVERSAL_IN"/>
   </Match>
-  <!-- Split out of loadIfNeeded: the string is a row of .vibetags-cache, the processor's own file
-       under the root, parsed into a map key. -->
+  <!-- Split out of loadIfNeeded, now WriteCacheFile's: the string is a row of .vibetags-cache, the
+       processor's own file under the root, parsed into a map key. -->
   <Match>
-    <Class name="se.deversity.vibetags.processor.internal.WriteCache"/>
+    <Class name="se.deversity.vibetags.processor.internal.WriteCacheFile"/>
     <Method name="entryKey"/>
     <Bug pattern="PATH_TRAVERSAL_IN"/>
   </Match>
