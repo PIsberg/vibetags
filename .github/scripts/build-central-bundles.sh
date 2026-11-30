@@ -66,7 +66,7 @@ first() { sed -n "/^ *<$1>/{s|^ *<$1>\([^<]*\)</$1>.*|\1|p;q;}" "$2"; }
 
 for module in $modules; do
   # A bundle or pom left by an earlier build must not be the one checked.
-  rm -f "$root/$module/target/central-publishing/central-bundle.zip" "$root/$module/.flattened-pom.xml"
+  rm -f "$root/$module/target/central-publishing/central-bundle.zip" "$root/$module/target/.flattened-pom.xml"
 done
 
 log="$work/release.log"
@@ -100,7 +100,8 @@ fi
 bundles=()
 specs=()
 for module in $modules; do
-  pom="$root/$module/.flattened-pom.xml"
+  # flatten-maven-plugin 1.10 writes it under the build directory, not beside pom.xml.
+  pom="$root/$module/target/.flattened-pom.xml"
   if [ ! -f "$pom" ]; then
     echo "::error::$module: the build failed before it wrote $pom"
     tail -n 80 "$log"
