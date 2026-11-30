@@ -60,6 +60,20 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **Transitive guardrails moved out of `AIGuardrailProcessor` into `TransitiveGuardrails`.** The six
+  settings (`.vibetags-manifest` and its origin, the `.vibetags-transitive` reader, the advisory
+  cap, the manifest directory and the explicit package list) and the steps over them (reading the
+  options, scanning each live round, applying the inherited rules under the cap, publishing this
+  build's manifests) were processor fields and five processor methods. `TransitiveGuardrails`
+  holds them; the processor calls `configure`, `scanRound`, `applyTo` and `publish` where it called
+  its own methods. `generateFiles()` is byte-identical (sha1 of the method text 800e3ba0); its
+  `.vibetags-locks` range moves from 1222-1499 to 1069-1346. No generated file changes.
+  `AIGuardrailProcessor` goes from 2,452 to 2299 lines. `TransitiveOrchestrationEndToEndTest` (7) came
+  first and passed on the old processor, with a spaced explicit package list added to
+  `TransitiveGuardrailLifecycleE2ETest`. Eight deliberate breaks: six turned a test red. A relative
+  manifest directory resolved against the JVM's working directory passed until a case gave one,
+  and stripping the package list is redundant with the reader's own strip.
+
 - **The parse and render of a Markdown body moved out of `MarkdownSectionMerge` into
   `MarkdownOutline`.** Reading a rendered body into its lead and its sections keyed by heading path
   (#1190), each a list of paragraphs and bullets with their blank-line counts, and writing such an

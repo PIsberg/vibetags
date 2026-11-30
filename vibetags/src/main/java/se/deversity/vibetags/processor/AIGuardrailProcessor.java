@@ -44,12 +44,10 @@ import se.deversity.vibetags.processor.internal.MethodBodyGuardrailScanner;
 import se.deversity.vibetags.processor.internal.PathStrings;
 import se.deversity.vibetags.processor.internal.ProcessorOptions;
 import se.deversity.vibetags.processor.internal.SourcePositionResolver;
-import se.deversity.vibetags.processor.internal.TransitiveManifestReader;
-import se.deversity.vibetags.processor.internal.TransitiveManifestWriter;
+import se.deversity.vibetags.processor.internal.TransitiveGuardrails;
 import se.deversity.vibetags.processor.internal.SourceDigest;
 import se.deversity.vibetags.processor.internal.WriteCache;
 import se.deversity.vibetags.processor.internal.WritePlan;
-import se.deversity.vibetags.processor.internal.content.TransitiveRules;
 import org.slf4j.Logger;
 
 import javax.annotation.processing.AbstractProcessor;
@@ -144,7 +142,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
      */
     @Override
     public Set<String> getSupportedAnnotationTypes() {
-        return transitiveReader != null || testingFallbackPending || guardrailsOnRecord
+        return transitive.inherits() || testingFallbackPending || guardrailsOnRecord
             ? Set.of("*")
             : super.getSupportedAnnotationTypes();
     }
@@ -266,26 +264,16 @@ public class AIGuardrailProcessor extends AbstractProcessor {
     private boolean baselineUpdate;
 
     /**
-     * Whether this build publishes its package-level guardrails for downstream consumers
-     * ({@code .vibetags-manifest} present at the root). Opt-in, like every other VibeTags output:
-     * upgrading the processor must never start putting a library's internals into its JAR.
+     * Transitive guardrails: what this build inherits from its dependencies' manifests
+     * ({@code .vibetags-transitive}) and what it publishes for its consumers
+     * ({@code .vibetags-manifest}), with the options that tune both. Read in {@code init()}.
      */
-    private boolean manifestEmitEnabled;
-
-    /** Artifact coordinate stamped into emitted manifests; {@code ""} when the build did not name itself. */
-    private String manifestOrigin = "";
-
-    /**
-     * Reads dependency manifests off the compile classpath; {@code null} unless the project opted
-     * in with {@code .vibetags-transitive}. Held across rounds because discovery needs the live
-     * Tree API and the result is consumed once, at the end.
-     */
-    private @Nullable TransitiveManifestReader transitiveReader;
+    private TransitiveGuardrails transitive = TransitiveGuardrails.none();
 
     /**
      * True when a routed test round's guardrails are in a sidecar and in no file, because
      * {@code TESTING.md} was deleted after it ran (#782). Widens the claimed annotation types the
-     * way {@link #transitiveReader} does, and for the same reason: a main-only build of
+     * way an inheriting {@link #transitive} does, and for the same reason: a main-only build of
      * unannotated sources is otherwise never handed to this processor, so the merge that would
      * put those guardrails back never happens. Clears itself: the next test compile rewrites the
      * sidecar unrouted.
@@ -302,18 +290,6 @@ public class AIGuardrailProcessor extends AbstractProcessor {
      * its unannotated source sets, where it previously stopped at {@code init()}.
      */
     private boolean guardrailsOnRecord;
-
-    /**
-     * Cap on inherited advisory rules ({@code -Avibetags.manifest.max}); non-positive means no
-     * limit. Safety-tier rules are never dropped, and a cap that drops anything says so as a NOTE.
-     */
-    private int maxTransitiveAdvisory;
-
-    /** {@code -Avibetags.manifest.dir}: a directory of pre-extracted manifests, or {@code null}. */
-    private @Nullable Path manifestDir;
-
-    /** {@code -Avibetags.manifest.packages}: explicit lookup keys for builds with no Tree API. */
-    private List<String> manifestPackages = List.of();
 
     private final AnnotationCollector collector = new AnnotationCollector();
 
@@ -347,7 +323,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         readEnforcementOptions(options, messager);
         configureCollection(options);
         createWriters(options, messager);
-        configureTransitiveGuardrails(options, messager);
+        this.transitive = TransitiveGuardrails.configure(options, this.root, messager, log);
         readWhatIsOnRecord();
         resetRunState();
     }
@@ -470,29 +446,6 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         this.granularWriter = new GranularRulesWriter(this.fileWriter);
     }
 
-    private void configureTransitiveGuardrails(Map<String, String> options, Messager messager) {
-        // --- Transitive guardrails (dependency tree propagation) ---
-        // Both halves are file-presence opt-ins, matching every other VibeTags output.
-        this.manifestEmitEnabled = TransitiveManifestWriter.optedIn(this.root);
-        if (this.manifestEmitEnabled) {
-            String originOption = options.get("vibetags.manifest.origin");
-            this.manifestOrigin = (originOption != null && !originOption.isBlank())
-                ? originOption.strip() : TransitiveManifestWriter.originFrom(this.root);
-        } else {
-            this.manifestOrigin = "";
-        }
-        this.transitiveReader = TransitiveManifestReader.optedIn(this.root)
-            ? new TransitiveManifestReader(log) : null;
-        this.maxTransitiveAdvisory = ProcessorOptions.nonNegativeInt(options, "vibetags.manifest.max", messager);
-        Path dirOption = ProcessorOptions.path(options, "vibetags.manifest.dir", messager);
-        this.manifestDir = dirOption != null ? this.root.resolve(dirOption).normalize() : null;
-        String packagesOption = options.get("vibetags.manifest.packages");
-        this.manifestPackages = (packagesOption == null || packagesOption.isBlank())
-            ? List.of()
-            : java.util.Arrays.stream(packagesOption.split(",")).map(String::strip)
-                .filter(s -> !s.isEmpty()).toList();
-    }
-
     /** What the sidecars already on disk record, which the first round's early exit needs. */
     private void readWhatIsOnRecord() {
         // One streaming pass for both questions, keeping no rendered body: a sidecar holds every
@@ -521,7 +474,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         this.peersChecked = false;
         this.collectionFailed.set(false);
         collector.reset();
-        collector.transitiveOptIn(this.transitiveReader != null);
+        collector.transitiveOptIn(this.transitive.inherits());
         this.elementRules = new java.util.LinkedHashMap<>();
     }
 
@@ -615,7 +568,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         // is where this actually happens; PartialRoundDetector holds what makes it
         // distinguishable from an annotation the developer really did remove.
         //
-        // After applyTransitiveRules rather than before it: the comparison is against
+        // After the inherited rules are applied rather than before: the comparison is against
         // the elements a previous round recorded, and those included the inherited
         // ones. Reading the set before they arrive makes every transitive build look
         // like it lost them.
@@ -667,7 +620,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         // First of all, though, every collected element is named as this last round
         // sees it: a type another processor generated now exists (#989).
         collector.resolveAgainst(processingEnv.getElementUtils());
-        applyTransitiveRules();
+        transitive.applyTo(collector, processingEnv, log);
         collector.setMirrorState(MirrorConfig.state(root));
         // Publishing runs in check mode too, and must. In a reactor that both
         // publishes and consumes, a module's manifest is what the next module reads
@@ -681,7 +634,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         // compiler's own output directory, which javac is filling with class files
         // regardless; the guarantee is about the files VibeTags manages in the
         // project, and those are still untouched. See checkFiles().
-        emitTransitiveManifests();
+        transitive.publish(collector::model, VERSION, processingEnv, log);
     }
 
     /** Runs {@link #generateFiles()} and the steps that bracket it, under the root's generation lock when one is needed. */
@@ -766,9 +719,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         // Dependency manifests are looked up from this round's import list, so this must run
         // while the round is live: once processing is over the Tree API can no longer map an
         // element back to its compilation unit.
-        if (transitiveReader != null) {
-            transitiveReader.scanRound(processingEnv, roundEnv);
-        }
+        transitive.scanRound(processingEnv, roundEnv);
         recordLockedPositions(roundEnv, presentFqns);
         validateAnnotations(new CountingMessager(processingEnv.getMessager()), roundEnv, presentFqns,
             collector.roundIndex());
@@ -886,7 +837,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         avoids = "Adding such a step without a clause here: a no-op rebuild then skips it with nothing reporting it (#834)")
     private boolean earlyExitAllowed() {
         return writeCache != null && !checkMode && enforceFamilies.isEmpty() && !baselineUpdate
-            && transitiveReader == null && !manifestEmitEnabled;
+            && !transitive.inherits() && !transitive.publishes();
     }
 
     /**
@@ -1114,110 +1065,6 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         return ModuleIds.scopedModuleId(currentRegionId(), sourceSet);
     }
 
-    /**
-     * Folds the guardrails discovered on the compile classpath into the collector, so they reach
-     * the model every renderer and the build fingerprint read from.
-     *
-     * <p>Runs before {@link #generateFiles()} for a reason worth stating: that method's first act
-     * is a fingerprint short-circuit, and inherited rules are the one input the annotation set
-     * cannot speak for. A dependency upgrade changes what the files should say while every
-     * annotation in this project is byte-identical, so rules arriving after the fingerprint would
-     * simply never be written, with nothing anywhere reporting a problem.
-     */
-    private void applyTransitiveRules() {
-        TransitiveManifestReader reader = this.transitiveReader;
-        if (reader == null || !resolveTransitiveSources(reader)) {
-            return;
-        }
-        TransitiveRules.Capped capped = TransitiveRules.capped(reader.rules(), maxTransitiveAdvisory);
-        collector.addTransitiveRules(capped.kept());
-        reportTransitiveRules(capped, reader.lookupCount());
-    }
-
-    /**
-     * Resolves the manifests named by option, then says whether discovery can answer here at all.
-     * When it cannot, a note says so: reporting nothing would read exactly like "no dependency
-     * publishes guardrails", which is the answer a reader would act on.
-     */
-    private boolean resolveTransitiveSources(TransitiveManifestReader reader) {
-        // A build tool that resolved the dependency graph itself, or a compiler with no Tree API,
-        // supplies its keys explicitly. Both run in addition to import discovery, never instead:
-        // a project may legitimately use one for the module path and the other for the classpath.
-        if (manifestDir != null) {
-            for (String bad : reader.resolveDirectory(manifestDir)) {
-                processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
-                    "VibeTags: could not read dependency manifest " + bad);
-            }
-        }
-        if (!manifestPackages.isEmpty()) {
-            reader.resolveExplicit(processingEnv.getFiler(), manifestPackages);
-        }
-        if (!reader.treesUnavailable() || manifestDir != null || !manifestPackages.isEmpty()) {
-            return true;
-        }
-        processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE,
-            "VibeTags: transitive guardrails opted in, but this compiler exposes no Tree API ("
-                + reader.treesUnavailableReason() + "); dependency manifests were not discovered. "
-                + "Use -Avibetags.manifest.dir or -Avibetags.manifest.packages.");
-        if (log != null) {
-            log.info("Transitive discovery skipped: no Tree API ({}).", reader.treesUnavailableReason());
-        }
-        return false;
-    }
-
-    /** Says how many inherited rules were kept, and what the advisory cap dropped. */
-    private void reportTransitiveRules(TransitiveRules.Capped capped, int lookups) {
-        int kept = capped.kept().size();
-        int dropped = capped.dropped();
-        if (kept + dropped > 0) {
-            processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE,
-                "VibeTags: inherited " + kept + " guardrail(s) from dependencies"
-                    + (dropped > 0 ? " (" + dropped + " advisory rule(s) dropped by -Avibetags.manifest.max="
-                        + maxTransitiveAdvisory + ")" : "")
-                    + " after " + lookups + " classpath lookup(s).");
-        }
-        if (log != null) {
-            log.info("Transitive guardrails: {} kept, {} dropped, {} lookups.", kept, dropped, lookups);
-            if (dropped > 0) {
-                // A cap that reports nothing is indistinguishable from full coverage.
-                log.warn("transitive.skip reason=advisory-cap cap={} dropped={}", maxTransitiveAdvisory, dropped);
-            }
-        }
-    }
-
-    /**
-     * Publishes this build's package-level guardrails into its own class output, where the JAR task
-     * picks them up. No-op unless {@code .vibetags-manifest} opted the build in.
-     */
-    private void emitTransitiveManifests() {
-        if (!manifestEmitEnabled) {
-            return;
-        }
-        try {
-            List<String> written = TransitiveManifestWriter.emit(
-                processingEnv.getFiler(), collector.model(), manifestOrigin, VERSION, log);
-            if (!written.isEmpty()) {
-                processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE,
-                    "VibeTags: published " + written.size() + " dependency manifest(s) for "
-                        + String.join(", ", written)
-                        + (manifestOrigin.isEmpty()
-                            ? " (no origin coordinate set; consumers will see the rules unattributed)"
-                            : " as " + manifestOrigin));
-            }
-            if (log != null) {
-                log.info("Published {} transitive manifest(s).", written.size());
-            }
-        } catch (IOException | RuntimeException e) {
-            // Publishing is advisory. A Filer that refuses the write (a second annotation-processing
-            // pass over the same output, a read-only build directory) must not fail the library's
-            // build over a file only its consumers read.
-            processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
-                "VibeTags: could not publish dependency manifests (build not affected): " + e);
-            if (log != null) {
-                log.warn("manifest.skip reason=write-failed detail={}", e.toString());
-            }
-        }
-    }
 
     @AILocked(reason = "Step order is load-bearing: fingerprint check → sidecar write → sidecar read → merge → file write → cache flush; reordering steps silently skips regeneration or corrupts multi-module output")
     private void generateFiles() {
