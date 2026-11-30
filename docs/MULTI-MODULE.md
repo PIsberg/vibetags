@@ -213,7 +213,9 @@ written by another processor version. The Markdown renderers (`AGENTS.md`, `GEMI
 `llms.txt`, `.cursorrules` and the rest) join them through `MarkdownSectionMerge` (#841): the
 generated header once, each `##` section once with both source sets' bullets, the main source
 set's entries ahead of the test set's in every section (#1192), and the `TESTING.md` pointer once at
-the end. It declines on the same terms. `.vibetags-locks` joins through
+the end. It declines on the same terms. Each body is read through `MarkdownOutline`, which parses
+it into its lead and sections keyed by heading path, and renders the result back; a body a renderer
+wrote survives that round trip byte for byte. `.vibetags-locks` joins through
 `LocksReportMerge` (#851), a union of its JSON Lines, so the header and the format record appear
 once. The JSON outputs are still concatenated.
 
