@@ -60,6 +60,19 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **The questions asked of the sidecar directory moved out of `ModuleSidecar` into
+  `SidecarDirectory`.** Which modules departed (`anyStale`, `staleModulePaths`,
+  `staleGranularStems`), the stamp the fingerprint short-circuit compares (`computeSidecarStamp`),
+  another live module under the same id (`collidingModulePath`, #869) and the modules that last
+  compiled before an opt-in (`modulesPredatingOptIn`) are each answered from a file's headers or
+  bytes, without a merge, and now live together with the `modulePath` header scan and the
+  three-way module-directory check they share. `ModuleSidecar` keeps one-line delegates for the
+  four the processor calls, whose `generateFiles()` is locked; the diagnostics call
+  `SidecarDirectory` directly. No generated file changes. `ModuleSidecar` goes from 1,908 to
+  1700 lines. `ModuleSidecarDirectoryQuestionsTest` (35) came first and passed on the old code,
+  then `SidecarDirectoryTest` (4). Ten of eleven deliberate breaks turned one red at once; the
+  eleventh (an unsorted opt-in list) passed until a third module was added to its case.
+
 - **The granular rule plan moved out of `GranularRulesWriter` into `GranularPlan`.** Which rule
   files a round writes and what each holds (role routing, role files sharing a sanitized stem
   (#365), stems that differ only in case or not at all (#510), the mirrored prefix and extra globs)
