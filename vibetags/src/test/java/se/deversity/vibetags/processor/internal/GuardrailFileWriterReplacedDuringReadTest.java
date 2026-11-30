@@ -139,19 +139,19 @@ class GuardrailFileWriterReplacedDuringReadTest {
     @DisplayName("an mtime is settled only once it is older than the racy window")
     void anMtimeIsSettledOnlyPastTheRacyWindow(@TempDir Path dir) throws IOException {
         long now = Instant.now().toEpochMilli() / 1_000L * 1_000L + 500L; // sub-second part 500 ms
-        long window = GuardrailFileWriter.RACY_WINDOW_MILLIS;
-        long coarse = GuardrailFileWriter.COARSE_RACY_WINDOW_MILLIS;
-        assertTrue(GuardrailFileWriter.settled(statWithMtime(dir, now - window - 1), now),
+        long window = CurrentFileRecord.RACY_WINDOW_MILLIS;
+        long coarse = CurrentFileRecord.COARSE_RACY_WINDOW_MILLIS;
+        assertTrue(CurrentFileRecord.settled(statWithMtime(dir, now - window - 1), now),
             "a file last written before the window is recorded");
-        assertFalse(GuardrailFileWriter.settled(statWithMtime(dir, now - window), now),
+        assertFalse(CurrentFileRecord.settled(statWithMtime(dir, now - window), now),
             "the window's edge still counts as recent");
-        assertFalse(GuardrailFileWriter.settled(statWithMtime(dir, now), now),
+        assertFalse(CurrentFileRecord.settled(statWithMtime(dir, now), now),
             "a file written this tick can still be replaced by a same-size write with its mtime");
-        assertFalse(GuardrailFileWriter.settled(statWithMtime(dir, now + 60_000), now),
+        assertFalse(CurrentFileRecord.settled(statWithMtime(dir, now + 60_000), now),
             "an mtime ahead of the clock is not trusted either");
-        assertFalse(GuardrailFileWriter.settled(statWithMtime(dir, now - 500 - 1_000), now),
+        assertFalse(CurrentFileRecord.settled(statWithMtime(dir, now - 500 - 1_000), now),
             "a whole-second mtime, as a one- or two-second filesystem gives, waits out the coarse window");
-        assertTrue(GuardrailFileWriter.settled(statWithMtime(dir, now - 500 - coarse - 1_000), now),
+        assertTrue(CurrentFileRecord.settled(statWithMtime(dir, now - 500 - coarse - 1_000), now),
             "and is recorded once older than it");
     }
 
