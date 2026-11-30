@@ -230,7 +230,11 @@ limits are per organization: async-test-lib and every other group under
   uploads `async-test-maven-plugin` that way. The counter lists such artifacts in
   `SEPARATE_DEPLOYMENTS`; a publish workflow in the organization that adds a deploy call must
   add its artifact there, or the count reads low again (#1130: it said 4 of 7 while Central, at
-  7, refused the 2026-11-21 release). That puts October 2026 at 12.
+  7, refused the 2026-11-21 release). That puts October 2026 at 12. A workflow that drops such
+  a call gets its entry bounded as `path@LAST`, the last version uploaded that way, not removed,
+  so the months already published keep counting it: async-test-lib publishes the plugin in its
+  reactor's bundle after 1.14.4 (PIsberg/async-test-lib#1474), so the entry is `@1.14.4` and
+  every later version is one deployment.
 - **At most 3 vibetags releases a month**, and none that the count says goes over. The exception
   is a fix a consumer is blocked on, and the release PR says so, with the count. This
   repository's tags for the month:
@@ -238,14 +242,17 @@ limits are per organization: async-test-lib and every other group under
   git for-each-ref --format='%(creatordate:format:%Y-%m) %(refname:short)' 'refs/tags/v*' \
     | grep "^$(date +%Y-%m) "
   ```
-- **84 files per release.** Each of the four jar artifacts publishes 5 files (jar, pom,
-  sources, javadoc, `-cyclonedx.json`) and each file goes up with its `.asc`, `.md5` and
-  `.sha1`; the BOM adds its pom with the same three. Until #863 it was 150: the publishing
-  plugin's default also sent `.sha256` and `.sha512`, which Central accepts but does not
-  require ([requirements](https://central.sonatype.org/publish/requirements/)), and the SBOM
-  went up as XML too. `<checksums>required</checksums>` in the `central-publish` profile and
-  `<outputFormat>json</outputFormat>` in each module's CycloneDX plugin are what keep it at 84;
-  `CentralPublishingBudgetTest` pins both.
+- **68 files per release.** Each of the four jar artifacts publishes 4 files (jar, pom,
+  sources, javadoc), the files Central requires
+  ([requirements](https://central.sonatype.org/publish/requirements/)), and each goes up with
+  its `.asc`, `.md5` and `.sha1`; the BOM adds its pom with the same three. It was 150 before
+  #863: the publishing plugin's default also sent `.sha256` and `.sha512`, which Central accepts
+  but does not require, and the SBOM went up as JSON and XML. Then 84, with the SBOM as JSON on
+  Central. The SBOM is not required either, so each module's `<artifactId>-<version>-cyclonedx.json`
+  now goes on the GitHub release instead (`skipAttach` in its CycloneDX plugin, and the attach step
+  in `publish.yml`). `<checksums>required</checksums>` in the `central-publish` profile and those
+  CycloneDX settings are what keep it at 68; `CentralPublishingBudgetTest` pins them, and the
+  `central-bundle` job in `build.yml` logs the bundle's file count on every pull request.
 - **A vibetags version is 1 Central release.** Central counts each published deployment as a
   release: the 1.4.0 publish, five deployments, logged "6 of 7 used" after the fifth, with one
   async-test-lib deployment before it that month (#863). `publish.yml` now deploys the release

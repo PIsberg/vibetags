@@ -17,13 +17,10 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.PosixFilePermission;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -69,10 +66,8 @@ public final class GuardrailFileWriter {
     public static final String MARKER_START_HASH = "# VIBETAGS-START";
     public static final String MARKER_END_HASH = "# VIBETAGS-END";
 
-    private final String generatedHeaderTrim;
-
-    /** The header in its HTML-commented legacy form; matched only where it owns its line. */
-    private final String commentedHeaderTrim;
+    /** Recognises and strips a pre-marker block written under this writer's header. */
+    private final LegacyBlock legacyBlock;
 
     /**
      * The header's text without its comment prefix, which is how a whole-file output is recognised
@@ -111,9 +106,8 @@ public final class GuardrailFileWriter {
      */
     public GuardrailFileWriter(String generatedHeader, @Nullable Messager messager, @Nullable Logger log,
                                @Nullable WriteCache writeCache, boolean dryRun) {
-        this.generatedHeaderTrim = generatedHeader.trim();
-        this.commentedHeaderTrim = "<!-- " + this.generatedHeaderTrim + " -->";
-        this.generatedMark = this.generatedHeaderTrim.replaceFirst("^#+\\s*", "");
+        this.legacyBlock = new LegacyBlock(generatedHeader);
+        this.generatedMark = generatedHeader.trim().replaceFirst("^#+\\s*", "");
         this.messager = messager != null ? messager : noopMessager();
         this.log = log;
         this.writeCache = writeCache;
@@ -131,17 +125,20 @@ public final class GuardrailFileWriter {
      * Writes {@code content} to {@code path} only if the file's current content differs.
      * Honors marker-aware updates for .md/.mdc/llms*.txt, hash markers for rules/ignore files,
      * a span inside shared string values for {@code greptile.json} (see {@link JsonValueSpans}),
-     * and full overwrite for every other .json/.toml.
+     * and full overwrite for every other .json/.toml. An unpaired UTF-16 surrogate in
+     * {@code content} is written as {@code ?} (see {@link UnpairedSurrogates}).
      *
      * @return {@code true} if the file was actually written
      */
     @AIContract(reason = "Public API since v0.1; tests and the processor both bind to the (String path, String content, boolean hasNewRules) signature and return semantics")
     public boolean writeFileIfChanged(String path, String content, boolean hasNewRules) {
         Path filePath = Paths.get(path);
+        // Strict UTF-8 encoding throws on one unpaired surrogate and drops the whole file (#1141).
+        String encodable = UnpairedSurrogates.replaced(content);
         for (int attempt = 1; ; attempt++) {
             try {
-                return writeOnce(filePath, path, content, hasNewRules);
-            } catch (AppearedDuringWrite e) {
+                return writeOnce(filePath, path, encodable, hasNewRules);
+            } catch (StagedFile.AppearedDuringWrite e) {
                 if (attempt == MAX_WRITE_ATTEMPTS) {
                     debug("write.skip file={} reason=appeared-during-write attempts={}", fileName(filePath), attempt);
                     return writeFailed(filePath, path, e, null);
@@ -166,8 +163,8 @@ public final class GuardrailFileWriter {
     /**
      * One read, merge and commit for {@link #writeFileIfChanged}.
      *
-     * @throws AppearedDuringWrite when the file was found absent and one was there by the move, so
-     *                             the merge has to start over from that file
+     * @throws StagedFile.AppearedDuringWrite when the file was found absent and one was there by the move, so
+     *                                        the merge has to start over from that file
      */
     private boolean writeOnce(Path filePath, String path, String content, boolean hasNewRules) throws IOException {
         // Fast-path: if our cache says we wrote this exact body to this file and the file
@@ -218,6 +215,9 @@ public final class GuardrailFileWriter {
         // a line-ending-only difference (LF vs CRLF, e.g. a git core.autocrlf checkout on
         // Windows) as a no-op instead of rewriting the file — see issue #282. The common
         // unchanged case is already handled allocation-free by the exact-size byte fast path above.
+        if (fileExists) {
+            debug("write.read file={} bytes={}", fileName, existingSize);
+        }
         String existing = fileExists
             ? Files.readString(filePath, StandardCharsets.UTF_8)
             : "";
@@ -239,7 +239,7 @@ public final class GuardrailFileWriter {
         if (fileBytesEqual(filePath, contentBytes)) {
             // Byte-identical — nothing to do. Refresh the cache so subsequent calls hit
             // the cheap WriteCache fast path even on the very first build.
-            noteCurrent(filePath, content, existingAttrs);
+            noteCurrent(filePath, content, existingAttrs, contentByteLen);
             debug("write.skip file={} reason=identical-bytes bytes={}", fileName, contentByteLen);
             return false;
         }
@@ -269,6 +269,7 @@ public final class GuardrailFileWriter {
      *                 {@code e} as it is
      */
     private boolean writeFailed(Path filePath, String path, IOException e, @Nullable String encoding) {
+        leftUnwritten.add(unwrittenKey(filePath));
         String reason;
         if (encoding == null) {
             reason = e.getMessage();
@@ -287,6 +288,27 @@ public final class GuardrailFileWriter {
             writeCache.recordFailure(filePath);
         }
         return false;
+    }
+
+    /**
+     * The files this writer warned it did not write: a write that failed, or one it declined (a
+     * stray start marker, a file it cannot merge into, a hand-written whole-file output).
+     * {@link #writeFileIfChanged} answers {@code false} for these as for a file already current,
+     * and its {@code boolean} is public API, so the caller asks here to tell the two apart (#1208).
+     */
+    private final Set<Path> leftUnwritten = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * Whether this writer warned that it did not write {@code file}: it failed, or it declined.
+     * The status line after a write says {@code not written} for such a file instead of
+     * {@code no changes}, which contradicted the warning printed just above it (#1208).
+     */
+    public boolean leftUnwritten(Path file) {
+        return leftUnwritten.contains(unwrittenKey(file));
+    }
+
+    private static Path unwrittenKey(Path file) {
+        return file.toAbsolutePath().normalize();
     }
 
     /** {@link #undecodableEncoding} for a file with no UTF-16 byte order mark. */
@@ -345,7 +367,7 @@ public final class GuardrailFileWriter {
      *                   when none was found. Content merged from no file replaces no file: if one is
      *                   there by the move, it holds text this rendering never saw (in a parallel
      *                   reactor, a {@code CLAUDE.md} another module's stat briefly reported missing,
-     *                   #1087), so the move fails with {@link AppearedDuringWrite} instead
+     *                   #1087), so the move fails with {@link StagedFile.AppearedDuringWrite} instead
      */
     private void writeAndCache(Path filePath, String finalContent, String bodyForCache,
                                @Nullable BasicFileAttributes mergedFrom) throws IOException {
@@ -356,8 +378,8 @@ public final class GuardrailFileWriter {
         }
         debug("write.commit file={} bytes={}", fileName(filePath), finalContent.length());
         AtomicFileReplacer.FileMover move =
-            mergedFrom == null ? GuardrailFileWriter::moveIntoAbsent : AtomicFileReplacer.ATOMIC_REPLACE;
-        BasicFileAttributes written = stageAndMove(filePath, finalContent, move);
+            mergedFrom == null ? StagedFile::moveIntoAbsent : AtomicFileReplacer.ATOMIC_REPLACE;
+        BasicFileAttributes written = StagedFile.stageAndMove(filePath, finalContent, move);
         if (writeCache != null) {
             writeCache.recordWrite(filePath, bodyForCache, written);
         }
@@ -376,25 +398,13 @@ public final class GuardrailFileWriter {
      * {@link WriteCache#isUnchanged} has to compare against next time. Nothing to record in
      * dry-run, which must leave the cache as it found it.
      *
-     * <p>{@code before} are the file's attributes from before it was read. The entry is made only
-     * when a stat taken now matches them, so the bytes compared are the bytes those attributes
-     * describe. In a parallel reactor another module can replace the file at any point, and either
-     * stat alone could pair this body's hash with that module's file: a stat taken only now, after
-     * a replacement following the read; a stat taken only before, after a replacement before the
-     * read whose size and millisecond mtime a third write then repeats. The cache then vouched for
-     * content the file did not hold, and the write that would have fixed it was skipped. The file
-     * key, an inode where the file system has one, tells two writes of one size in one millisecond
-     * apart, since every write here is a new file moved into place. When the stats differ the entry
-     * is recorded as failed, not dropped: a missing entry counts as stable to the early exit, and
-     * the next build must look at this file again. {@code WriteCacheCrossInstanceAsyncTest} pins the
-     * stat-only-now case; the before-only case is reasoned from the code and no test has made it
-     * fail, so the second stat is a guard rather than a measured fix. The second stat failing is
-     * the same answer as the stats differing, not a write failure: Windows refuses a stat with
-     * {@code AccessDeniedException} while another process's rename is replacing the file (it hit
-     * this class's concurrency test on windows-latest CI), and the file was current when it was
-     * compared.
+     * <p>Whether the entry vouches for the file or is recorded as failed, so the next build looks
+     * again, is {@link CurrentFileRecord#judge}'s, from the stat taken before the read and one
+     * taken now. A failed second stat is that answer too, not a write failure: Windows refuses a
+     * stat while another process's rename is replacing the file.
      */
-    private void noteCurrent(Path filePath, String bodyForCache, @Nullable BasicFileAttributes before) {
+    private void noteCurrent(Path filePath, String bodyForCache, @Nullable BasicFileAttributes before,
+                             long bytesCompared) {
         if (dryRun || writeCache == null) {
             return;
         }
@@ -404,18 +414,15 @@ public final class GuardrailFileWriter {
         } catch (IOException e) {
             now = null;
         }
-        if (before != null && now != null && sameFile(before, now)) {
-            writeCache.recordWrite(filePath, bodyForCache, before);
-        } else {
-            writeCache.recordFailure(filePath);
+        switch (CurrentFileRecord.judge(before, now, bytesCompared, System.currentTimeMillis())) {
+            case RECORD -> writeCache.recordWrite(filePath, bodyForCache, java.util.Objects.requireNonNull(before));
+            case RECENT -> {
+                debug("write.uncached file={} reason=recent-mtime mtime={}", filePath.getFileName(),
+                    java.util.Objects.requireNonNull(before).lastModifiedTime());
+                writeCache.recordFailure(filePath);
+            }
+            case REPLACED -> writeCache.recordFailure(filePath);
         }
-    }
-
-    /** Whether two stats describe one unchanged file: size, full-precision mtime, and file key. */
-    private static boolean sameFile(BasicFileAttributes a, BasicFileAttributes b) {
-        return a.size() == b.size()
-            && a.lastModifiedTime().equals(b.lastModifiedTime())
-            && java.util.Objects.equals(a.fileKey(), b.fileKey());
     }
 
     /** The file's attributes, or {@code null} when it does not exist. */
@@ -442,10 +449,8 @@ public final class GuardrailFileWriter {
         private final boolean hasNewRules;
         private final String markerStart;
         private final String markerEnd;
-        /** The rendered YAML header, {@code ""} when the content has none. */
-        private final String frontMatter;
-        /** The rendered body between its markers, any marker line inside it defused. */
-        private final String wrappedBody;
+        /** What the file should hold in each case, worked out without touching it. */
+        private final MarkerBlockText text;
 
         private String existing = "";
         private String bom = "";
@@ -459,11 +464,7 @@ public final class GuardrailFileWriter {
             this.hasNewRules = hasNewRules;
             this.markerStart = markers[0];
             this.markerEnd = markers[1];
-            // Front-matter: markers MUST come after the YAML header
-            int renderedClose = frontMatterEnd(content);
-            this.frontMatter = renderedClose == -1 ? "" : content.substring(0, renderedClose).trim();
-            String body = renderedClose == -1 ? content : content.substring(renderedClose).trim();
-            this.wrappedBody = markerStart + "\n" + neutraliseMarkers(body.trim(), markers) + "\n" + markerEnd;
+            this.text = new MarkerBlockText(content, markers, legacyBlock);
         }
 
         /**
@@ -482,12 +483,12 @@ public final class GuardrailFileWriter {
             existing = fileText.substring(bom.length());
             existingAttrs = attrs;
 
-            int start = indexOfBlockStart(existing, markerStart);
+            int start = MarkerLines.indexOfBlockStart(existing, markerStart);
             if (start >= 0) {
-                int end = indexOfMarkerLine(existing, markerEnd, start + markerStart.length());
+                int end = MarkerLines.indexOfMarkerLine(existing, markerEnd, start + markerStart.length());
                 return end == -1 ? repairUnterminatedBlock(start) : replaceBlock(start, end + markerEnd.length());
             }
-            if (!existing.isEmpty() && hasLegacyHeaderLine(existing)) {
+            if (!existing.isEmpty() && legacyBlock.hasHeaderLine(existing)) {
                 return upgradeLegacyFile();
             }
             return appendBlock();
@@ -495,14 +496,7 @@ public final class GuardrailFileWriter {
 
         /** The ordinary case: a block is there, and the text around it stays where it is. */
         private boolean replaceBlock(int start, int end) throws IOException {
-            String before = handTextBefore(start);
-            String after = existing.substring(end).stripLeading();
-
-            StringBuilder sb = new StringBuilder();
-            if (!before.isEmpty()) sb.append(before).append("\n\n");
-            sb.append(wrappedBody);
-            if (!after.isEmpty()) sb.append("\n\n").append(after);
-            String merged = sb.toString().trim() + "\n";
+            String merged = text.replacing(existing, start, end);
 
             if (contentMatches(existing, merged)) {
                 debug("write.skip file={} reason=identical-bytes bytes={} markers=true",
@@ -525,7 +519,7 @@ public final class GuardrailFileWriter {
             // text is a generated block that lost its END. A real block opens with the generated
             // header; without it the START line is stray (an example the developer pasted, a
             // leftover) and the text after it is theirs, so nothing is rewritten (#865).
-            if (!hasLegacyHeaderLine(existing.substring(start + markerStart.length()))) {
+            if (!text.generatedAfter(existing, start)) {
                 messager.printMessage(Diagnostic.Kind.WARNING,
                     "VibeTags: " + path + " has a " + markerStart + " line with no " + markerEnd
                         + " after it, and the text after it is not a generated block, so the file was left"
@@ -535,7 +529,7 @@ public final class GuardrailFileWriter {
             }
             messager.printMessage(Diagnostic.Kind.WARNING,
                 "VibeTags: malformed markers in " + path + " (no end marker). Preserving content before start marker.");
-            String merged = afterBlankLine(handTextBefore(start), wrappedBody + "\n");
+            String merged = text.repairing(existing, start);
             if (contentMatches(existing, merged)) {
                 debug("write.skip file={} reason=identical-bytes markers=malformed", fileName);
                 return leftCurrent();
@@ -556,9 +550,7 @@ public final class GuardrailFileWriter {
          * rewriting the whole file from the rendered content alone deleted it.
          */
         private boolean upgradeLegacyFile() throws IOException {
-            String human = stripLegacyVibeTagsBlock(existing);
-            String before = human.isEmpty() ? frontMatter : withRenderedFrontMatter(human, frontMatter);
-            String merged = afterBlankLine(before, wrappedBody + "\n");
+            String merged = text.upgrading(existing);
             if (contentMatches(existing, merged)) {
                 debug("write.skip file={} reason=identical-bytes bytes={} markers=legacy",
                     fileName, merged.length());
@@ -576,9 +568,7 @@ public final class GuardrailFileWriter {
 
         /** No block and nothing of ours in the file: the block goes at the end, or is the file. */
         private boolean appendBlock() throws IOException {
-            String merged = existing.isEmpty()
-                ? (frontMatter.isEmpty() ? "" : frontMatter + "\n\n") + wrappedBody + "\n"
-                : withRenderedFrontMatter(existing.stripTrailing(), frontMatter) + "\n\n" + wrappedBody + "\n";
+            String merged = text.appending(existing);
             if (contentMatches(existing, merged)) {
                 return leftCurrent();
             }
@@ -592,15 +582,9 @@ public final class GuardrailFileWriter {
             return true;
         }
 
-        /** The hand-written text above the block, under the rendered front matter when there is one. */
-        private String handTextBefore(int start) {
-            return withRenderedFrontMatter(
-                stripLegacyVibeTagsBlock(existing.substring(0, start).stripTrailing()), frontMatter);
-        }
-
         /** The file already holds what this write would produce: record it as current. */
         private boolean leftCurrent() {
-            noteCurrent(filePath, content, existingAttrs);
+            noteCurrent(filePath, content, existingAttrs, CurrentFileRecord.utf8Length(bom) + CurrentFileRecord.utf8Length(existing));
             return false;
         }
 
@@ -662,7 +646,7 @@ public final class GuardrailFileWriter {
         }
         if (merged.equals(existing)) {
             debug("write.skip file={} reason=identical-bytes bytes={} markers=json-values", fileName, merged.length());
-            noteCurrent(filePath, content, existingAttrs);
+            noteCurrent(filePath, content, existingAttrs, CurrentFileRecord.utf8Length(existing));
             return false;
         }
         if (!hasNewRules && !existing.isBlank()) {
@@ -681,7 +665,7 @@ public final class GuardrailFileWriter {
                                         boolean hasNewRules, @Nullable BasicFileAttributes existingAttrs)
             throws IOException {
         if (contentMatches(existing, content)) {
-            noteCurrent(filePath, content, existingAttrs);
+            noteCurrent(filePath, content, existingAttrs, CurrentFileRecord.utf8Length(existing));
             return false;
         }
 
@@ -746,7 +730,7 @@ public final class GuardrailFileWriter {
         }
         if (merged.equals(existing)) {
             debug("write.skip file={} reason=identical-bytes bytes={} markers=toml-values", fileName, merged.length());
-            noteCurrent(filePath, content, existingAttrs);
+            noteCurrent(filePath, content, existingAttrs, CurrentFileRecord.utf8Length(existing));
             return false;
         }
         debug("write.update file={} reason=toml-values-differ oldBytes={} newBytes={} markers=toml-values",
@@ -779,91 +763,12 @@ public final class GuardrailFileWriter {
      * found it.
      */
     private boolean declined(Path filePath) {
+        leftUnwritten.add(unwrittenKey(filePath));
         if (!dryRun && writeCache != null) {
             writeCache.recordFailure(filePath);
         }
         return false;
     }
-
-    /**
-     * Puts the front matter this round rendered where the file's current one is.
-     *
-     * <p>A YAML header VibeTags renders — the {@code globs:} / {@code paths:} / {@code applyTo:}
-     * list of a granular rule file, the {@code name}/{@code description} of the Claude skill — is
-     * generated content that the format forces to sit <em>outside</em> the markers, at the top of
-     * the file. It changes when its inputs change: a role in {@code .vibetags-roles} gains a glob,
-     * an FQN-only role gains a member, a mirror adds a target glob. Keeping the on-disk header
-     * across an update therefore froze the rule's scope at the first write while the fingerprint,
-     * the sidecar and check mode all believed the file had been refreshed. So when the rendered
-     * content carries a header and the file's leading block is one, the rendered header replaces
-     * it; anything else before the marker is hand-authored and stays.
-     *
-     * <p>When the renderer emits no header ({@code frontMatter} is empty), a header the file
-     * carries is a hand-written one — CLAUDE.md, a Junie rules file — and is preserved
-     * untouched, as before. When the renderer emits one and the file has none — a role file
-     * somebody wrote by hand before the build, or a file an earlier round left headerless — the
-     * rendered header is put in front of what is there.
-     *
-     * @param before      the file's content ahead of the start marker (or the whole file when
-     *                    there is none), legacy block already stripped
-     * @param frontMatter the rendered header, {@code ""} when the content has none
-     */
-    private static String withRenderedFrontMatter(String before, String frontMatter) {
-        if (frontMatter.isEmpty()) {
-            return before;
-        }
-        int close = frontMatterEnd(before);
-        if (close == -1) {
-            // No header to replace, so the rendered one opens the file. It has to: the glob list
-            // in it is what the editor reads to decide when the rule loads at all, and appending
-            // the block beneath a hand-written file without it left a rule nothing ever applied.
-            // A leading block this parser does not read as YAML stays where it is, below ours;
-            // the next round then finds the rendered header first and replaces only that.
-            return before.isEmpty() ? frontMatter : frontMatter + "\n\n" + before;
-        }
-        String rest = before.substring(close).stripLeading();
-        return rest.isEmpty() ? frontMatter : frontMatter + "\n\n" + rest;
-    }
-
-    /**
-     * Index just past the closing {@code ---} of a YAML front-matter block that opens
-     * {@code text}, or {@code -1} when the text does not open with one.
-     *
-     * <p>Both fences must own their line, and every line between them must read as YAML: a
-     * mapping entry, a list item, a comment, or an indented continuation. Splitting at the first
-     * {@code ---} found anywhere after the opener did two things wrong: a hand-written file that
-     * opens with a horizontal rule lost everything up to its next rule as if it were a header, and
-     * a {@code ---} inside a value (a description, say) cut the header mid-value and spilled the
-     * rest of it into the body.
-     */
-    public static int frontMatterEnd(String text) {
-        if (text == null || !text.startsWith("---")) return -1;
-        int openerEnd = text.indexOf('\n');
-        if (openerEnd < 0 || !text.substring(3, openerEnd).isBlank()) return -1;
-        int close = indexOfMarkerLine(text, "---", openerEnd);
-        if (close < 0) return -1;
-        for (String line : text.substring(openerEnd + 1, close).split("\n", -1)) {
-            if (!isFrontMatterLine(line)) {
-                return -1;
-            }
-        }
-        return close + 3;
-    }
-
-    private static boolean isFrontMatterLine(String line) {
-        if (line.isBlank() || Character.isWhitespace(line.charAt(0))) {
-            return true;
-        }
-        String t = line.strip();
-        if (t.startsWith("#") || t.equals("-") || t.startsWith("- ")) {
-            return true;
-        }
-        int colon = t.indexOf(':');
-        return colon > 0 && t.substring(0, colon).strip().matches(KEY_PATTERN);
-    }
-
-    /** A YAML mapping key as it appears in front matter: a bare or quoted identifier. */
-    private static final String KEY_PATTERN = "[\"']?[A-Za-z_][A-Za-z0-9_.-]*[\"']?";
 
     /**
      * Compares two rendered documents for equality, ignoring line-ending differences
@@ -903,268 +808,12 @@ public final class GuardrailFileWriter {
     }
 
     /**
-     * Defuses any VibeTags delimiter that appears as a standalone line inside the generated body.
-     *
-     * <p>The body is assembled from annotation attribute values, and the markdown platforms emit
-     * those verbatim (there is no XML/JSON structure to escape there). A {@code reason} containing
-     * a marker on its own line would therefore close the managed region early: on the next compile
-     * the true remainder of the block is mistaken for hand-authored content, kept, and re-appended,
-     * so the file grows a stale duplicate of itself on every build.
-     *
-     * <p>A zero-width space after the {@code <!--} / {@code #} keeps the text readable while making
-     * the line no longer equal to a delimiter.
-     */
-    static String neutraliseMarkers(String body, String[] markers) {
-        String out = body;
-        for (String marker : markers) {
-            if (indexOfMarkerLine(out, marker, 0) < 0) continue;
-            String defused = marker.startsWith("<!--")
-                ? "<!--​" + marker.substring(4)
-                : "#​" + marker.substring(1);
-            StringBuilder sb = new StringBuilder(out.length() + 8);
-            int cursor = 0;
-            while (cursor < out.length()) {
-                int hit = indexOfMarkerLine(out, marker, cursor);
-                if (hit < 0) {
-                    sb.append(out, cursor, out.length());
-                    break;
-                }
-                sb.append(out, cursor, hit).append(defused);
-                cursor = hit + marker.length();
-            }
-            out = sb.toString();
-        }
-        return out;
-    }
-
-    /**
-     * Finds a VibeTags marker only where it stands alone on its own line — the only form this
-     * writer ever emits ({@code markerStart + "\n" + body + "\n" + markerEnd}).
-     *
-     * <p>A bare {@code indexOf} also matches a marker <em>mentioned</em> in hand-authored prose,
-     * e.g. a CLAUDE.md documenting VibeTags itself:
-     *
-     * <pre>- **HTML comments**: `&lt;!-- VIBETAGS-START --&gt;` / `&lt;!-- VIBETAGS-END --&gt;`</pre>
-     *
-     * <p>Treating that as the managed region cuts the sentence in half and overwrites everything
-     * after it — this repository's own CLAUDE.md was corrupted exactly that way. Requiring the
-     * marker to own its line distinguishes a real delimiter from a citation of one.
-     *
-     * @param content   file content to search
-     * @param marker    the marker literal
-     * @param fromIndex index to start searching at
-     * @return index of the first character of the marker, or {@code -1} if it appears nowhere as a
-     *         standalone line at or after {@code fromIndex}
-     */
-    public static int indexOfMarkerLine(String content, String marker, int fromIndex) {
-        if (content == null || content.isEmpty() || marker == null || marker.isEmpty()) return -1;
-        for (int i = content.indexOf(marker, Math.max(0, fromIndex)); i >= 0;
-             i = content.indexOf(marker, i + 1)) {
-            if (ownsItsLine(content, i, marker.length())) return i;
-        }
-        return -1;
-    }
-
-    /**
-     * {@link #indexOfMarkerLine} for the marker that opens a block, skipping any occurrence inside
-     * a fenced code block. A file that documents VibeTags can show the marker pair as an example in
-     * a {@code ```} or {@code ~~~} fence, where each marker owns its line: taken for the block, the
-     * example's contents were replaced by the generated rules on every build, rendered as code no
-     * agent reads as guardrails, and a real block below it was never refreshed.
-     */
-    public static int indexOfBlockStart(String content, String marker) {
-        for (int i = indexOfMarkerLine(content, marker, 0); i >= 0; i = indexOfMarkerLine(content, marker, i + 1)) {
-            if (!insideFence(content, i)) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    /**
-     * Whether {@code content}'s marker pair is broken as this writer reads it: a block start with no
-     * end line after it, or an end line with no block start anywhere. The first is what
-     * {@code writeWithMarkers} repairs by discarding the text after the start, or refuses (#865);
-     * the second is what a lost start leaves, the old block kept as hand text above a new one.
-     * Uses the same line-owned, fence-aware search as the write path, so {@code vibetags doctor}
-     * cannot pass a file the next build breaks, nor flag a marker quoted in prose (#919).
-     */
-    public static boolean hasBrokenMarkers(String content, String markerStart, String markerEnd) {
-        int start = indexOfBlockStart(content, markerStart);
-        if (start >= 0) {
-            return indexOfMarkerLine(content, markerEnd, start + markerStart.length()) < 0;
-        }
-        return indexOfBlockStart(content, markerEnd) >= 0;
-    }
-
-    /** The shortest run of backticks or tildes that makes a code fence. */
-    private static final int MIN_FENCE_LENGTH = 3;
-
-    /**
-     * Whether {@code index} lies inside a fenced code block, by CommonMark's rules for one. A fence
-     * opens with a line starting with three or more backticks or tildes (an info string may
-     * follow) and closes with a line of the same character, at least as many of them, and nothing
-     * else. A backtick fence's info string cannot contain a backtick, so a line that begins with an
-     * inline code span is not a fence.
-     *
-     * <p>Both halves of that matter here (#1161). Taking every line that starts with three
-     * backticks for an opener, or closing a four-backtick fence at the first line of three, leaves
-     * this believing a fence is open for the rest of the file: the real block below is then never
-     * found, and every build appends another one beneath it.
-     */
-    private static boolean insideFence(String content, int index) {
-        String open = null;
-        int start = 0;
-        while (start < index) {
-            int end = content.indexOf('\n', start);
-            if (end < 0) {
-                end = content.length();
-            }
-            open = fenceOpenAfter(open, content.substring(start, end).strip());
-            start = end + 1;
-        }
-        return open != null;
-    }
-
-    /**
-     * The fence that is open after {@code line}, as the run of backticks or tildes that opened it,
-     * or {@code null} for none.
-     *
-     * @param open the fence open before this line, in the same form
-     */
-    private static @Nullable String fenceOpenAfter(@Nullable String open, String line) {
-        int run = fenceRun(line);
-        if (run < MIN_FENCE_LENGTH) {
-            return open;
-        }
-        String rest = line.substring(run);
-        if (open == null) {
-            boolean opens = line.charAt(0) == '~' || rest.indexOf('`') < 0;
-            return opens ? line.substring(0, run) : null;
-        }
-        boolean closes = line.charAt(0) == open.charAt(0) && run >= open.length() && rest.isBlank();
-        return closes ? null : open;
-    }
-
-    /** How many backticks, or how many tildes, {@code line} opens with; 0 when it opens with neither. */
-    private static int fenceRun(String line) {
-        if (line.isEmpty() || (line.charAt(0) != '`' && line.charAt(0) != '~')) {
-            return 0;
-        }
-        int run = 1;
-        while (run < line.length() && line.charAt(run) == line.charAt(0)) {
-            run++;
-        }
-        return run;
-    }
-
-    /** True when only whitespace separates the match from the start and end of its line. */
-    private static boolean ownsItsLine(String content, int start, int length) {
-        for (int i = start - 1; i >= 0 && content.charAt(i) != '\n'; i--) {
-            if (!Character.isWhitespace(content.charAt(i))) return false;
-        }
-        for (int i = start + length; i < content.length() && content.charAt(i) != '\n'; i++) {
-            if (!Character.isWhitespace(content.charAt(i))) return false;
-        }
-        return true;
-    }
-
-    /**
-     * True when {@code content} carries the generated header as a line of its own — the shape a
-     * real legacy (pre-marker) VibeTags block starts with. A header merely <em>quoted</em> inside
-     * a hand-written sentence must not count: the caller's next step is a whole-file rewrite that
-     * keeps only the generated block, so a false positive here deletes every hand-authored line.
-     */
-    private boolean hasLegacyHeaderLine(String content) {
-        return indexOfMarkerLine(content, commentedHeaderTrim, 0) >= 0
-            || indexOfMarkerLine(content, generatedHeaderTrim, 0) >= 0;
-    }
-
-    /** How far into a legacy block a closing tag is looked for when it has no {@code </project_guardrails>}. */
-    private static final int LEGACY_RULE_WINDOW = 2000;
-
-    /**
-     * Index just past the end of an XML-shaped legacy block that starts {@code rest}, or {@code -1}
-     * when it is not one.
-     *
-     * <p>The block ends at its first {@code </project_guardrails>}, wherever that is, plus the
-     * {@code <rule>} lines a block closes with. Looking only in the first 2,000 characters made a
-     * longer block (a dozen guardrails) read as running to the end of the file, and the hand-written
-     * text below it was dropped in the upgrade (#936). A block with no {@code </project_guardrails>}
-     * keeps the bounded search for its last {@code </rule>}.
-     */
-    private static int legacyXmlBlockEnd(String rest) {
-        String closer = "</project_guardrails>";
-        int idx = rest.indexOf(closer);
-        if (idx < 0) {
-            String window = rest.length() > LEGACY_RULE_WINDOW ? rest.substring(0, LEGACY_RULE_WINDOW) : rest;
-            int rule = window.lastIndexOf("</rule>");
-            return rule < 0 ? -1 : rule + "</rule>".length();
-        }
-        return skipTrailingRuleLines(rest, idx + closer.length());
-    }
-
-    private static int skipTrailingRuleLines(String rest, int from) {
-        int end = from;
-        while (true) {
-            int lineStart = end;
-            while (lineStart < rest.length() && Character.isWhitespace(rest.charAt(lineStart))) {
-                lineStart++;
-            }
-            int lineEnd = rest.indexOf('\n', lineStart);
-            String line = (lineEnd < 0 ? rest.substring(lineStart) : rest.substring(lineStart, lineEnd)).strip();
-            if (!line.startsWith("<rule>") || !line.endsWith("</rule>")) {
-                return end;
-            }
-            end = lineEnd < 0 ? rest.length() : lineEnd;
-        }
-    }
-
-    /**
      * Strips a legacy (pre-marker) VibeTags block, preserving genuine human content.
+     *
+     * @see LegacyBlock#strip(String)
      */
     public String stripLegacyVibeTagsBlock(String before) {
-        if (before == null || before.isEmpty()) return before;
-
-        // Line-anchored on purpose: a bare indexOf also matches the header *quoted* in
-        // hand-authored prose, and everything from that citation onward was then treated as a
-        // legacy generated block and eaten — the same corruption the marker matching already
-        // survived (see indexOfMarkerLine). A real legacy header always owns its line.
-        int legacyStart = indexOfMarkerLine(before, commentedHeaderTrim, 0);
-        if (legacyStart == -1) legacyStart = indexOfMarkerLine(before, generatedHeaderTrim, 0);
-        if (legacyStart == -1) return before;
-
-        String rawPrefix = before.substring(0, legacyStart).stripTrailing();
-        String rest = before.substring(legacyStart);
-
-        // The only thing VibeTags ever wrote above its own header was one title line glued to it
-        // ("# AUTO-GENERATED AI RULES", "# GitHub Copilot Instructions"). That line is boilerplate.
-        // Anything else above the header was typed by a person, including a prefix made only of
-        // headings and bullets: the old "any line that is not a heading, bullet or comment" test
-        // threw a "## Coding rules / - Never use Lombok" prefix away as if it were ours.
-        String title = rawPrefix.strip();
-        boolean gluedTitle = !title.isEmpty() && title.indexOf('\n') < 0
-            && (title.startsWith("#") || title.startsWith("<!--"))
-            && !before.substring(rawPrefix.length(), legacyStart).contains("\n\n");
-        boolean hasHumanPrefix = !rawPrefix.isEmpty() && !gluedTitle;
-        String prefix = hasHumanPrefix ? rawPrefix : "";
-
-        int blockEnd = legacyXmlBlockEnd(rest);
-
-        String humanContent;
-        if (blockEnd > 0) {
-            int nlAfter = rest.indexOf('\n', blockEnd);
-            humanContent = nlAfter >= 0 ? rest.substring(nlAfter + 1).stripLeading() : "";
-        } else {
-            // A pre-marker Markdown or hash-comment block was written whole-file and ran to the end
-            // of the file. Its first blank line separates the header from the body, not the block
-            // from hand text, so taking "after the first blank line" as human re-kept the stale body.
-            humanContent = "";
-        }
-
-        if (prefix.isEmpty()) return humanContent;
-        if (humanContent.isEmpty()) return prefix;
-        return prefix + "\n\n" + humanContent;
+        return legacyBlock.strip(before);
     }
 
     /**
@@ -1366,10 +1015,10 @@ public final class GuardrailFileWriter {
         }
         // Encoding, not content, as in writeFileIfChanged. Left in, it kept a start marker on
         // the first line from owning its line, so the block was not found, and it hid the
-        // generated front matter from frontMatterEnd once the block was gone, so a file holding
+        // generated front matter from FrontMatter.end once the block was gone, so a file holding
         // only that header was kept. Written back when the file is.
         String bom = content.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : "";
-        String remaining = withoutGeneratedBlock(content.substring(bom.length()));
+        String remaining = MarkerBlockText.withoutGeneratedBlock(content.substring(bom.length()));
         if (remaining == null) {
             return false;
         }
@@ -1377,7 +1026,7 @@ public final class GuardrailFileWriter {
             dryRunChanges.add(p.toString());
             return true;
         }
-        if (isEmptyOrBoilerplate(remaining)) {
+        if (MarkerBlockText.isEmptyOrBoilerplate(remaining)) {
             // Through deleteIfExists, which logs the removal, drops the cache entry, and
             // records a failed delete for the next build to retry.
             return deleteIfExists(p);
@@ -1385,60 +1034,13 @@ public final class GuardrailFileWriter {
         // Atomic, like every other write: an in-place write interrupted halfway left
         // the developer's remaining text truncated (#875).
         try {
-            stageAndMove(p, bom + remaining + "\n", AtomicFileReplacer.ATOMIC_REPLACE);
+            StagedFile.stageAndMove(p, bom + remaining + "\n", AtomicFileReplacer.ATOMIC_REPLACE);
         } catch (IOException e) {
             recordFailedScrub(p, e);
             return false;
         }
         if (writeCache != null) writeCache.invalidate(p);
         return true;
-    }
-
-    /**
-     * {@code content} with its generated block taken out and the rest trimmed, or null when it holds
-     * no complete block. A Markdown start marker decides the style: once one is found, a hash-marked
-     * block is not looked for, even when the Markdown block has no end.
-     */
-    private static @Nullable String withoutGeneratedBlock(String content) {
-        int mdStart = indexOfBlockStart(content, MARKER_START_MD);
-        String remaining = mdStart >= 0
-            ? withoutBlockAt(content, mdStart, MARKER_START_MD, MARKER_END_MD)
-            : withoutBlockAt(content, indexOfBlockStart(content, MARKER_START_HASH), MARKER_START_HASH, MARKER_END_HASH);
-        return remaining == null ? null : remaining.trim();
-    }
-
-    /**
-     * The text around the block that starts at {@code start}, joined by one blank line; null when
-     * there is no start, or no end marker after it, in which case everything after the start may be
-     * the developer's and nothing is removed.
-     */
-    private static @Nullable String withoutBlockAt(String content, int start, String startMarker, String endMarker) {
-        if (start < 0) {
-            return null;
-        }
-        int end = indexOfMarkerLine(content, endMarker, start + startMarker.length());
-        if (end == -1) {
-            return null;
-        }
-        String before = content.substring(0, start).stripTrailing();
-        String after = content.substring(end + endMarker.length()).stripLeading();
-        return afterBlankLine(before, after);
-    }
-
-    /**
-     * Whether nothing of the developer's is left: no text, or only a front-matter header. Only a
-     * header fenced by lines of its own counts: a substring search for the next "---" read one inside
-     * the developer's prose as the closing fence, and deleted a file whose only content was their
-     * note (#875).
-     */
-    private static boolean isEmptyOrBoilerplate(String content) {
-        int headerEnd = frontMatterEnd(content);
-        return content.isEmpty() || (headerEnd != -1 && content.substring(headerEnd).isBlank());
-    }
-
-    /** {@code rest} after {@code before} with one blank line between them; just {@code rest} when {@code before} is empty. */
-    private static String afterBlankLine(String before, String rest) {
-        return (before.isEmpty() ? "" : before + "\n\n") + rest;
     }
 
     /**
@@ -1462,97 +1064,6 @@ public final class GuardrailFileWriter {
             }
             return idx == expected.length;
         }
-    }
-
-    /**
-     * Stages {@code finalContent} beside {@code filePath} and moves it into place with {@code move}.
-     */
-    private BasicFileAttributes stageAndMove(Path filePath, String finalContent, AtomicFileReplacer.FileMover move)
-            throws IOException {
-        // Create the staging file with a fresh random name in the TARGET directory (so the atomic
-        // move stays on the same filesystem). Files.createTempFile creates it atomically with
-        // O_EXCL semantics, so it cannot follow or clobber a pre-planted symlink at a predictable
-        // temp path — defeating a local symlink/TOCTOU write-redirect. The parent already exists
-        // (the caller created it before any write).
-        Path parent = filePath.getParent();
-        Path tmp = (parent != null)
-            ? Files.createTempFile(parent, ".vibetags-", ".tmp")
-            : Files.createTempFile(".vibetags-", ".tmp");
-        try {
-            Files.writeString(tmp, finalContent, StandardCharsets.UTF_8);
-            applyPermissions(tmp, filePath);
-            // Stat the staging file, not the target after the move: by then another module of a
-            // parallel reactor may have replaced the target, and its size and mtime would be
-            // recorded against this content (see noteCurrent). A rename keeps both, so these are
-            // the attributes the target has for as long as it holds these bytes.
-            BasicFileAttributes written = Files.readAttributes(tmp, BasicFileAttributes.class);
-            move.move(tmp, filePath);
-            return written;
-        } finally {
-            // A successful move consumes tmp; clean it up only if a failure left it behind.
-            Files.deleteIfExists(tmp);
-        }
-    }
-
-    /**
-     * Moves {@code tmp} to {@code target} only if no file is there. Without {@code REPLACE_EXISTING}
-     * the JDK renames with Windows' no-replace {@code MoveFileEx}, which refuses a taken name in the
-     * same call that would take it. On POSIX it checks the target before {@code rename(2)}, so a file
-     * created between the two is still replaced; that window is the JDK's, and the Windows stat that
-     * reports a replaced file missing (#1087) does not happen there.
-     */
-    private static void moveIntoAbsent(Path tmp, Path target) throws IOException {
-        try {
-            Files.move(tmp, target);
-        } catch (FileAlreadyExistsException e) {
-            throw new AppearedDuringWrite(e);
-        }
-    }
-
-    /** A file was found where the write had found none, so its merge is stale; see {@link #writeAndCache}. */
-    private static final class AppearedDuringWrite extends IOException {
-        private static final long serialVersionUID = 1L;
-
-        AppearedDuringWrite(FileAlreadyExistsException cause) {
-            super("another writer created it each time this build was about to, so it was left as it is", cause);
-        }
-    }
-
-    /**
-     * Gives the staging file the mode the target should end up with. {@code Files.createTempFile}
-     * creates it {@code rw-------} on POSIX and the move carries that over the target, so a file
-     * another user reads ({@code llms.txt} behind a web server) became unreadable to it on its first
-     * update, with nothing in a diff (#871). A rewrite keeps the file's own mode; a new file gets
-     * what a default umask gives it: owner read/write, and read for group and others where the
-     * directory grants it, never write. No-op where the file system has no POSIX permissions, and
-     * on any failure to read them.
-     */
-    private static void applyPermissions(Path tmp, Path target) {
-        try {
-            Set<PosixFilePermission> mode;
-            if (Files.exists(target)) {
-                mode = Files.getPosixFilePermissions(target);
-            } else {
-                Path parent = target.toAbsolutePath().getParent();
-                if (parent == null) {
-                    return;
-                }
-                // What a default umask (022) gives: owner read/write, read for group and others
-                // only where the directory grants it, never write or execute for them. Copying the
-                // directory's write bits made a file in a shared directory writable by other users,
-                // who could then put rules into a file every agent session loads.
-                String dir = PosixFilePermissions.toString(Files.getPosixFilePermissions(parent));
-                mode = PosixFilePermissions.fromString("rw-" + readOnly(dir.charAt(3)) + readOnly(dir.charAt(6)));
-            }
-            Files.setPosixFilePermissions(tmp, mode);
-        } catch (UnsupportedOperationException | IOException notPosix) {
-            // Not a POSIX file system, or the mode is unreadable: keep what createTempFile gave.
-        }
-    }
-
-    /** {@code r--} when a class's read bit is set in a mode string, {@code ---} otherwise. */
-    private static String readOnly(char read) {
-        return read == 'r' ? "r--" : "---";
     }
 
     private void skipUpdateMsg(String fileName) {

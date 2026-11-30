@@ -277,6 +277,12 @@ byte-stable on disk (size + mtime unchanged), the entire generate phase is skipp
 manually deleted granular file still triggers regeneration on the next compile (its `size`/`mtime` no
 longer matches the cache entry).
 
+A file the writer finds already holding its rendering is recorded with the attributes it had before
+the read, and only when a second stat after the read agrees, the bytes compared are that size, and
+its mtime is more than 100 ms old (2 s for a whole-second mtime). Two bodies of one size written in
+one clock tick have identical attributes on Windows, where there is no file key, so a file that
+recent is compared again by the next build instead of trusted (#1145, #1211).
+
 Where that check sits relative to everything else the orchestrator does — the fingerprint test
 runs *before* the sidecar write, which runs before the merge, which runs before any file write —
 is visible in the parsed call order,
@@ -411,7 +417,11 @@ save-then-`readAll` does. It writes through a dry-run `GuardrailFileWriter` (`dr
 records every would-be write/scrub/delete into `dryRunChanges()` instead of touching disk. Any
 recorded path fails the build via `Messager.ERROR`. The fingerprint short-circuit and write cache are
 bypassed so the verdict never depends on cache state; internal failures in check mode fail closed
-(ERROR, not the usual downgrade-to-WARNING).
+(ERROR, not the usual downgrade-to-WARNING). Outside check mode, a failure in a round before the
+final one is that WARNING, and the final round then writes nothing, leaving every file as the build
+found it, the same exit as a compilation that raised errors: the model may lack what the failed
+round never reached (#1143). A failure in `init()` is the same WARNING, or ERROR in check mode, and
+the processor then does nothing for the rest of the compilation (#1147).
 
 **In a reactor, check mode needs a normal build first.** It reads the same `.vibetags-mod-*`
 sidecars the merge does, and those are gitignored, so on a fresh clone they do not exist yet. Run as
@@ -576,7 +586,7 @@ was not compiled and names `se.deversity.vibetags.annotations`. When no such fil
 the module directory of the compiling module's own sidecar is walked, for the elements that sidecar
 recorded, for an uncompiled file that names the package and declares that element's own type: a second source root of the same
 source set (`src/main/extra`, added by build-helper or a Gradle `srcDir`) that the round compiled
-nothing from is found that way (#1060). Another module's sidecar never starts this walk: modules
+nothing from is found that way (#1060). A missing package is declared by its `package-info.java`, which is found by the package it declares rather than by its file name (#1261). Another module's sidecar never starts this walk: modules
 configured from one root build file share a directory, and the walk would find each other's
 sources. For the same reason a module whose directory another module shares walks only the source
 roots it recorded, never the shared directory itself (#1119). Build output, generated-source trees and hidden directories are not walked. The same

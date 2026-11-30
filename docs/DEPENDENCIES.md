@@ -109,7 +109,7 @@ configured cannot fail and so reports nothing when it is missing.
 |---|---|---|
 | `jacoco-maven-plugin` | `jacoco-maven-plugin.version` | Line and branch coverage, uploaded to Codecov from CI. |
 | `pitest-maven` with `pitest-junit5-plugin` | `pitest-maven.version`, `pitest-junit5-plugin.version` | Mutation testing: whether the tests would notice if the code were wrong. On demand only, via `.github/workflows/mutation.yml`, because it costs minutes rather than seconds. |
-| `cyclonedx-maven-plugin` | `cyclonedx-maven-plugin.version` | Emits the SBOM, as JSON only: each published file costs Central's monthly file allowance 4 files with its signature and checksums (#863). |
+| `cyclonedx-maven-plugin` | `cyclonedx-maven-plugin.version` | Emits each module's SBOM as `<artifactId>-<version>-cyclonedx.json`, JSON only and not attached, so it goes on the GitHub release rather than Central: on Central each file costs the monthly file allowance 4 files with its signature and checksums, and Central does not require an SBOM (#863). |
 | `maven-enforcer-plugin` | `maven-enforcer-plugin.version` | Bans any compile- or runtime-scoped dependency outside the allowlist declared in `vibetags-parent`. This document is the ledger of what ships, and the enforcer rule is that ledger's executable form. Test scope is exempt: it never reaches a consumer, and gating it would tax every test-library bump for no risk reduction. |
 | `central-publishing-maven-plugin` | `central-publishing-maven-plugin.version` | Uploads the signed bundle to the Central Portal and publishes it (`autoPublish=true`). 0.12.0 is the first that bundles cleanly under Maven 3.10 (#945). |
 | `maven-gpg-plugin` | `maven-gpg-plugin.version` | Signs every published file; Central rejects an unsigned bundle. |
@@ -175,7 +175,9 @@ tooling from working and buy nothing, because none of them can be read from a po
 release, toolchains included, and `BumpDependenciesTableTest` fails if the parent gains a
 `*.version` property the script has no source for. To apply one, edit the property in
 `vibetags-parent/pom.xml`, then run `python tools/sync-version-mirrors.py` to rewrite its copies.
-The procedure, with the gates that verify a bump, is the `bump-dependencies` skill.
+The procedure, with the gates that verify a bump, is the `bump-dependencies` skill. The Pin Report
+workflow runs the script every Monday and keeps its findings in one open issue, so a pin Dependabot
+cannot see is not behind unnoticed (docs/WORKFLOW.md, Pin Report, #1135).
 
 Dependabot edits the parent only, so its bump of a mirrored property arrives with the copies behind
 and `BuildVersionParityTest` red: #1024 and #1092, both `ksp.version`, did. Two mirrored

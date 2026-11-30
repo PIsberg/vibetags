@@ -9,15 +9,10 @@ import se.deversity.vibetags.annotations.AITestDriven;
 import se.deversity.vibetags.annotations.AIThreadSafe;
 import se.deversity.vibetags.processor.internal.content.GranularContribution;
 import se.deversity.vibetags.processor.internal.content.GranularPairing;
-import se.deversity.vibetags.processor.internal.content.PlatformRendererRegistry;
-import se.deversity.vibetags.processor.internal.content.SourceSetMerge;
-import se.deversity.vibetags.processor.internal.content.YamlMergeShape;
 import java.io.IOException;
-import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collection;
@@ -28,7 +23,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -134,11 +128,11 @@ public final class ModuleSidecar {
      */
     static final String TRAILER = "# end";
 
-    /** One buffer per sidecar, reused for the whole file; see {@link #scanUnreadable}. */
-    private static final int SCAN_BUFFER_CHARS = 8192;
-    private static final String KEY_MODULE_ID = "moduleId";
-    private static final String KEY_MODULE_PATH = "modulePath";
-    private static final String KEY_REGION_ID = "regionId";
+    /** One buffer per sidecar, reused for the whole file; see {@code SidecarScans.scanUnreadable}. */
+    static final int SCAN_BUFFER_CHARS = 8192;
+    static final String KEY_MODULE_ID = "moduleId";
+    static final String KEY_MODULE_PATH = "modulePath";
+    static final String KEY_REGION_ID = "regionId";
 
     /** Reserved body-key prefix; never a service key, so older readers ignore these entries. */
     private static final String RESERVED_PREFIX = "~";
@@ -153,7 +147,7 @@ public final class ModuleSidecar {
      * {@code TESTING.md}. Read only once that file is gone, so deleting it and rebuilding the main
      * sources alone loses no test guardrail.
      */
-    private static final String KEY_UNROUTED_BODY_PREFIX = "~tfull~";
+    static final String KEY_UNROUTED_BODY_PREFIX = "~tfull~";
     /** Key holding the annotated element ids this module+source-set contributed. */
     private static final String KEY_ELEMENT_IDS = "~elements";
     /**
@@ -182,13 +176,7 @@ public final class ModuleSidecar {
     /** As above, for the module's own (nested) granular output. */
     private static final String KEY_MODULE_GRANULAR_NAMING_PREFIX = "~modgranname~";
 
-    /** Separator between a module id and its non-primary source set. */
-    static final String SOURCE_SET_SEPARATOR = "__";
-
     static final int MULTI_MODULE_THRESHOLD = 2;
-
-    /** Cap on the readable half of an out-of-tree module id; the rest is a hash. */
-    private static final int MAX_READABLE_ID = 24;
 
     /** Module sub-marker embedded inside the outer VIBETAGS-START/END block. */
     public static final String SUB_MARKER_MD_FORMAT = "<!-- VIBETAGS-MODULE: %s -->";
@@ -298,7 +286,7 @@ public final class ModuleSidecar {
      * and is pruned with its stems (#868). Forward slashes resolve on both, so they are what is
      * written, and a backslashed value already on disk is read the same way.
      */
-    private static String portable(String modulePath) {
+    static String portable(String modulePath) {
         return PathStrings.forwardSlashes(modulePath);
     }
 
@@ -413,7 +401,7 @@ public final class ModuleSidecar {
     }
 
     /** The bytes {@link #save} writes, trailer included. */
-    private String serialized() {
+    String serialized() {
         StringBuilder sb = new StringBuilder();
         sb.append(KEY_FORMAT_VERSION).append('=').append(FORMAT_VERSION).append('\n')
             .append(KEY_MODULE_ID).append('=').append(moduleId).append('\n')
@@ -460,7 +448,7 @@ public final class ModuleSidecar {
     }
 
     /** Whether {@code target} already holds exactly {@code content}; false when unreadable. */
-    private static boolean sameAsOnDisk(Path target, CharSequence content) {
+    static boolean sameAsOnDisk(Path target, CharSequence content) {
         try {
             return Files.isRegularFile(target)
                 && Files.readString(target, StandardCharsets.UTF_8).contentEquals(content);
@@ -476,7 +464,7 @@ public final class ModuleSidecar {
     }
 
     /** What opens the one comment line a reader acts on; the format version follows it. */
-    private static final String VERSION_HEADER = KEY_FORMAT_VERSION + "=";
+    static final String VERSION_HEADER = KEY_FORMAT_VERSION + "=";
 
     /**
      * What a {@code # version=} header says about its file. The three readers that reach a verdict
@@ -487,7 +475,7 @@ public final class ModuleSidecar {
      * already refused, and for that an older format and a header that is not a number are two
      * different reasons, where here they are one verdict.
      */
-    private enum FormatVersion {
+    enum FormatVersion {
         /** Newer than this processor reads: a newer sibling's file, skipped and never deleted. */
         FUTURE,
         /** Older than {@link #MIN_READABLE_VERSION}, or not a number: stale, and pruned. */
@@ -523,7 +511,7 @@ public final class ModuleSidecar {
      * after every key that starts with its prefix, and {@link #SERVICE_BODY}, which is whatever no
      * other kind claims, is last.
      */
-    private enum LineKind {
+    enum LineKind {
         MODULE_ID(KEY_MODULE_ID, Claim.WHOLE_KEY),
         MODULE_PATH(KEY_MODULE_PATH, Claim.WHOLE_KEY),
         REGION_ID(KEY_REGION_ID, Claim.WHOLE_KEY),
@@ -754,7 +742,7 @@ public final class ModuleSidecar {
     /**
      * {@link #load} reduced to what {@link #onRecord} reads: the same verdict for the same file, but
      * a sidecar it returns carries only its identity, its element ids and, per service, whether its
-     * unrouted body is blank ({@link #SUMMARIZED_BODY} when it is not, empty when it is).
+     * unrouted body is blank (a placeholder when it is not, empty when it is).
      *
      * <p>No other value is kept, and none is decoded to a string: each is checked for decodability
      * as it streams past, because a value {@code load} cannot decode makes the whole file
@@ -765,20 +753,20 @@ public final class ModuleSidecar {
      *     decodability only, for a root where {@code TESTING.md} is opted in and the answer is no.
      */
     static @Nullable ModuleSidecar loadSummary(Path path, boolean readUnrouted) {
-        SummaryScan scan = new SummaryScan(readUnrouted);
-        char[] buffer = new char[SCAN_BUFFER_CHARS];
-        try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-            for (int read = reader.read(buffer); read >= 0; read = reader.read(buffer)) {
-                for (int i = 0; i < read; i++) {
-                    scan.accept(buffer[i]);
-                }
-            }
-        } catch (IOException unreadable) {
-            // load reads every line before it looks at any, so a file it cannot read to the end is
-            // UNREADABLE whatever its first lines said, a future-version header included.
-            return UNREADABLE;
-        }
-        return scan.finish();
+        return SidecarScans.summary(path, readUnrouted);
+    }
+
+    /**
+     * The sidecar a {@link #loadSummary} read stands for: identity, element ids, and per service the
+     * unrouted body's blankness, kept as given (an empty value included), which
+     * {@link #putUnroutedBody} would drop.
+     */
+    static ModuleSidecar summarized(String moduleId, String modulePath, String regionId,
+                                    Collection<String> elementIds, Map<String, String> unrouted) {
+        ModuleSidecar s = new ModuleSidecar(moduleId, modulePath, regionId);
+        s.elementIds.addAll(elementIds);
+        s.unroutedBodies.putAll(unrouted);
+        return s;
     }
 
     /**
@@ -818,12 +806,12 @@ public final class ModuleSidecar {
         return TRAILER.equals(last);
     }
 
-    private static String decode(String base64) {
+    static String decode(String base64) {
         return new String(Base64.getDecoder().decode(base64), StandardCharsets.UTF_8);
     }
 
     /** Adds each non-blank line of a decoded list value to {@code into}, in order. */
-    private static void addNonBlankLines(String list, Collection<String> into) {
+    static void addNonBlankLines(String list, Collection<String> into) {
         // -1 keeps trailing empty fields rather than relying on split's default of dropping them;
         // the isBlank guard is what discards them, visibly.
         for (String entry : list.split("\n", -1)) {
@@ -892,18 +880,13 @@ public final class ModuleSidecar {
         return result;
     }
 
-    /** How {@link #readAll} turns one file into a sidecar: in full, or as a {@link #loadSummary}. */
-    @FunctionalInterface
-    private interface Loader {
-        @Nullable ModuleSidecar load(Path path);
-    }
-
     /**
      * The sidecars at {@code root} as {@code loader} reads them, less every one a merge would leave
      * out: unreadable, malformed, future-version, stale module path, superseded region. Shared by
      * the full read and the summary read so both leave out the same files.
      */
-    private static List<ModuleSidecar> readAll(Path root, boolean prune, @Nullable Logger log, Loader loader) {
+    private static List<ModuleSidecar> readAll(Path root, boolean prune, @Nullable Logger log,
+                                               SidecarRootRead.Loader loader) {
         return readAll(root, prune, log, loader, null);
     }
 
@@ -924,229 +907,16 @@ public final class ModuleSidecar {
         return result;
     }
 
-    private static List<ModuleSidecar> readAll(Path root, boolean prune, @Nullable Logger log, Loader loader,
-                                               @Nullable ModuleSidecar saved) {
-        if (!Files.isDirectory(root)) return new ArrayList<>();
-        return new RootRead(root, prune, log).read(loader, saved);
-    }
-
-    /**
-     * A sidecar this merge can use, with the file it was read from and that file's mtime in millis
-     * ({@link Long#MAX_VALUE} when it cannot be read). The file is kept so that a sidecar retired
-     * after every other one is known can still be named in the log and deleted.
-     */
-    private record Loaded(ModuleSidecar sidecar, Path file, long writtenAt) { }
-
-    /**
-     * One read of every sidecar under a root: load each file and leave out what this merge cannot
-     * use, then retire the leftovers that only show once the rest is known. Every sidecar left out
-     * says why in the log, and is deleted only when the read prunes.
-     */
-    private static final class RootRead {
-
-        private final Path root;
-        /** Whether a sidecar dropped for good is also deleted. Check mode and the questions asked before a round do not. */
-        private final boolean prune;
-        private final @Nullable Logger log;
-        /** What is still in the merge, in filename order. */
-        private final List<Loaded> loaded = new ArrayList<>();
-
-        RootRead(Path root, boolean prune, @Nullable Logger log) {
-            this.root = root;
-            this.prune = prune;
-            this.log = log;
-        }
-
-        List<ModuleSidecar> read(Loader loader, @Nullable ModuleSidecar saved) {
-            // listPaths is best-effort: a root we cannot read contributes no sidecars, which is the
-            // same outcome as a root with none. Failing here would fail a compile over a directory
-            // the build does not need.
-            for (Path file : listPaths(root)) {
-                ModuleSidecar sidecar = usable(file, loader.load(file));
-                if (sidecar != null) {
-                    loaded.add(new Loaded(sidecar, file, lastModified(file)));
-                }
-            }
-            if (saved != null) {
-                substitute(saved);
-            }
-            dropSupersededRegions();
-            dropMisreadSourceSets();
-            List<ModuleSidecar> sidecars = new ArrayList<>(loaded.size());
-            for (Loaded entry : loaded) {
-                sidecars.add(entry.sidecar());
-            }
-            return sidecars;
-        }
-
-        /** What {@code file} was loaded as when this merge can use it; otherwise {@code null}, having said why not. */
-        private @Nullable ModuleSidecar usable(Path file, @Nullable ModuleSidecar sidecar) {
-            if (sidecar == UNREADABLE) {
-                // Locked, vanished, or being renamed over by the module that owns it —
-                // a sibling save in a parallel reactor does exactly that on Windows.
-                // Skip this round (readAll already tolerates a missing sibling) and,
-                // above all, do not delete a file we never managed to look at.
-                logSkipped(log, file, "unreadable");
-                return null;
-            }
-            if (sidecar == null) {
-                drop(file, formatReason(file));
-                return null;
-            }
-            if (sidecar == FUTURE_VERSION) {
-                // Written by a newer processor in a mixed-version build: skip it (its
-                // module's content is missing from OUR merge, the newer module merges
-                // everything correctly) but never delete a sibling's valid sidecar.
-                logSkipped(log, file, "future-version");
-                return null;
-            }
-            // Stale check: if the module path (relative to root) no longer exists, prune.
-            if (!sidecar.modulePath.isEmpty() && !"_root_".equals(sidecar.modulePath)) {
-                ModuleDir dir = moduleDir(root, sidecar.modulePath);
-                if (dir != ModuleDir.EXISTS) {
-                    drop(file, dir == ModuleDir.UNREPRESENTABLE ? "invalid-module-path" : "module-gone");
-                    return null;
-                }
-            }
-            return sidecar;
-        }
-
-        /** Says why {@code file} is out of the merge for good, and deletes it when this read prunes. */
-        private void drop(Path file, String reason) {
-            logDropped(log, prune, file, reason);
-            if (prune) {
-                tryDelete(file);
-            }
-        }
-
-        /** Takes every loaded sidecar {@code retired} matches out of the merge, last file first. */
-        private void leaveOut(Predicate<Loaded> retired, String reason) {
-            for (int i = loaded.size() - 1; i >= 0; i--) {
-                if (retired.test(loaded.get(i))) {
-                    drop(loaded.get(i).file(), reason);
-                    loaded.remove(i);
-                }
-            }
-        }
-
-        /**
-         * Puts {@code saved} where {@link #save} would put it: in place of its own entry, or at its
-         * place in filename order when it has none. The time is what the save leaves: unchanged
-         * content is not rewritten (#556), so the file keeps its mtime; anything else is written
-         * now.
-         */
-        private void substitute(ModuleSidecar saved) {
-            Path target = root.resolve(SIDECAR_PREFIX + saved.moduleId);
-            long stamp = sameAsOnDisk(target, saved.serialized()) ? lastModified(target) : System.currentTimeMillis();
-            for (int i = 0; i < loaded.size(); i++) {
-                if (loaded.get(i).sidecar().moduleId.equals(saved.moduleId)) {
-                    loaded.set(i, new Loaded(saved, loaded.get(i).file(), stamp));
-                    return;
-                }
-            }
-            int at = 0;
-            while (at < loaded.size() && loaded.get(at).sidecar().moduleId.compareTo(saved.moduleId) < 0) {
-                at++;
-            }
-            loaded.add(at, new Loaded(saved, target, stamp));
-        }
-
-        /**
-         * Leaves out every region {@link SupersededRegions} names as a leftover identity for
-         * sources another region now speaks for.
-         */
-        private void dropSupersededRegions() {
-            if (loaded.size() < MULTI_MODULE_THRESHOLD) {
-                return;
-            }
-            Map<String, SupersededRegions.Region> regions = new LinkedHashMap<>();
-            for (Loaded entry : loaded) {
-                ModuleSidecar s = entry.sidecar();
-                // A region spans one sidecar per source set: joined, it keeps the first one's
-                // path, claims what any of them claims, and is as fresh as its freshest.
-                regions.merge(s.regionId,
-                    new SupersededRegions.Region(s.regionId, normalizeModulePath(s.modulePath),
-                        s.elementIds, entry.writtenAt()),
-                    SupersededRegions.Region::joinedWith);
-            }
-            Set<String> superseded = SupersededRegions.among(regions.values());
-            leaveOut(entry -> superseded.contains(entry.sidecar().regionId), "superseded");
-        }
-
-        /**
-         * Leaves out a source-set sidecar written under a misread name.
-         *
-         * <p>Before #1068 a source root that is itself {@code src/}, packages directly below it, had its
-         * source set read from the first package segment: {@code shared/src/com/...} was filed as
-         * {@code shared__com}, {@code shared/src/test/...} as {@code shared__test}. A build after the fix
-         * files the same sources as {@code shared}, and the old sidecar is not retired by any other rule:
-         * its module directory exists, its region is the module's own. Left in place it renders its
-         * guardrails a second time, and, because an emptied source set keeps its last contribution, it
-         * keeps an annotation that was deleted from the source in every generated file for good.
-         *
-         * <p>Such a sidecar is recognised by its sibling, not by its name: a non-main sidecar is retired
-         * when another sidecar of the same module and region, written no earlier, records a source root
-         * whose first {@code src} segment below the module directory is its last. A source root that
-         * is a flat {@code src/} cannot hold a {@code src/<set>/java} tree of a real second source set,
-         * so the pair is only ever the misread one. Freshness decides the direction: a sibling written
-         * earlier, or whose time cannot be read, retires nothing.
-         */
-        private void dropMisreadSourceSets() {
-            List<Loaded> misread = new ArrayList<>();
-            for (Loaded candidate : loaded) {
-                if (!ModuleIdentity.MAIN.equals(PartialRoundDetector.sourceSetOf(candidate.sidecar()))
-                        && hasANoOlderSiblingOnAFlatSrcRoot(candidate)) {
-                    misread.add(candidate);
-                }
-            }
-            leaveOut(misread::contains, "misread-source-set");
-        }
-
-        private boolean hasANoOlderSiblingOnAFlatSrcRoot(Loaded candidate) {
-            for (Loaded sibling : loaded) {
-                if (!sibling.equals(candidate)
-                        && sibling.sidecar().regionId.equals(candidate.sidecar().regionId)
-                        && sibling.writtenAt() != Long.MAX_VALUE
-                        && sibling.writtenAt() >= candidate.writtenAt()
-                        && recordsAFlatSrcRoot(root, sibling.sidecar())) {
-                    return true;
-                }
-            }
-            return false;
-        }
-    }
-
-    /** True when {@code sidecar} records a source root below its module whose first {@code src} segment is its last. */
-    private static boolean recordsAFlatSrcRoot(Path root, ModuleSidecar sidecar) {
-        Path dir = PartialRoundDetector.moduleDirOf(root, sidecar);
-        if (dir == null) return false;
-        for (Path sourceRoot : PartialRoundDetector.recordedSourceRoots(root, sidecar)) {
-            if (!sourceRoot.startsWith(dir) || sourceRoot.equals(dir)) continue;
-            Path rel = dir.relativize(sourceRoot);
-            for (int k = 0; k < rel.getNameCount(); k++) {
-                if ("src".equals(rel.getName(k).toString())) {
-                    if (k == rel.getNameCount() - 1) return true;
-                    break;
-                }
-            }
-        }
-        return false;
-    }
-
-    /** Sidecar mtime in millis, or {@link Long#MAX_VALUE} when it cannot be read. */
-    private static long lastModified(Path sidecar) {
-        try {
-            return Files.getLastModifiedTime(sidecar).toMillis();
-        } catch (IOException | RuntimeException unreadable) {
-            return Long.MAX_VALUE;
-        }
+    private static List<ModuleSidecar> readAll(Path root, boolean prune, @Nullable Logger log,
+                                               SidecarRootRead.Loader loader, @Nullable ModuleSidecar saved) {
+        return SidecarRootRead.of(root, prune, log, loader, saved);
     }
 
     /**
      * A module path in comparable form: forward slashes, no trailing separator, and the historical
      * {@code "_root_"} spelling of "this is the root" folded onto the empty string.
      */
-    private static String normalizeModulePath(String modulePath) {
+    static String normalizeModulePath(String modulePath) {
         String p = PathStrings.forwardSlashes(modulePath);
         while (p.endsWith("/")) {
             p = p.substring(0, p.length() - 1);
@@ -1186,22 +956,13 @@ public final class ModuleSidecar {
         if (modulePath.isEmpty() || "_root_".equals(moduleId)) return;
         Path moduleDir = root.resolve(modulePath);
         if (!Files.isDirectory(moduleDir)) return;
-        List<String> contributed = INDEXABLE_AGGREGATES.stream().filter(bodies::containsKey).toList();
-        // Only the eight keys buildIndexPointer consults, and only for aggregates this module
-        // actually contributes to. resolveActiveServices would stat every opt-in path instead:
-        // measured at 85 per call, 4 calls per build of the indexed example, 340 of that build's
-        // 850 opt-in stats, to read 8 answers. Its one post-filter drops codex, which is not among
-        // the eight, so narrowing changes no verdict.
-        Map<String, Path> moduleFiles = ServiceRegistry.buildServiceFileMap(moduleDir);
-        Set<String> moduleActive = new LinkedHashSet<>();
-        for (String agg : contributed) {
-            addIfOptedIn(moduleActive, moduleFiles, agg);
-            addIfOptedIn(moduleActive, moduleFiles, aggregateGranularKey(agg));
-        }
-        for (String agg : contributed) {
-            String pointer = buildIndexPointer(agg, modulePath, moduleActive);
-            if (pointer != null) indexPointers.put(agg, pointer);
-        }
+        // The unrouted body counts too: it is what the merge reads once TESTING.md is withdrawn
+        // (reactorBody), and a test round whose tests carry no safety annotation stores no other.
+        // Without a pointer that body was embedded whole in a root opted into being lean (#1156).
+        List<String> contributed = INDEXABLE_AGGREGATES.stream()
+            .filter(agg -> bodies.containsKey(agg) || unroutedBodies.containsKey(agg))
+            .toList();
+        indexPointers.putAll(IndexPointer.forModule(moduleDir, modulePath, contributed));
     }
 
     /**
@@ -1344,7 +1105,7 @@ public final class ModuleSidecar {
      * unless the round that wrote it was routed and {@code TESTING.md} has since gone, in which case
      * the ordinary body is only the safety half and the unrouted body is the whole of it.
      */
-    private @Nullable String reactorBody(String serviceKey) {
+    @Nullable String reactorBody(String serviceKey) {
         if (testingWithdrawn) {
             String unrouted = unroutedBodies.get(serviceKey);
             if (unrouted != null && !unrouted.isBlank()) {
@@ -1352,6 +1113,16 @@ public final class ModuleSidecar {
             }
         }
         return bodies.get(serviceKey);
+    }
+
+    /** The lean-index pointer {@link #applyRootIndexModeTo} left for {@code serviceKey}, or {@code null}. */
+    @Nullable String indexPointer(String serviceKey) {
+        return indexPointers.get(serviceKey);
+    }
+
+    /** The safety-tier digest this sidecar recorded for {@code serviceKey}, or {@code null}. */
+    @Nullable String indexDigest(String serviceKey) {
+        return indexDigests.get(serviceKey);
     }
 
     /**
@@ -1368,67 +1139,6 @@ public final class ModuleSidecar {
             }
         }
         return modules;
-    }
-
-    /** Glob-scoped granular directory (no trailing slash) for an aggregate service, else {@code null}. */
-    private static @Nullable String aggregateScopedDir(String service) {
-        GranularPairing pairing = GranularPairing.forAggregate(service);
-        return pairing == null ? null : pairing.scopedDir();
-    }
-
-    /** Granular service key governing an aggregate service (e.g. {@code claude} → {@code claude_granular}). */
-    private static @Nullable String aggregateGranularKey(String service) {
-        GranularPairing pairing = GranularPairing.forAggregate(service);
-        return pairing == null ? null : pairing.granularKey();
-    }
-
-    /** Adds {@code key} to {@code into} when its file or directory is present under the module. */
-    private static void addIfOptedIn(Set<String> into, Map<String, Path> moduleFiles, @Nullable String key) {
-        if (key == null) return;
-        Path file = moduleFiles.get(key);
-        if (file != null && ServiceRegistry.isOptedIn(key, file)) {
-            into.add(key);
-        }
-    }
-
-    /** The always-loaded aggregate file name for an aggregate service, else {@code null}. */
-    private static @Nullable String aggregateFileName(String service) {
-        GranularPairing pairing = GranularPairing.forAggregate(service);
-        return pairing == null ? null : pairing.aggregateFile();
-    }
-
-    /**
-     * Builds the pointer text that replaces a module's embedded aggregate body, or {@code null} when
-     * the module has no per-module output for this service (in which case the body stays embedded so
-     * no guardrails are lost). {@code moduleActive} is the module directory's own file-existence
-     * opt-in set — the pointer names only the files the module actually generates.
-     */
-    private static @Nullable String buildIndexPointer(String service, String modulePath,
-                                                      Set<String> moduleActive) {
-        String scopedDir = aggregateScopedDir(service);
-        if (scopedDir == null) return null;
-        boolean hasGranular = moduleActive.contains(aggregateGranularKey(service));
-        GranularPairing pairing = GranularPairing.forAggregate(service);
-        boolean loadsOnOpen = pairing == null || pairing.loadsScopedFilesOnOpen();
-        boolean hasAggregate = moduleActive.contains(service);
-        if (!hasGranular && !hasAggregate) return null; // module keeps nothing of its own → embed as before
-
-        String mp = PathStrings.forwardSlashes(modulePath);
-        StringBuilder p = new StringBuilder();
-        p.append("Guardrails for module `").append(mp).append("` are maintained in that module's own files");
-        if (hasGranular) {
-            p.append(", in the scoped rules under `").append(mp).append('/').append(scopedDir)
-             .append("/` (")
-             .append(loadsOnOpen
-                 ? "loaded automatically when you open a matching source file"
-                 : "not loaded by themselves: open the matching rule file before you edit a source file")
-             .append(')');
-        }
-        if (hasAggregate) {
-            p.append(hasGranular ? " and `" : ", in `").append(mp).append('/').append(aggregateFileName(service)).append('`');
-        }
-        p.append(". Consult those for this module's full guardrails.");
-        return p.toString();
     }
 
     /**
@@ -1451,548 +1161,14 @@ public final class ModuleSidecar {
      * second time, and a sidecar is not a directory entry but its module's whole collected model:
      * measured on a fixture of eight, that second parse allocated 7.3x the bytes on disk, which a
      * release-to-release sweep saw as a 5.9 % step in the processor's allocation overhead
-     * (issue #833). {@link #scanUnreadable} answers the same question by streaming, so the cost is
+     * (issue #833). {@code SidecarScans.scanUnreadable} answers the same question by streaming, so the cost is
      * one buffer per file rather than a share of what the file weighs, and
      * {@code ModuleSidecarUnreadableScanCostTest} keeps it that way.
      *
      * @return file names, sorted, or empty when every sidecar on disk was readable
      */
     public static List<String> unreadableSidecarNames(Path root) {
-        List<String> unreadable = new ArrayList<>();
-        for (Path p : listPaths(root)) {
-            if (scanUnreadable(p)) {
-                unreadable.add(GuardrailFileWriter.fileName(p));
-            }
-        }
-        Collections.sort(unreadable);
-        return unreadable;
-    }
-
-    /**
-     * Whether {@link #load} would answer {@link #UNREADABLE} or {@link #FUTURE_VERSION} for this
-     * file, decided without materialising any of it.
-     *
-     * <p>Only three things in a sidecar can produce either verdict, and none of them is a body:
-     * the {@code # version} header, whether the file opens and decodes as UTF-8 at all, and
-     * whether {@link #TRAILER} is its last non-blank line. Every other outcome {@code load} can
-     * reach - healthy, stale, corrupt, headerless - is a {@code null} or a sidecar, and the caller
-     * names neither, so the base64 below the headers cannot change this answer and is read past
-     * rather than decoded.
-     *
-     * <p>The whole file is still decoded, not just its two ends: {@code load} reaches
-     * {@code UNREADABLE} through an {@code IOException}, and invalid UTF-8 in the middle of a file
-     * is one. Seeking straight to the trailer would be cheaper and would stop naming that file,
-     * which is the silent-disappearance shape this warning exists to break (issue #592).
-     *
-     * <p>{@code ModuleSidecarUnreadableScanAgreementTest} holds this to the classification {@code load}
-     * reaches, case by case, which is what makes the reasoning above falsifiable rather than
-     * merely stated.
-     */
-    private static boolean scanUnreadable(Path path) {
-        TrailerScan scan = new TrailerScan();
-        char[] buffer = new char[SCAN_BUFFER_CHARS];
-        try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-            for (int read = reader.read(buffer); read >= 0; read = reader.read(buffer)) {
-                for (int i = 0; i < read; i++) {
-                    Boolean verdict = scan.accept(buffer[i]);
-                    if (verdict != null) {
-                        return verdict;
-                    }
-                }
-            }
-        } catch (IOException unreadable) {
-            // Could not read it, or it is not UTF-8. See UNREADABLE.
-            return true;
-        }
-        scan.endLine();
-        // Only a version that promises a trailer may be judged by one; see load's own comment.
-        return scan.version == FormatVersion.PROMISES_TRAILER && !scan.lastNonBlankIsTrailer;
-    }
-
-    /**
-     * The running state {@link #scanUnreadable} keeps while it streams a sidecar past: the format
-     * version, and whether the last non-blank line so far is {@link #TRAILER}.
-     *
-     * <p>Fixed size on purpose. It captures a line only while that line's first non-blank
-     * character is a hash, and only up to {@link #CAPTURE_CHARS}, so the base64 bodies - which are
-     * the reason this class exists - flow through it without being held. What it captures is what
-     * {@code isWhole} would have compared against, kept honest about leading whitespace: a line's
-     * stripped form is what decides, so an indented trailer is still a trailer and a longer line
-     * is not one, both exactly as {@code String.strip} has it.
-     */
-    private static final class TrailerScan {
-
-        /**
-         * Long enough for the trailer, which is the only thing a comment line that is not a
-         * version header is inspected for. A version header is kept whole, however long.
-         */
-        private static final int CAPTURE_CHARS = 128;
-
-        private @Nullable FormatVersion version;
-        private boolean lastNonBlankIsTrailer;
-
-        private final StringBuilder captured = new StringBuilder(CAPTURE_CHARS);
-        private int column;
-        private int firstNonBlank = -1;
-        private int strippedLength;
-        private boolean capturing;
-        /**
-         * Whether this line opens with {@link #VERSION_HEADER}. Such a line is captured to its end:
-         * {@code load} parses all of it, so a number cut at {@link #CAPTURE_CHARS} would be read as
-         * a different one, or as none (#1154).
-         */
-        private boolean versionHeader;
-
-        /**
-         * Feeds one character in.
-         *
-         * @return {@code null} to carry on, or the final verdict when the version header has
-         *     already settled it, at the same line where {@code load} returns on it
-         */
-        @Nullable Boolean accept(char c) {
-            if (c == '\n' || c == '\r') {
-                // readAllLines breaks on LF, CR and CRLF alike, and the empty line a CRLF leaves
-                // between the two is blank, so endLine finds nothing to record for it.
-                Boolean verdict = endLineWithVerdict();
-                resetLine();
-                return verdict;
-            }
-            if (!Character.isWhitespace(c)) {
-                if (firstNonBlank < 0) {
-                    firstNonBlank = column;
-                    capturing = c == '#';
-                }
-                strippedLength = column - firstNonBlank + 1;
-            }
-            if (capturing && (versionHeader || captured.length() < CAPTURE_CHARS)) {
-                captured.append(c);
-                if (captured.length() == VERSION_HEADER.length()) {
-                    // firstNonBlank == 0 is what the startsWith in load requires: a header
-                    // indented by a space is not one.
-                    versionHeader = firstNonBlank == 0 && VERSION_HEADER.contentEquals(captured);
-                }
-            }
-            column++;
-            return null;
-        }
-
-        /** Closes the last line when the file did not end with a terminator. */
-        void endLine() {
-            endLineWithVerdict();
-            resetLine();
-        }
-
-        private @Nullable Boolean endLineWithVerdict() {
-            if (firstNonBlank < 0) {
-                return null; // blank line: isWhole skips it, so it cannot be the trailer
-            }
-            lastNonBlankIsTrailer = strippedLength == TRAILER.length()
-                && captured.length() >= TRAILER.length()
-                && TRAILER.contentEquals(captured.subSequence(0, TRAILER.length()));
-            return versionVerdict();
-        }
-
-        /**
-         * Applies the {@code # version} header the way {@code load} does, including where it
-         * returns early: a newer format is {@link #FUTURE_VERSION} and is named, while an older
-         * one and an unparseable one are {@code null} and are not.
-         */
-        private @Nullable Boolean versionVerdict() {
-            if (!versionHeader) {
-                return null;
-            }
-            FormatVersion header = FormatVersion.of(captured.substring(VERSION_HEADER.length()));
-            if (header == FormatVersion.FUTURE) {
-                return Boolean.TRUE;
-            }
-            if (header == FormatVersion.STALE) {
-                return Boolean.FALSE;
-            }
-            version = header;
-            return null;
-        }
-
-        private void resetLine() {
-            captured.setLength(0);
-            column = 0;
-            firstNonBlank = -1;
-            strippedLength = 0;
-            capturing = false;
-            versionHeader = false;
-        }
-    }
-
-    /** Stands in for a non-blank unrouted body in a {@link #loadSummary} result. */
-    private static final String SUMMARIZED_BODY = "(summarized)";
-
-    /**
-     * The state {@link #loadSummary} keeps while it streams a sidecar past, applying {@link #load}'s
-     * rules line by line in file order without holding a body.
-     *
-     * <p>A line is classified by its key as it arrives, and its value is then kept (the three
-     * headers and {@code ~elements}, all small), decoded for blankness only ({@code ~tfull~}),
-     * checked for decodability only (every other value {@code load} decodes), or ignored (a
-     * reserved key {@code load} does not recognise, which it never decodes either). The first
-     * refusal in file order decides the verdict, as the first {@code return} or exception does in
-     * {@code load}; the rest of the file is still read, so bytes that are not UTF-8 anywhere in it
-     * make it {@link #UNREADABLE} as {@code readAllLines} does.
-     */
-    private static final class SummaryScan {
-
-        /** What a line's value is for, decided by its key. */
-        private enum Kind { IGNORED, HEADER, ELEMENTS, UNROUTED, CHECKED }
-
-        private final boolean readUnrouted;
-
-        private @Nullable String moduleId;
-        private String modulePath = "";
-        private @Nullable String regionId;
-        private @Nullable FormatVersion version;
-        private final Set<String> elementIds = new LinkedHashSet<>();
-        private final Map<String, String> unrouted = new LinkedHashMap<>();
-        private boolean lastNonBlankIsTrailer;
-
-        /** Set by the first refusal; {@link #verdict} is then {@code null} or FUTURE_VERSION. */
-        private boolean refused;
-
-        /**
-         * Set by the first value that will not decode. Unlike a refusal it is judged after the
-         * trailer, as {@code load} judges it: a file with no trailer was cut off, possibly inside
-         * that very value, and is UNREADABLE rather than corrupt. Only the trailer is tracked from
-         * here on, since {@code load} stops reading content at the same value.
-         */
-        private boolean undecodable;
-        private @Nullable ModuleSidecar verdict;
-
-        private boolean lineStarted;
-        private boolean comment;
-        private boolean inValue;
-        private Kind kind = Kind.IGNORED;
-        private final StringBuilder key = new StringBuilder();
-        private String keyName = "";
-        private final StringBuilder captured = new StringBuilder();
-        private final Base64Stream stream = new Base64Stream();
-
-        private int column;
-        private int firstNonBlank = -1;
-        private int strippedLength;
-        private final StringBuilder trailerProbe = new StringBuilder(TRAILER.length());
-
-        SummaryScan(boolean readUnrouted) {
-            this.readUnrouted = readUnrouted;
-        }
-
-        void accept(char c) {
-            if (c == '\n' || c == '\r') {
-                // readAllLines ends a line at LF, CR and CRLF alike; the empty line a CRLF leaves
-                // between its two halves holds nothing, so no rule below can see it.
-                endLine();
-                return;
-            }
-            if (refused) {
-                return;
-            }
-            probeTrailer(c);
-            if (undecodable) {
-                return;
-            }
-            if (!lineStarted) {
-                lineStarted = true;
-                comment = c == '#';
-            }
-            if (comment) {
-                // Only a version header is ever read back, so a comment stops being kept once it
-                // can no longer be one.
-                if (captured.length() < VERSION_HEADER.length() || captured.indexOf(VERSION_HEADER) == 0) {
-                    captured.append(c);
-                }
-                return;
-            }
-            if (!inValue) {
-                if (c == '=') {
-                    inValue = true;
-                    keyName = key.toString();
-                    kind = classify(keyName);
-                    stream.start(kind == Kind.UNROUTED);
-                } else {
-                    key.append(c);
-                }
-                return;
-            }
-            switch (kind) {
-                case HEADER, ELEMENTS -> captured.append(c);
-                case UNROUTED, CHECKED -> stream.accept(c);
-                case IGNORED -> { }
-            }
-        }
-
-        /**
-         * What this scan does with a value of each kind {@code load} tells apart. No default arm,
-         * so a kind added to {@link LineKind} does not compile until this says how it is read.
-         */
-        private Kind classify(String k) {
-            return switch (LineKind.of(k)) {
-                case MODULE_ID, MODULE_PATH, REGION_ID -> Kind.HEADER;
-                case ELEMENT_IDS -> Kind.ELEMENTS;
-                case UNROUTED_BODY -> readUnrouted ? Kind.UNROUTED : Kind.CHECKED;
-                case RESERVED -> Kind.IGNORED;
-                case GRANULAR_STEMS, SOURCE_ROOTS, MODULE_GRANULAR_NAMING, GRANULAR_NAMING,
-                     MODULE_GRANULAR_UNIT, GRANULAR_UNIT, MODULE_BODY, INDEX_DIGEST, SERVICE_BODY -> Kind.CHECKED;
-            };
-        }
-
-        /** Tracks whether this line, stripped, is {@link #TRAILER}, the way {@code isWhole} asks. */
-        private void probeTrailer(char c) {
-            if (!Character.isWhitespace(c)) {
-                if (firstNonBlank < 0) {
-                    firstNonBlank = column;
-                }
-                strippedLength = column - firstNonBlank + 1;
-            }
-            if (firstNonBlank >= 0 && trailerProbe.length() < TRAILER.length()) {
-                trailerProbe.append(c);
-            }
-            column++;
-        }
-
-        private void endLine() {
-            if (!refused) {
-                if (firstNonBlank >= 0) {
-                    lastNonBlankIsTrailer = strippedLength == TRAILER.length()
-                        && TRAILER.contentEquals(trailerProbe);
-                }
-                if (comment) {
-                    readVersionHeader();
-                } else if (inValue) {
-                    finishValue();
-                }
-            }
-            lineStarted = false;
-            comment = false;
-            inValue = false;
-            kind = Kind.IGNORED;
-            key.setLength(0);
-            captured.setLength(0);
-            column = 0;
-            firstNonBlank = -1;
-            strippedLength = 0;
-            trailerProbe.setLength(0);
-        }
-
-        private void readVersionHeader() {
-            if (captured.indexOf(VERSION_HEADER) != 0) {
-                return;
-            }
-            FormatVersion header = FormatVersion.of(captured.substring(VERSION_HEADER.length()));
-            switch (header) {
-                case FUTURE -> refuse(FUTURE_VERSION);
-                case STALE -> refuse(null);
-                case PRE_TRAILER, PROMISES_TRAILER -> { version = header; }
-            }
-        }
-
-        private void finishValue() {
-            switch (kind) {
-                case HEADER -> finishHeader(captured.toString());
-                case ELEMENTS -> {
-                    try {
-                        addNonBlankLines(decode(captured.toString()), elementIds);
-                    } catch (IllegalArgumentException malformed) {
-                        undecodable = true;
-                    }
-                }
-                case UNROUTED -> {
-                    if (stream.finish()) {
-                        unrouted.put(keyName.substring(KEY_UNROUTED_BODY_PREFIX.length()),
-                            stream.nonBlank() ? SUMMARIZED_BODY : "");
-                    } else {
-                        undecodable = true;
-                    }
-                }
-                case CHECKED -> {
-                    if (!stream.finish()) undecodable = true;
-                }
-                case IGNORED -> { }
-            }
-        }
-
-        private void finishHeader(String value) {
-            if (KEY_MODULE_ID.equals(keyName)) {
-                moduleId = value;
-            } else if (KEY_MODULE_PATH.equals(keyName)) {
-                modulePath = value;
-            } else {
-                regionId = value;
-            }
-        }
-
-        private void refuse(@Nullable ModuleSidecar sentinel) {
-            refused = true;
-            verdict = sentinel;
-        }
-
-        @Nullable ModuleSidecar finish() {
-            endLine();
-            if (refused) {
-                return verdict;
-            }
-            if (version == FormatVersion.PROMISES_TRAILER && !lastNonBlankIsTrailer) return UNREADABLE;
-            if (undecodable || moduleId == null || version == null) return null;
-            ModuleSidecar s = new ModuleSidecar(moduleId, modulePath,
-                regionId != null && !regionId.isBlank() ? regionId : moduleId);
-            s.elementIds.addAll(elementIds);
-            s.unroutedBodies.putAll(unrouted);
-            return s;
-        }
-    }
-
-    /**
-     * A base64 value checked as it streams past: whether {@code Base64.getDecoder()} would decode it
-     * at all, and optionally whether the text it decodes to is blank, without building either the
-     * bytes or the string.
-     *
-     * <p>Decodability follows the basic decoder's rules exactly: the 64-character alphabet and
-     * nothing else, padding only as {@code xx==} or {@code xxx=} and only at the end, and no
-     * dangling single character in the last unit. Unpadded input is accepted, as the decoder
-     * accepts it.
-     *
-     * <p>Blankness follows {@code String.isBlank} over the UTF-8 decoding. The only whitespace
-     * outside ASCII is a handful of three-byte characters (U+1680, U+2000 to U+200A less U+2007,
-     * U+2028, U+2029, U+205F, U+3000), all with a lead byte of E1 to E3, so any other non-ASCII
-     * byte, and any sequence that does not complete, decodes to something that is not whitespace.
-     */
-    private static final class Base64Stream {
-
-        private static final int FIRST_SHIFT = 18;
-        private static final int SEXTET = 6;
-        private static final int ASCII = 128;
-        private static final int[] SEXTETS = new int[ASCII];
-
-        static {
-            java.util.Arrays.fill(SEXTETS, -1);
-            String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-            for (int i = 0; i < alphabet.length(); i++) {
-                SEXTETS[alphabet.charAt(i)] = i;
-            }
-        }
-
-        private boolean judgeBlank;
-        private boolean valid;
-        private int shift;
-        private int bits;
-        /** 0 before any padding, 1 after {@code xx=} (one more {@code =} is owed), 2 after the end. */
-        private int padding;
-        private boolean nonBlank;
-        private int codePoint;
-        private int continuationsOwed;
-
-        void start(boolean judge) {
-            judgeBlank = judge;
-            valid = true;
-            shift = FIRST_SHIFT;
-            bits = 0;
-            padding = 0;
-            nonBlank = false;
-            codePoint = 0;
-            continuationsOwed = 0;
-        }
-
-        void accept(char c) {
-            if (!valid) {
-                return;
-            }
-            if (padding == 2) {
-                valid = false; // anything after the padding
-                return;
-            }
-            if (padding == 1) {
-                if (c == '=') {
-                    padding = 2;
-                    emit(bits >> 16);
-                } else {
-                    valid = false;
-                }
-                return;
-            }
-            if (c == '=') {
-                if (shift == SEXTET) {
-                    padding = 1;
-                } else if (shift == 0) {
-                    padding = 2;
-                    emit(bits >> 16);
-                    emit(bits >> 8);
-                } else {
-                    valid = false; // "=" opening a unit, or "x=": the decoder refuses both
-                }
-                return;
-            }
-            int sextet = c < ASCII ? SEXTETS[c] : -1;
-            if (sextet < 0) {
-                valid = false;
-                return;
-            }
-            bits |= sextet << shift;
-            shift -= SEXTET;
-            if (shift < 0) {
-                emit(bits >> 16);
-                emit(bits >> 8);
-                emit(bits);
-                shift = FIRST_SHIFT;
-                bits = 0;
-            }
-        }
-
-        /** Closes the value; {@code false} when the decoder would have refused it. */
-        boolean finish() {
-            if (!valid || padding == 1) {
-                return false;
-            }
-            if (padding == 0) {
-                if (shift == FIRST_SHIFT - SEXTET) {
-                    return false; // a dangling single character
-                }
-                if (shift == SEXTET) {
-                    emit(bits >> 16);
-                } else if (shift == 0) {
-                    emit(bits >> 16);
-                    emit(bits >> 8);
-                }
-            }
-            if (continuationsOwed > 0) {
-                nonBlank = true; // a sequence cut short decodes to U+FFFD
-            }
-            return true;
-        }
-
-        boolean nonBlank() {
-            return nonBlank;
-        }
-
-        private void emit(int value) {
-            if (!judgeBlank || nonBlank) {
-                return;
-            }
-            int b = value & 0xFF;
-            if (continuationsOwed > 0) {
-                if ((b & 0xC0) != 0x80) {
-                    nonBlank = true;
-                    return;
-                }
-                codePoint = (codePoint << SEXTET) | (b & 0x3F);
-                if (--continuationsOwed == 0 && !Character.isWhitespace(codePoint)) {
-                    nonBlank = true;
-                }
-                return;
-            }
-            if (b < ASCII) {
-                nonBlank = !Character.isWhitespace(b);
-            } else if (b >= 0xE1 && b <= 0xE3) {
-                codePoint = b & 0x0F;
-                continuationsOwed = 2;
-            } else {
-                nonBlank = true;
-            }
-        }
+        return SidecarScans.unreadableNames(root);
     }
 
     /**
@@ -2028,49 +1204,6 @@ public final class ModuleSidecar {
     // -----------------------------------------------------------------------
 
     /**
-     * The comment style a module sub-marker is written in, which is whichever the file's own
-     * format reads as a comment. The marker text itself is the {@code SUB_MARKER_*_FORMAT}
-     * constants; this only chooses between them, once per merge.
-     */
-    enum SubMarkers {
-        MARKDOWN {
-            @Override
-            String open(String regionId) {
-                return String.format(SUB_MARKER_MD_FORMAT, regionId);
-            }
-
-            @Override
-            String close(String regionId) {
-                return String.format(SUB_MARKER_MD_END_FORMAT, regionId);
-            }
-        },
-        HASH {
-            @Override
-            String open(String regionId) {
-                return String.format(SUB_MARKER_HASH_FORMAT, regionId);
-            }
-
-            @Override
-            String close(String regionId) {
-                return String.format(SUB_MARKER_HASH_END_FORMAT, regionId);
-            }
-        };
-
-        static SubMarkers of(boolean htmlMarkers) {
-            return htmlMarkers ? MARKDOWN : HASH;
-        }
-
-        abstract String open(String regionId);
-
-        abstract String close(String regionId);
-
-        /** {@code body} between this style's markers for {@code regionId}, each on a line of its own. */
-        String wrap(String regionId, String body) {
-            return open(regionId) + '\n' + body + '\n' + close(regionId) + '\n';
-        }
-    }
-
-    /**
      * Merges per-service bodies from all sidecars for {@code serviceKey}.
      *
      * <ul>
@@ -2090,270 +1223,7 @@ public final class ModuleSidecar {
      */
     @AIContract(reason = "Sub-marker format constants (SUB_MARKER_*_FORMAT) are embedded in generated CLAUDE.md and .cursorrules; changing them silently corrupts multi-module merged output on the next compile")
     public static String mergeFor(String serviceKey, List<ModuleSidecar> sidecars, boolean htmlMarkers) {
-        return new ReactorMerge(serviceKey, sidecars, SubMarkers.of(htmlMarkers)).document();
-    }
-
-    /**
-     * One merge of every region's body for one service into the text between the reactor file's
-     * markers: what {@link #mergeFor} documents, as the steps it takes.
-     *
-     * <p>Disk-free like its caller. Whatever needed the filesystem (the lean-index pointers, the
-     * {@code TESTING.md} opt-in) was stashed on the sidecars by {@link #readAll} beforehand.
-     */
-    private static final class ReactorMerge {
-
-        private final String serviceKey;
-        private final List<ModuleSidecar> sidecars;
-        private final SubMarkers markers;
-        private final boolean indexMode;
-        /** Text about the file rather than about a module, written once above the regions. */
-        private final String header;
-
-        /** Region id to that region's body, in output order; filled by {@link #collectRegions}. */
-        private final List<Map.Entry<String, String>> regions = new ArrayList<>();
-        /** Whether any region is linked rather than embedded: a lean-index pointer stands in for it. */
-        private boolean anyLinked;
-
-        ReactorMerge(String serviceKey, List<ModuleSidecar> sidecars, SubMarkers markers) {
-            this.serviceKey = serviceKey;
-            this.sidecars = sidecars;
-            this.markers = markers;
-            this.indexMode = isRootIndexMode(sidecars);
-            this.header = markers == SubMarkers.MARKDOWN ? hoistedHeader() : "";
-        }
-
-        String document() {
-            collectRegions();
-            if (regions.isEmpty()) {
-                return "";
-            }
-            // Historical behaviour is preserved whenever no pointer applies: a lone contribution is
-            // returned verbatim (no sub-markers), multiple are wrapped below. When at least one
-            // module was linked, always wrap so every pointer keeps its owning-module sub-marker
-            // context.
-            if (!anyLinked && regions.size() < MULTI_MODULE_THRESHOLD) {
-                return withFrontMatter(header, regions.get(0).getValue());
-            }
-            String yaml = asOneYamlDocument();
-            return yaml != null ? yaml : withFrontMatter(header, stacked());
-        }
-
-        /**
-         * The front matter or prologue every region opens with, to be written once for the file.
-         * Only asked for in comment style: in hash style each region keeps its own.
-         */
-        private String hoistedHeader() {
-            List<String> bodies = reactorBodiesOf(serviceKey, sidecars);
-            // A Markdown body that opens with YAML front matter (the Devin Desktop safety files,
-            // the Claude skill) needs that header once, at the top of the file. Stacked per module
-            // it lands inside a sub-marker, where no tool reads it, and a file created by the merge
-            // opens with none at all, so a trigger: always_on rule never loads (issue #684). YAML
-            // documents take their own merge shape and are left alone.
-            String frontMatter = PlatformRendererRegistry.mergeShapeFor(serviceKey) == null
-                ? sharedFrontMatter(bodies)
-                : "";
-            // Same hoist, for a renderer that says in prose what the YAML platforms say in front
-            // matter: text about the file rather than about a module. Only TESTING.md declares one,
-            // and only when every region actually opens with it (issue #783).
-            return frontMatter.isEmpty() ? sharedPrologue(serviceKey, bodies) : frontMatter;
-        }
-
-        private void collectRegions() {
-            for (Map.Entry<String, List<ModuleSidecar>> region : groupByRegion(sidecars).entrySet()) {
-                List<String> parts = partsOf(region.getValue());
-                if (!parts.isEmpty()) {
-                    regions.add(new AbstractMap.SimpleEntry<>(region.getKey(), joinParts(serviceKey, parts)));
-                }
-            }
-        }
-
-        /**
-         * What one region's source sets put into the file: each one's body, or for a linked module
-         * each one's safety digest followed by the module's one pointer.
-         */
-        private List<String> partsOf(List<ModuleSidecar> sourceSets) {
-            List<String> parts = new ArrayList<>();
-            String pointer = null;
-            for (ModuleSidecar sourceSet : sourceSets) {
-                String body = sourceSet.reactorBody(serviceKey);
-                if (body == null || body.isBlank()) {
-                    continue;
-                }
-                // In lean-index mode a module that maintains its own per-module output for this
-                // service contributes its safety-tier digest plus a short pointer instead of its
-                // full body (see applyRootIndexModeTo() and issue #332).
-                String own = indexMode ? sourceSet.indexPointers.get(serviceKey) : null;
-                addUnheaded(parts, own == null ? body : sourceSet.indexDigests.get(serviceKey));
-                if (own != null) {
-                    pointer = own;
-                }
-            }
-            if (pointer != null) {
-                anyLinked = true;
-                parts.add(pointer); // one pointer per module, after every source set's digest
-            }
-            return parts;
-        }
-
-        /** Adds {@code text} without the hoisted header it may open with; nothing when it is blank. */
-        private void addUnheaded(List<String> parts, @Nullable String text) {
-            if (text != null && !text.isBlank()) {
-                parts.add(withoutFrontMatter(text, header).strip());
-            }
-        }
-
-        /**
-         * Every region under the one scaffold a YAML platform allows, or {@code null} when this
-         * service is not such a platform or its shape no longer describes what was rendered.
-         *
-         * <p>A YAML platform has one rules:/reviews:/customModes: key, so stacking whole documents
-         * produces a file whose top-level key repeats once per module: rejected by a strict parser,
-         * silently truncated to the last module by a lenient one. Those platforms declare where
-         * their scaffold ends and get it written once, with every module's entries under it. A null
-         * merge means the declared anchor was not in the rendering (a renderer changed without its
-         * shape), and stacking is then still the better of the two wrong answers.
-         */
-        private @Nullable String asOneYamlDocument() {
-            YamlMergeShape shape = PlatformRendererRegistry.mergeShapeFor(serviceKey);
-            if (shape == null) {
-                return null;
-            }
-            String document = shape.merge(regions, markers::open, markers::close);
-            return document == null ? null : document.strip();
-        }
-
-        /** Every region between its own sub-markers, one after the other. */
-        private String stacked() {
-            // Every module rendered its own scoped-rules section; stacked, the heading and its
-            // preamble repeated once per module (#930). Written once, after the module blocks, with
-            // every line.
-            String scopedIndex = ScopedIndexHoist.hoist(regions);
-            StringBuilder merged = new StringBuilder();
-            for (Map.Entry<String, String> region : regions) {
-                merged.append(markers.wrap(region.getKey(), region.getValue()));
-            }
-            String document = merged.toString().strip();
-            return scopedIndex.isEmpty() ? document : document + "\n\n" + scopedIndex;
-        }
-    }
-
-    /**
-     * One region's contribution, built from the bodies its source sets rendered.
-     *
-     * <p>Blank-line concatenation is right for every format that reads as prose: two source sets'
-     * sections stacked under one sub-marker are exactly what a reader wants. It is wrong for a YAML
-     * document, where each body carries the platform's whole scaffold, so joining two of them puts
-     * a second {@code rules:} or {@code reviews:} inside the contribution, below the point the
-     * merge strips a scaffold from. A strict parser then rejects the file and a lenient one keeps
-     * the last block only, which is the same silent loss {@link YamlMergeShape} was written for.
-     *
-     * <p>A {@code null} from the shape means it no longer describes what the renderer emits. The
-     * old concatenation is then still the better of two wrong answers, the same judgement
-     * {@code mergeFor} already makes one level out.
-     */
-    private static String joinParts(String serviceKey, List<String> parts) {
-        YamlMergeShape shape = PlatformRendererRegistry.mergeShapeFor(serviceKey);
-        if (shape != null && parts.size() > 1) {
-            String merged = shape.mergeSourceSets(parts);
-            if (merged != null) {
-                return merged;
-            }
-        }
-        return joinSourceSets(serviceKey, parts);
-    }
-
-    /**
-     * {@code parts} as one body through the renderer's {@link SourceSetMerge}, or blank-line
-     * concatenated when it declares none or declines. Concatenation keeps every guardrail; the merge
-     * only stops a structured body repeating its scaffold once per source set (issue #839).
-     */
-    private static String joinSourceSets(String serviceKey, List<String> parts) {
-        SourceSetMerge merge = PlatformRendererRegistry.sourceSetMergeFor(serviceKey);
-        if (merge != null && parts.size() > 1) {
-            String merged = merge.merge(parts);
-            if (merged != null) {
-                return merged;
-            }
-        }
-        return String.join("\n\n", parts);
-    }
-
-    /** Every non-blank rendered reactor body for {@code serviceKey} of every sidecar given. */
-    private static List<String> reactorBodiesOf(String serviceKey, List<ModuleSidecar> sidecars) {
-        List<String> bodies = new ArrayList<>();
-        for (ModuleSidecar s : sidecars) {
-            addIfNotBlank(bodies, s.reactorBody(serviceKey));
-        }
-        return bodies;
-    }
-
-    /** Every non-blank module-own (nested) body for {@code serviceKey} of every sidecar given. */
-    private static List<String> moduleBodiesOf(String serviceKey, List<ModuleSidecar> sidecars) {
-        List<String> bodies = new ArrayList<>();
-        for (ModuleSidecar s : sidecars) {
-            addIfNotBlank(bodies, s.moduleBodies.get(serviceKey));
-        }
-        return bodies;
-    }
-
-    private static void addIfNotBlank(List<String> bodies, @Nullable String body) {
-        if (body != null && !body.isBlank()) {
-            bodies.add(body.strip());
-        }
-    }
-
-    /**
-     * The YAML front matter every one of {@code bodies} opens with, or {@code ""} when any body has
-     * none or two bodies disagree. A header that differs per module is not one this merge can pick,
-     * so those bodies keep the previous stacking rather than lose one module's header.
-     */
-    static String sharedFrontMatter(List<String> bodies) {
-        String shared = null;
-        for (String body : bodies) {
-            int close = GuardrailFileWriter.frontMatterEnd(body);
-            if (close < 0) {
-                return "";
-            }
-            String header = body.substring(0, close);
-            if (shared == null) {
-                shared = header;
-            } else if (!shared.equals(header)) {
-                return "";
-            }
-        }
-        return shared == null ? "" : shared;
-    }
-
-    /**
-     * The prologue {@code serviceKey}'s renderer declares, but only when every one of {@code bodies}
-     * opens with it.
-     *
-     * <p>The "every one" is the guard that matters. A sidecar written by an older processor, or by
-     * a module that renders this service differently, would otherwise have the first characters of
-     * its own content cut off by a prefix it never wrote.
-     */
-    static String sharedPrologue(String serviceKey, List<String> bodies) {
-        String prologue = PlatformRendererRegistry.filePrologueFor(serviceKey);
-        if (prologue.isEmpty() || bodies.isEmpty()) {
-            return "";
-        }
-        for (String body : bodies) {
-            if (!body.strip().startsWith(prologue.strip())) {
-                return "";
-            }
-        }
-        return prologue.strip();
-    }
-
-    private static String withoutFrontMatter(String body, String frontMatter) {
-        String stripped = body.strip();
-        return !frontMatter.isEmpty() && stripped.startsWith(frontMatter)
-            ? stripped.substring(frontMatter.length())
-            : body;
-    }
-
-    private static String withFrontMatter(String frontMatter, String body) {
-        return frontMatter.isEmpty() ? body : frontMatter + "\n\n" + body;
+        return SidecarBodyMerge.reactorFile(serviceKey, sidecars, SubMarkers.of(htmlMarkers));
     }
 
     /**
@@ -2370,25 +1240,7 @@ public final class ModuleSidecar {
      */
     public static List<Map.Entry<String, String>> contributionsFor(String serviceKey,
                                                                    List<ModuleSidecar> sidecars) {
-        List<Map.Entry<String, String>> contributions = new ArrayList<>();
-        for (Map.Entry<String, List<ModuleSidecar>> region : groupByRegion(sidecars).entrySet()) {
-            List<String> parts = new ArrayList<>();
-            for (ModuleSidecar s : region.getValue()) {
-                String body = s.bodies.get(serviceKey);
-                if (body != null && !body.isBlank()) {
-                    parts.add(body);
-                }
-            }
-            if (!parts.isEmpty()) {
-                contributions.add(new AbstractMap.SimpleEntry<>(region.getKey(), parts.get(0)));
-                // A second source set of the same module renders the same whole-file document from
-                // a different slice of the code; both are offered so the merge unions them.
-                for (int i = 1; i < parts.size(); i++) {
-                    contributions.add(new AbstractMap.SimpleEntry<>(region.getKey(), parts.get(i)));
-                }
-            }
-        }
-        return contributions;
+        return SidecarBodyMerge.contributionsFor(serviceKey, sidecars);
     }
 
     /**
@@ -2398,18 +1250,7 @@ public final class ModuleSidecar {
      * then falls back to this compilation's freshly built content.
      */
     public static String mergeModuleBodies(String serviceKey, List<ModuleSidecar> sidecars, String regionId) {
-        List<ModuleSidecar> region = new ArrayList<>();
-        for (ModuleSidecar s : sidecars) {
-            if (s.regionId.equals(regionId)) region.add(s);
-        }
-        List<String> bodies = moduleBodiesOf(serviceKey, region);
-        // Two source sets rendering one front-matter file must still give it one header (issue #684).
-        String frontMatter = sharedFrontMatter(bodies);
-        List<String> parts = new ArrayList<>();
-        for (String body : bodies) {
-            parts.add(withoutFrontMatter(body, frontMatter).strip());
-        }
-        return parts.isEmpty() ? "" : withFrontMatter(frontMatter, joinSourceSets(serviceKey, parts));
+        return SidecarBodyMerge.mergeModuleBodies(serviceKey, sidecars, regionId);
     }
 
     /**
@@ -2461,15 +1302,6 @@ public final class ModuleSidecar {
         return GranularMerge.of(sidecars, s -> s.moduleGranularUnits, false, regionId);
     }
 
-    /** Sidecars grouped by region id, preserving the (filename-sorted) encounter order. */
-    private static Map<String, List<ModuleSidecar>> groupByRegion(List<ModuleSidecar> sidecars) {
-        Map<String, List<ModuleSidecar>> byRegion = new LinkedHashMap<>();
-        for (ModuleSidecar s : sidecars) {
-            byRegion.computeIfAbsent(s.regionId, k -> new ArrayList<>()).add(s);
-        }
-        return byRegion;
-    }
-
     /**
      * Number of distinct modules represented by {@code sidecars}. Counts <em>regions</em>, not
      * files: a single-module project whose test sources are annotated too has two sidecars but is
@@ -2483,438 +1315,36 @@ public final class ModuleSidecar {
         return regions.size();
     }
 
-    // -----------------------------------------------------------------------
-    // Module ID helpers
-    // -----------------------------------------------------------------------
-
     /**
-     * Computes a filename-safe module identifier from the compilation root's path relative to
-     * the VibeTags output root. Used as the sidecar filename suffix.
-     *
-     * <p>Examples:
-     * <ul>
-     *   <li>roots equal → {@code "_root_"}</li>
-     *   <li>compilationRoot = root/module-graph → {@code "module-graph"}</li>
-     *   <li>compilationRoot = root/a/b → {@code "a_b"} (path separators → underscore)</li>
-     * </ul>
-     */
-    public static String computeModuleId(Path compilationRoot, Path vibetagsRoot) {
-        try {
-            Path rel = vibetagsRoot.relativize(compilationRoot);
-            String relStr = rel.toString();
-            if (relStr.isEmpty() || ".".equals(relStr)) return "_root_";
-            // The compilation root is not *under* the VibeTags root, so the relative path escapes
-            // upward. Two things are needed at once. The id has to be bounded, because it becomes
-            // the sidecar filename and an unbounded one fails with ENAMETOOLONG and writes no
-            // sidecar at all (seen on macOS, from an output dir or @TempDir far from the project).
-            // And it has to be a property of the *layout* rather than of where the repository is
-            // checked out, because it also appears in every VIBETAGS-MODULE marker in committed
-            // output: an id derived from the absolute path made the same repository generate
-            // different files on two machines, so check mode reported drift on a correct tree
-            // (issue #436).
-            //
-            // The relative path satisfies both. It is short, it is the same from any checkout
-            // location, and String.hashCode() is specified by the language rather than left to the
-            // implementation the way Path.hashCode() is, so it agrees across JVMs. Separators are
-            // normalised so Windows and Linux agree on the same layout. The directory name is kept
-            // in front to leave the id legible.
-            if (rel.getNameCount() > 0 && "..".equals(rel.getName(0).toString())) {
-                String normalised = PathStrings.forwardSlashes(relStr);
-                String hash = Integer.toHexString(normalised.hashCode() & 0x7fffffff);
-                Path name = compilationRoot.getFileName();
-                if (name == null) {
-                    return hash;
-                }
-                String readable = sanitizeId(name.toString());
-                if (readable.length() > MAX_READABLE_ID) {
-                    readable = readable.substring(0, MAX_READABLE_ID);
-                }
-                return readable.isEmpty() ? hash : readable + "_" + hash;
-            }
-            return sanitizeId(relStr.replace(java.io.File.separatorChar, '_'));
-        } catch (IllegalArgumentException e) {
-            // Different filesystem roots (e.g. Windows drives), where there is no relative path to
-            // derive anything from. This id still moves with the checkout, but the layout offers
-            // nothing stable to replace it with.
-            return Integer.toHexString(compilationRoot.hashCode() & 0x7fffffff);
-        }
-    }
-
-    /**
-     * True when {@code computeModuleId} could only produce a content hash — the compilation root
-     * is not under the VibeTags root, so nothing about the module's location identifies it. The
-     * caller warns, because an unrecognised id in a file that already carries named regions is far
-     * more likely to be a mis-identified module than a genuinely new one (issue #331).
-     */
-    public static boolean isUnidentifiableModule(Path compilationRoot, Path vibetagsRoot) {
-        if (compilationRoot.equals(vibetagsRoot)) return false;
-        try {
-            Path rel = vibetagsRoot.relativize(compilationRoot);
-            return rel.getNameCount() > 0 && "..".equals(rel.getName(0).toString());
-        } catch (IllegalArgumentException e) {
-            return true;
-        }
-    }
-
-    /** Strips anything that has no business in a filename. */
-    public static String sanitizeId(String raw) {
-        return raw.replaceAll("[^a-zA-Z0-9._-]", "_");
-    }
-
-    /**
-     * The sidecar id for one source set of a module: the module id itself for the primary source
-     * set, and {@code <moduleId>__<sourceSet>} for any other. Keeping them in separate files is
-     * what stops the {@code test-compile} round from overwriting what {@code compile} wrote
-     * (issue #330); they are merged back under one region id when the shared files are written.
-     */
-    public static String scopedModuleId(String moduleId, String sourceSet) {
-        if (sourceSet == null || sourceSet.isBlank() || ModuleIdentity.MAIN.equals(sourceSet)) {
-            return moduleId;
-        }
-        return moduleId + SOURCE_SET_SEPARATOR + sanitizeId(sourceSet);
-    }
-
-    /**
-     * Computes the module path (relative to the VibeTags root) used for staleness detection.
-     * Returns {@code ""} when the module IS the root.
-     */
-    public static String computeModulePath(Path compilationRoot, Path vibetagsRoot) {
-        try {
-            Path rel = vibetagsRoot.relativize(compilationRoot);
-            String relStr = rel.toString();
-            if (relStr.isEmpty() || ".".equals(relStr)) return "";
-            // Out-of-tree compilation root (relative path escapes upward with ".."): there is no
-            // meaningful module path under the root, and resolving the ".."-path for the staleness
-            // check in readAll() is unreliable across symlinked temp dirs — notably macOS, where
-            // /var -> /private/var adds a level, so the ".." count (derived from the symlink path)
-            // over-shoots and lands on a non-existent directory, wrongly pruning the sidecar.
-            // Treat it as root-like ("") so readAll() skips the directory-existence check entirely.
-            if (rel.getNameCount() > 0 && "..".equals(rel.getName(0).toString())) return "";
-            return relStr;
-        } catch (IllegalArgumentException e) {
-            return "";
-        }
-    }
-
-    /**
-     * The granular stems recorded by sidecars whose module directory no longer exists.
-     *
-     * <p>Must be called <em>before</em> {@link #readAll(Path)}, which deletes those sidecars: they
-     * are the only record of which rule files the departed module wrote, and once they are gone
-     * nothing can name the files for removal. That is why an orphaned rule file used to wait for
-     * the root to compile — not because the evidence was weak, but because it had already been
-     * thrown away by the time anyone could act on it.
-     *
-     * <p>A stale sidecar is positive evidence, unlike the absence a module round cannot argue from
-     * (issue #383): the file existed, it named its stems, and its module's directory is gone.
-     *
-     * <p>Through {@link #listPaths}, which is where the "a sidecar is a non-{@code .tmp} file whose
-     * name starts with the prefix" rule is kept, so this cannot drift from {@link #anyStale} and
-     * {@link #readAll} about what counts as one. It also fixes an order that used to be the
-     * filesystem's: the returned set is consumed in iteration order by
-     * {@code GranularRulesWriter.removeStems}, whose result is logged as
-     * {@code granular.departed.removed stems=}, so the same reactor printed the stems in a
-     * different order on a different filesystem. Sorted by sidecar filename, it does not.
+     * The granular stems recorded by sidecars whose module directory no longer exists. Must be
+     * asked before {@link #readAll(Path)}, which deletes those sidecars; see
+     * {@link SidecarDirectory#staleGranularStems}.
      */
     public static Set<String> staleGranularStems(Path root) {
-        Set<String> stems = new LinkedHashSet<>();
-        for (Path p : listPaths(root)) {
-            String modulePath = readModulePathHeader(p);
-            if (modulePath == null || modulePath.isEmpty() || "_root_".equals(modulePath)) {
-                continue;
-            }
-            if (moduleDirExists(root, modulePath)) continue;
-            ModuleSidecar stale = load(p);
-            if (stale != null && stale != UNREADABLE && stale != FUTURE_VERSION) {
-                stems.addAll(stale.getGranularStems());
-            }
-        }
-        return stems;
-    }
-
-    /**
-     * The region ids of modules that carry guardrails but nothing for {@code service}, and whose
-     * sidecar was last written before {@code optedInAt} — that is, modules that last compiled
-     * before this platform was opted into.
-     *
-     * <p>A sidecar records a body for every service active when its module ran, so a module that
-     * has bodies but not this one has simply not been rebuilt since the opt-in file appeared. Its
-     * guardrails are therefore missing from the merged file, which is well-formed and looks
-     * complete. The mtime comparison is what keeps this from firing on a healthy build: absence
-     * alone would also match a module that legitimately renders nothing for the service.
-     *
-     * <p>Returned rather than warned about here so the diagnostic stays in the processor, which
-     * owns the messager and the user-facing wording.
-     */
-    public static List<String> modulesPredatingOptIn(Path root, String service, long optedInAt,
-                                                     List<ModuleSidecar> sidecars) {
-        List<String> behind = new ArrayList<>();
-        for (ModuleSidecar sidecar : sidecars) {
-            if (sidecar.getBodies().isEmpty() || sidecar.getBodies().containsKey(service)) {
-                continue;
-            }
-            try {
-                Path file = root.resolve(SIDECAR_PREFIX + sidecar.getModuleId());
-                if (Files.getLastModifiedTime(file).toMillis() < optedInAt) {
-                    behind.add(sidecar.getRegionId());
-                }
-            } catch (IOException ignored) {
-                // Cannot date it, so cannot claim it is behind. Silence beats a wrong warning.
-            }
-        }
-        Collections.sort(behind);
-        return behind;
+        return SidecarDirectory.staleGranularStems(root);
     }
 
     /**
      * True when any sidecar under {@code root} names a module directory that no longer exists, i.e.
-     * when {@link #readAll(Path)} would prune something.
-     *
-     * <p>Exists for the fingerprint short-circuit, which returns before the merge that does the
-     * pruning. Deleting a module from a reactor changes no annotation and moves no sidecar mtime,
-     * so it is invisible to every other term of that condition: without this the merged files would
-     * keep a deleted module's guardrails until some unrelated edit happened to change the
-     * fingerprint.
-     *
-     * <p>Deliberately cheaper than {@code readAll}: it reads only far enough into each file to find
-     * the {@code modulePath} header and decodes no bodies. An unreadable or headerless file counts
-     * as not stale — the conservative answer, since the only cost of a false negative is one more
-     * full round, while a false positive would delete a sibling's work.
+     * when {@link #readAll(Path)} would prune something; see {@link SidecarDirectory#anyStale}.
      */
     public static boolean anyStale(Path root) {
-        for (Path p : listPaths(root)) {
-            String modulePath = readModulePathHeader(p);
-            if (modulePath == null || modulePath.isEmpty() || "_root_".equals(modulePath)) {
-                continue;
-            }
-            if (!moduleDirExists(root, modulePath)) return true;
-        }
-        return false;
+        return SidecarDirectory.anyStale(root);
     }
 
     /**
-     * The module paths, relative to {@code root}, of sidecars whose module directory no longer
-     * exists: the modules {@link #readAll(Path)} is about to retire. Like
-     * {@link #staleGranularStems(Path)} it must be asked before that read, which deletes the only
-     * record of them. The write cache needs the answer, because a departed module's nested output
-     * went with its directory and nothing will ever write it again.
+     * The module paths of sidecars whose module directory no longer exists, asked before
+     * {@link #readAll(Path)} retires them; see {@link SidecarDirectory#staleModulePaths}.
      */
     public static Set<String> staleModulePaths(Path root) {
-        Set<String> paths = new LinkedHashSet<>();
-        for (Path p : listPaths(root)) {
-            String modulePath = readModulePathHeader(p);
-            if (modulePath == null || modulePath.isEmpty() || "_root_".equals(modulePath)) {
-                continue;
-            }
-            if (!moduleDirExists(root, modulePath)) {
-                paths.add(modulePath);
-            }
-        }
-        return paths;
-    }
-
-    /** Whether a sidecar's module directory is still there, and if not, why not. */
-    enum ModuleDir {
-        EXISTS,
-        /** The directory is gone: the module was removed from the build. */
-        MISSING,
-        /**
-         * This filesystem cannot even spell the path — a module called {@code api:v2} written on
-         * Linux and read in a Windows checkout. Retired like a missing one, but a different fact
-         * about the world, and the log says which.
-         */
-        UNREPRESENTABLE
+        return SidecarDirectory.staleModulePaths(root);
     }
 
     /**
-     * Whether the module directory a sidecar names still exists under {@code root}, and if not,
-     * whether this filesystem could even represent the path.
-     *
-     * <p>A path this filesystem cannot represent counts as gone. A sidecar written on Linux for a
-     * module directory called {@code api:v2} or {@code core } and synced into a Windows checkout
-     * makes {@code root.resolve} throw InvalidPathException, a RuntimeException that escaped
-     * readAll, staleGranularStems and anyStale and failed every module of the reactor with an
-     * uncaught-exception diagnostic. The module cannot exist on this filesystem, so the answer
-     * that keeps the build alive is also the true one: it is stale. The two cases are told apart
-     * only so the prune event can name which one happened (issue #555).
-     */
-    private static ModuleDir moduleDir(Path root, String modulePath) {
-        try {
-            return Files.isDirectory(root.resolve(modulePath)) ? ModuleDir.EXISTS : ModuleDir.MISSING;
-        } catch (java.nio.file.InvalidPathException unrepresentable) {
-            return ModuleDir.UNREPRESENTABLE;
-        }
-    }
-
-    /**
-     * The module path of another live module whose sidecar sits under {@code moduleId}, or
-     * {@code null} when there is none.
-     *
-     * <p>Module ids are sanitised paths, so {@code a/b} and {@code a_b} share one, and so do a
-     * module directory named {@code core__test} and module {@code core}'s test source set. Two
-     * modules with one id share one sidecar file and one region, and each build of one replaces
-     * the other's guardrails in the shared files (#869). The sidecar on disk names the module that
-     * last wrote it; a different path whose directory still exists is the other module. A path
-     * that is gone is a renamed or removed module, which is no collision.
-     */
-    public static @Nullable String collidingModulePath(Path root, String moduleId, String modulePath) {
-        ModuleSidecar existing = loadFor(root, moduleId);
-        if (existing == null) {
-            return null;
-        }
-        String theirs = normalizeModulePath(existing.modulePath);
-        if (theirs.isEmpty() || theirs.equals(normalizeModulePath(modulePath)) || !moduleDirExists(root, theirs)) {
-            return null;
-        }
-        return theirs;
-    }
-
-    /** {@link #moduleDir} as the yes/no question the callers that do not log ask. */
-    private static boolean moduleDirExists(Path root, String modulePath) {
-        return moduleDir(root, modulePath) == ModuleDir.EXISTS;
-    }
-
-    /**
-     * Why {@link #load} refused a file, read back from its header. Cheap and only on the path where
-     * a sidecar is already being dropped: {@code load} answers "not usable" with one {@code null},
-     * and "written by an older processor" and "corrupt" are different facts about somebody's build.
-     */
-    private static String formatReason(Path sidecar) {
-        Integer version = readFormatVersionHeader(sidecar);
-        if (version == null) {
-            return "no-version-header";
-        }
-        // MIN_READABLE_VERSION, not FORMAT_VERSION: a readable older format that failed to
-        // parse is corrupt, and saying "stale-format" would blame the version for it.
-        return version < MIN_READABLE_VERSION ? "stale-format" : "malformed";
-    }
-
-    /** The {@code # version} header of one sidecar, or {@code null} when absent or unparseable. */
-    private static @Nullable Integer readFormatVersionHeader(Path sidecar) {
-        try (java.io.BufferedReader reader = Files.newBufferedReader(sidecar, StandardCharsets.UTF_8)) {
-            for (String line = reader.readLine(); line != null; line = reader.readLine()) {
-                if (line.startsWith(VERSION_HEADER)) {
-                    try {
-                        return Integer.valueOf(line.substring(VERSION_HEADER.length()).trim());
-                    } catch (NumberFormatException unparseable) {
-                        return null;
-                    }
-                }
-                if (!line.startsWith("#")) {
-                    return null; // the version header is written first; past it there is none
-                }
-            }
-        } catch (IOException | RuntimeException unreadable) {
-            return null;
-        }
-        return null;
-    }
-
-    /**
-     * A sidecar left out of this merge but kept on disk. DEBUG: in a parallel reactor this is
-     * ordinary and self-correcting — the sibling's next build brings it back.
-     */
-    private static void logSkipped(@Nullable Logger log, Path sidecar, String reason) {
-        if (log != null && log.isDebugEnabled()) {
-            log.debug("sidecar.skip reason={} path={}", reason, GuardrailFileWriter.fileName(sidecar));
-        }
-    }
-
-    /**
-     * A sidecar dropped from this merge, deleted when {@code prune} is set. INFO rather than DEBUG,
-     * because a module disappearing from every generated file is an outcome of the run and the
-     * question people arrive with; when nothing is deleted it is a plain skip, and says so.
-     */
-    private static void logDropped(@Nullable Logger log, boolean prune, Path sidecar, String reason) {
-        if (log == null) {
-            return;
-        }
-        if (prune) {
-            log.info("sidecar.prune reason={} path={}", reason, GuardrailFileWriter.fileName(sidecar));
-        } else if (log.isDebugEnabled()) {
-            log.debug("sidecar.skip reason={} path={}", reason, GuardrailFileWriter.fileName(sidecar));
-        }
-    }
-
-    /** The {@code modulePath} header of one sidecar, or {@code null} if absent or unreadable. */
-    private static @Nullable String readModulePathHeader(Path sidecar) {
-        try (java.io.BufferedReader reader = Files.newBufferedReader(sidecar, StandardCharsets.UTF_8)) {
-            for (String line = reader.readLine(); line != null; line = reader.readLine()) {
-                if (line.startsWith(KEY_MODULE_PATH + "=")) {
-                    // As load() reads it: readLine already drops the line ending, and a trim here
-                    // turned a live module directory "core " into a missing "core" (#874).
-                    return portable(line.substring(KEY_MODULE_PATH.length() + 1));
-                }
-                // The headers are written first; once a body line appears there is no header left.
-                if (line.indexOf('=') > 0 && !line.startsWith("#") && !line.startsWith(KEY_MODULE_ID)
-                        && !line.startsWith(KEY_REGION_ID)) {
-                    return null;
-                }
-            }
-        } catch (IOException | RuntimeException ignored) {
-            // Unreadable, mid-rename, or not UTF-8: not evidence of staleness. See the javadoc.
-        }
-        return null;
-    }
-
-    /**
-     * A stamp over every sidecar in {@code root}: its name, mtime, size and content. A change in
-     * any sibling changes the stamp, which invalidates the fingerprint short-circuit so this module
-     * regenerates against the new merge.
-     *
-     * <p>Content is folded in, not just the mtime. Filesystem timestamp granularity is 1 s on
-     * HFS+ and 2 s on FAT, and a reactor writes several sidecars per second: two saves inside one
-     * tick left the stamp unchanged, so the sibling's edit stayed out of this module's output until
-     * something else happened to move a timestamp (issue #556). The name is folded in for the same
-     * reason — a module renamed with no edit is a different set of sidecars, and mtimes alone
-     * cannot see that.
-     *
-     * <p>The read this costs is one pass over files the same build reads again in
-     * {@link #readAll(Path)}, and a sidecar is the compressed form of one module's guardrails, not
-     * a source tree.
+     * A stamp over every sidecar in {@code root}, which invalidates the fingerprint short-circuit
+     * when any sibling changes; see {@link SidecarDirectory#computeSidecarStamp}.
      */
     public static long computeSidecarStamp(Path root) {
-        long stamp = 0L;
-        for (Path p : listPaths(root)) {
-            try {
-                stamp = 31L * stamp + GuardrailFileWriter.fileName(p).hashCode();
-                java.nio.file.attribute.BasicFileAttributes attrs =
-                    Files.readAttributes(p, java.nio.file.attribute.BasicFileAttributes.class);
-                stamp = 31L * stamp + attrs.lastModifiedTime().toMillis();
-                stamp = 31L * stamp + attrs.size();
-                stamp = 31L * stamp + contentStamp(p);
-            } catch (IOException ignored) {
-                // A file that vanished between listing and stat contributes nothing to the stamp.
-                // That is correct: it is not there, so it is not part of this round of state.
-            }
-        }
-        return stamp;
-    }
-
-    /** 64-bit FNV-1a over a sidecar's bytes. Not cryptographic; it only has to notice an edit. */
-    private static long contentStamp(Path sidecar) throws IOException {
-        long hash = 0xcbf29ce484222325L;
-        for (byte b : Files.readAllBytes(sidecar)) {
-            hash = (hash ^ (b & 0xffL)) * 0x100000001b3L;
-        }
-        return hash;
-    }
-
-    // -----------------------------------------------------------------------
-    // Internals
-    // -----------------------------------------------------------------------
-
-    private static void tryDelete(Path p) {
-        try {
-
-            Files.deleteIfExists(p);
-
-        } catch (IOException ignored) {
-
-            // Deleting a stale sidecar is housekeeping. If the file is locked or already gone,
-
-            // the next run tries again; taking the build down for it would be the larger bug.
-
-        }
+        return SidecarDirectory.computeSidecarStamp(root);
     }
 }

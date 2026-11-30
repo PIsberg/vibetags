@@ -10,7 +10,7 @@ import se.deversity.vibetags.annotations.AISecure;
  * <p>Markdown / plain-text platforms (e.g. {@code .cursorrules}) intentionally do <em>not</em> use
  * these — their content is free text and there is no structure to break.
  *
- * <p>These three methods are declared as taint sanitizers in
+ * <p>These four methods are declared as taint sanitizers in
  * {@code vibetags/findsecbugs-taint-config.txt}, which is what keeps Find Security Bugs reporting
  * an <em>unescaped</em> interpolation instead of all of them. Renaming or moving one means editing
  * that file in the same change — its entries are matched by fully qualified name and signature.
@@ -49,6 +49,28 @@ public final class Escape {
      * other control character as {@code \\uXXXX}.
      */
     public static String json(String s) {
+        return quoted(s, false);
+    }
+
+    /**
+     * Escapes a value for a YAML double-quoted scalar (the caller supplies the surrounding quotes).
+     * Used by the granular rule files' front matter, whose description and globs come from the
+     * user's {@code .vibetags-roles}: an unescaped {@code "} ended the scalar early and an unescaped
+     * {@code \} started an escape YAML does not define, so the header did not parse and the rule
+     * never attached (#1251). Escapes {@code " \} and the control shorthands {@code \n \r \t \b \f}
+     * exactly as {@link #json} does, and as {@code \\uXXXX} every other character YAML 1.2 does not allow raw in a scalar or reads
+     * as a line break: C0 controls, DEL, the C1 range (NEL included), U+2028, U+2029 and the byte
+     * order mark. A value with none of them comes back unchanged.
+     */
+    public static String yaml(String s) {
+        return quoted(s, true);
+    }
+
+    /**
+     * The escaping {@link #json} and {@link #yaml} share: a YAML double-quoted scalar accepts every
+     * escape a JSON string uses. {@code yaml} also escapes what YAML does not allow raw.
+     */
+    private static String quoted(String s, boolean yaml) {
         if (s == null || s.isEmpty()) {
             return s;
         }
@@ -64,7 +86,7 @@ public final class Escape {
                 case '\b': sb.append("\\b"); break;
                 case '\f': sb.append("\\f"); break;
                 default:
-                    if (c < 0x20) {
+                    if (c < 0x20 || (yaml && yamlNonPrintable(c))) {
                         sb.append(String.format("\\u%04x", (int) c));
                     } else {
                         sb.append(c);
@@ -72,6 +94,11 @@ public final class Escape {
             }
         }
         return sb.toString();
+    }
+
+    /** DEL, the C1 range (NEL included), the two Unicode line separators and the byte order mark. */
+    private static boolean yamlNonPrintable(char c) {
+        return (c >= 0x7f && c <= 0x9f) || c == 0x2028 || c == 0x2029 || c == 0xfeff;
     }
 
     /**

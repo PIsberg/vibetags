@@ -43,7 +43,8 @@ appended line rather than a format-version bump.
 When a sidecar is left out, `vibetags.log` says why: `sidecar.prune reason=… path=…` for one that
 was deleted (`stale-format`, `malformed`, `module-gone`, `invalid-module-path`, `superseded`,
 `misread-source-set`, a source-set sidecar an older build filed under the first package segment
-of a flat `src/` root, #1068) and
+of a flat `src/` root, #1068, but never one that records a `src/<its set>/` root of its own, #1159,
+nor one that records any root its flat-`src/` sibling does not, such as `it/src`, #1214) and
 `sidecar.skip reason=…` for one that was kept and merely ignored this build (`future-version`,
 `unreadable`, and every prune reason under check mode, which deletes nothing). That is the trace to
 grep for when a module's section is missing from a generated file.
@@ -210,8 +211,11 @@ the 1,755 bytes it added to this repository's `CLAUDE.md` (#839). The merge decl
 bodies are concatenated as before, when a body is not the shape it knows, for example a sidecar
 written by another processor version. The Markdown renderers (`AGENTS.md`, `GEMINI.md`,
 `llms.txt`, `.cursorrules` and the rest) join them through `MarkdownSectionMerge` (#841): the
-generated header once, each `##` section once with both source sets' bullets, and the
-`TESTING.md` pointer once at the end. It declines on the same terms. `.vibetags-locks` joins through
+generated header once, each `##` section once with both source sets' bullets, the main source
+set's entries ahead of the test set's in every section (#1192), and the `TESTING.md` pointer once at
+the end. It declines on the same terms. Each body is read through `MarkdownOutline`, which parses
+it into its lead and sections keyed by heading path, and renders the result back; a body a renderer
+wrote survives that round trip byte for byte. `.vibetags-locks` joins through
 `LocksReportMerge` (#851), a union of its JSON Lines, so the header and the format record appear
 once. The JSON outputs are still concatenated.
 
@@ -278,8 +282,9 @@ log:
 - **It never fails a build.** A root that will not open the file, a filesystem that refuses locks, an
   interrupt, or a wait over two minutes proceed unlocked, as every build did before, and say so:
   `generate.lock.skip module= reason=unopenable|unsupported|interrupted|timeout` (WARN). A module
-  that had to wait logs `generate.lock.wait module= reason=sibling-generating` and then
-  `generate.lock.acquired module= waitedMs=` (INFO).
+  that had to wait logs `generate.lock.wait module= reason=sibling-generating` first, and then
+  `generate.lock.acquired module= waitedMs=` (INFO) or the `timeout` skip, also when the wait ran
+  out before its first look (#1255).
 
 Generation is milliseconds to seconds per module, so the cost is that much serialisation on the
 VibeTags step only; compilation itself still runs in parallel.
@@ -370,7 +375,10 @@ written to that service's file without `TESTING.md`. The ordinary `<service>` bo
 sidecar is the safety half only, so the merge reads `~tfull~` instead once `readAll()` finds the
 opt-in gone; the decision is transient state on the sidecar instances, like the index mode above,
 and `mergeFor` stays disk-free. An unrouted round writes no such key, and an older processor
-leaves it unstored like any reserved key it does not know. See
+leaves it unstored like any reserved key it does not know. In a lean root, a module linked for a
+service stays linked when the merge reads its `~tfull~` body: the module's own files carry its test
+guardrails whether or not the root's `TESTING.md` is there, because they are routed only by the
+module's own `TESTING.md` (#1156). See
 [PROCESSOR.md](PROCESSOR.md#test-code-guardrails-testingmd).
 
 Losslessness guard: a module is linked only when it actually emits its own per-module output for that
@@ -387,13 +395,13 @@ two methods).
 
 `RoleConfig.load(root)` reads an optional `.vibetags-roles` (name → globs/FQNs, one role per line;
 null when absent). `GranularRulesWriter.writeAll(..., roles)` then partitions the granular owners: an
-owner matching a role (first-match, config order — glob matched against the FQN-reconstructed path,
-or exact FQN) is grouped into one human-named file `<role>.<ext>` with the role's globs in the
+owner matching a role (first-match, config order — glob matched against the package directory and
+the type's source file name, `com/x/Invoice.kt`, a nested type as its outer type's file, or exact FQN) is grouped into one human-named file `<role>.<ext>` with the role's globs in the
 platform frontmatter; owners matching no role keep their per-class file (non-lossy). Loaded at the
 root in `generateFiles()`/`checkFiles()` and per module in `ModuleOutputWriter`; the config's
-`contentHash()` is folded into the fingerprint set so edits regenerate. The 12 per-platform
-frontmatter shapes are unified in `GranularRulesWriter.GranularFormat` — the single-glob (per-class,
-roles-off) path stays byte-for-byte identical.
+`contentHash()` is folded into the fingerprint set so edits regenerate. The front matter of all 16
+granular services is defined in `GranularFormat` (with the comma-free glob expansion in
+`CommaFreeGlobs`) — the single-glob (per-class, roles-off) path stays byte-for-byte identical.
 
 A role file spans several owners, so it is rendered in `GranularSections` *qualified* mode: organised
 by topic with fully-qualified element headings, and with each section's shared rule sentence hoisted

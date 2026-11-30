@@ -10,6 +10,8 @@ import se.deversity.asynctest.diagnostics.TrustTier;
 import se.deversity.vibetags.processor.internal.GuardrailFileWriter;
 import se.deversity.vibetags.processor.internal.WriteCache;
 
+import org.jspecify.annotations.Nullable;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,7 +21,7 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * A parallel reactor's modules share one {@code .vibetags-cache}, each through its own
@@ -111,12 +113,50 @@ class WriteCacheCrossInstanceAsyncTest {
                 continue;
             }
             if (unchanged && sameFile(before, after) && !onDisk.contains(body)) {
+                // isUnchanged answers true only for a file of the entry's size. An entry of another
+                // size than both stats means the verdict's own stat saw a third file: an A-B-A
+                // inside this snapshot, on Windows where the file key is null and two writes can
+                // share an mtime. That cycle proves nothing. An entry of the file's size is the
+                // product's false positive (#1145).
+                String entry = cache.describeEntry(shared);
+                if (entry != null && !entry.contains(" size=" + before.size() + " ")) {
+                    cache.flush();
+                    continue;
+                }
                 throw new AssertionError("the cache vouched for a body the file does not hold.\n"
-                    + "expected: " + body + "on disk:\n" + onDisk);
+                    + "expected: " + body + "on disk:\n" + onDisk
+                    + "entry: " + entry + "\nfile: size=" + before.size() + " mtime=" + before.lastModifiedTime()
+                    + " key=" + before.fileKey());
             }
             cache.flush();
         }
-        assertTrue(Files.exists(shared), "the shared file must survive the contention");
+        String missing = whyNotThere(shared);
+        assertNull(missing, "the shared file must survive the contention");
+    }
+
+    /**
+     * {@code null} when a stat finds the file, else what the stat threw and what the directory
+     * holds. The stat is what {@code Files.exists} runs, so the check is the same, but
+     * {@code Files.exists} answers {@code false} both for a missing file and for one whose existence
+     * cannot be determined, and twice on windows-latest that was all a failure said (#1221). The
+     * exception is captured at the moment of the check; {@code notExists} is {@code true} only for
+     * a file confirmed absent.
+     */
+    private static @Nullable String whyNotThere(Path file) {
+        try {
+            Files.readAttributes(file, BasicFileAttributes.class);
+            return null;
+        } catch (IOException statFailed) {
+            StringBuilder why = new StringBuilder("stat threw ").append(statFailed)
+                .append("; notExists=").append(Files.notExists(file));
+            try (Stream<Path> entries = Files.list(file.getParent())) {
+                why.append("; directory holds ")
+                    .append(entries.map(p -> p.getFileName().toString()).sorted().toList());
+            } catch (IOException unlistable) {
+                why.append("; directory unlistable: ").append(unlistable);
+            }
+            return why.toString();
+        }
     }
 
     private static boolean sameFile(BasicFileAttributes a, BasicFileAttributes b) {

@@ -4,7 +4,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Pattern;
+import se.deversity.vibetags.processor.internal.content.MarkdownOutline.Container;
+import se.deversity.vibetags.processor.internal.content.MarkdownOutline.Item;
 
 /**
  * Joins the Markdown bodies of several source sets into one document (issue #841), the prose
@@ -20,7 +21,9 @@ import java.util.regex.Pattern;
  * compared as one block: the transitive appendix nests rules under a package bullet, and two
  * source sets naming one package with different rules must keep both. Each section appears once,
  * with every source set's bullets in source-set order. A section only a later body has goes before
- * the next section both share, so the renderer's order holds.
+ * the next section both share, so the renderer's order holds; with no later shared section, it goes
+ * after the whole subtree of the last shared one at its own level, so the main source set's
+ * sub-sections come first and a new heading never splits a section (#1192).
  *
  * <p>Text after the last bullet of a body's last section, which is where the {@code TESTING.md}
  * pointer is appended, is written once at the very end. So is a trailing {@code # } comment line,
@@ -31,13 +34,6 @@ import java.util.regex.Pattern;
  * version), or on a line no renderer writes. Every declined case keeps every guardrail.
  */
 public final class MarkdownSectionMerge {
-
-    private static final Pattern SECTION_HEADING = Pattern.compile("#{2,6} \\S.*");
-    private static final Pattern ANY_HEADING = Pattern.compile("#{1,6} \\S.*");
-    private static final Pattern BULLET = Pattern.compile("(?:[-*+]|\\d+\\.) .*");
-
-    /** The deepest Markdown heading level. */
-    private static final int MAX_LEVEL = 6;
 
     private MarkdownSectionMerge() {
     }
@@ -55,7 +51,7 @@ public final class MarkdownSectionMerge {
         List<Container> merged = null;
         List<Item> tail = new ArrayList<>();
         for (String body : bodies) {
-            List<Container> parsed = parse(body);
+            List<Container> parsed = MarkdownOutline.parse(body);
             if (parsed == null) {
                 return null;
             }
@@ -67,7 +63,7 @@ public final class MarkdownSectionMerge {
             }
             addUniqueItems(tail, bodyTail);
         }
-        return merged == null ? null : render(merged, tail);
+        return merged == null ? null : MarkdownOutline.render(merged, tail);
     }
 
     private static void addUniqueItems(List<Item> target, List<Item> incoming) {
@@ -76,71 +72,6 @@ public final class MarkdownSectionMerge {
                 target.add(item);
             }
         }
-    }
-
-    private static @Nullable List<Container> parse(String body) {
-        List<Container> containers = new ArrayList<>();
-        Container current = new Container(null, null);
-        containers.add(current);
-        // The heading open at each level, so a section is known by its parents too (#1190).
-        String[] path = new String[MAX_LEVEL + 1];
-        boolean inSections = false;
-        Item open = null;
-        int blanks = 0;
-        for (String line : body.split("\n", -1)) {
-            if (line.isBlank()) {
-                blanks++;
-                open = null;
-                continue;
-            }
-            if (isHeading(line, inSections)) {
-                current.trailingBlanks = blanks;
-                current = new Container(line, pathTo(path, line));
-                containers.add(current);
-                inSections = true;
-                open = null;
-                blanks = 0;
-                continue;
-            }
-            if (appendToOpenBullet(open, line)) {
-                continue;
-            }
-            if (BULLET.matcher(line).matches()) {
-                open = new Item(true, line, blanks);
-                current.items.add(open);
-                blanks = 0;
-                continue;
-            }
-            if (open != null && open.bullet) {
-                return null;
-            }
-            open = appendOrStartParagraph(current, open, line, blanks);
-            blanks = 0;
-        }
-        current.trailingBlanks = blanks;
-        return containers;
-    }
-
-    private static boolean isHeading(String line, boolean inSections) {
-        return (inSections ? ANY_HEADING : SECTION_HEADING).matcher(line).matches();
-    }
-
-    private static boolean appendToOpenBullet(@Nullable Item open, String line) {
-        if (open != null && open.bullet && Character.isWhitespace(line.charAt(0))) {
-            open.append(line);
-            return true;
-        }
-        return false;
-    }
-
-    private static Item appendOrStartParagraph(Container current, @Nullable Item open, String line, int blanks) {
-        if (open != null) {
-            open.append(line);
-            return open;
-        }
-        Item paragraph = new Item(false, line, blanks);
-        current.items.add(paragraph);
-        return paragraph;
     }
 
     /**
@@ -193,7 +124,7 @@ public final class MarkdownSectionMerge {
             int at = indexOf(merged, section.key);
             if (at < 0) {
                 int before = nextShared(merged, incoming, k);
-                int position = before >= 0 ? before : anyShared ? cursor + 1 : merged.size();
+                int position = before >= 0 ? before : anyShared ? afterSubtree(merged, cursor, section.key) : merged.size();
                 merged.add(position, section);
                 cursor = position;
                 continue;
@@ -306,6 +237,60 @@ public final class MarkdownSectionMerge {
         return false;
     }
 
+    /**
+     * Where a section with no later shared section goes: after the whole subtree of the section at
+     * its own level that {@code cursor} sits in, so after the last shared section's own sub-sections.
+     * Right after {@code cursor} it went ahead of them, and a new top-level section there split the
+     * shared section: its remaining sub-sections were rendered under the new heading, filing a
+     * locked rule under DRAFT (#1192). A key is the heading path, so a descendant's key starts with
+     * its ancestor's.
+     */
+    private static int afterSubtree(List<Container> merged, int cursor, @Nullable String key) {
+        String anchorKey = merged.get(cursor).key;
+        if (anchorKey == null || key == null) {
+            return cursor + 1;
+        }
+        String ancestor = firstLines(anchorKey, depth(key));
+        int at = ancestor.length() < anchorKey.length() ? indexOf(merged, ancestor) : cursor;
+        if (at < 0) {
+            at = cursor;
+        }
+        String prefix = merged.get(at).key;
+        int end = at + 1;
+        while (end < merged.size() && prefix != null && isUnder(merged.get(end).key, prefix)) {
+            end++;
+        }
+        return end;
+    }
+
+    private static boolean isUnder(@Nullable String key, String prefix) {
+        return key != null && key.startsWith(prefix);
+    }
+
+    /** How many headings a key holds: one line each. */
+    private static int depth(String key) {
+        int lines = 0;
+        for (int i = 0; i < key.length(); i++) {
+            if (key.charAt(i) == '\n') {
+                lines++;
+            }
+        }
+        return lines;
+    }
+
+    /** The first {@code lines} headings of {@code key}, or all of it when it has no more. */
+    private static String firstLines(String key, int lines) {
+        int end = 0;
+        for (int seen = 0; seen < lines; seen++) {
+            int next = key.indexOf('\n', end);
+            if (next < 0) {
+                return key;
+            }
+            end = next + 1;
+        }
+        return key.substring(0, end);
+    }
+
     /** Where in {@code merged} the first section after {@code incoming[k]} that both have sits, or -1. */
     private static int nextShared(List<Container> merged, List<Container> incoming, int k) {
         for (int j = k + 1; j < incoming.size(); j++) {
@@ -315,31 +300,6 @@ public final class MarkdownSectionMerge {
             }
         }
         return -1;
-    }
-
-    private static String render(List<Container> containers, List<Item> tail) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < containers.size(); i++) {
-            Container c = containers.get(i);
-            if (c.heading != null) {
-                sb.append(c.heading).append('\n');
-            }
-            for (Item item : c.items) {
-                sb.append("\n".repeat(item.blanksBefore)).append(item.text()).append('\n');
-            }
-            boolean emptyLead = c.heading == null && c.items.isEmpty();
-            if (i < containers.size() - 1 && !emptyLead) {
-                sb.append("\n".repeat(Math.max(1, c.trailingBlanks)));
-            }
-        }
-        for (Item item : tail) {
-            sb.append("\n".repeat(Math.max(1, item.blanksBefore))).append(item.text()).append('\n');
-        }
-        int end = sb.length();
-        while (end > 0 && sb.charAt(end - 1) == '\n') {
-            end--;
-        }
-        return sb.substring(0, end);
     }
 
     private static @Nullable Container find(List<Container> containers, @Nullable String key) {
@@ -355,27 +315,6 @@ public final class MarkdownSectionMerge {
             }
         }
         return -1;
-    }
-
-    /**
-     * Records {@code heading} at its level in {@code path}, closes every deeper level, and returns
-     * the headings now open, outermost first: the section's key.
-     */
-    private static String pathTo(@Nullable String[] path, String heading) {
-        int level = 0;
-        while (level < heading.length() && heading.charAt(level) == '#') {
-            level++;
-        }
-        path[level] = heading;
-        StringBuilder key = new StringBuilder();
-        for (int l = 1; l <= MAX_LEVEL; l++) {
-            if (l > level) {
-                path[l] = null;
-            } else if (path[l] != null) {
-                key.append(path[l]).append('\n');
-            }
-        }
-        return key.toString();
     }
 
     private static int indexOfText(List<Item> items, String text) {
@@ -411,43 +350,5 @@ public final class MarkdownSectionMerge {
             }
         }
         return -1;
-    }
-
-    /**
-     * The lead ({@code heading == null}) or one section, with the blank lines that follow it. A
-     * section is matched across bodies by {@code key}, its heading under the headings that enclose
-     * it, so one heading under two parents is two sections (#1190).
-     */
-    private static final class Container {
-        final @Nullable String heading;
-        final @Nullable String key;
-        final List<Item> items = new ArrayList<>();
-        int trailingBlanks;
-
-        Container(@Nullable String heading, @Nullable String key) {
-            this.heading = heading;
-            this.key = key;
-        }
-    }
-
-    /** A paragraph or a bullet with its nested lines, and the blank lines before it. */
-    private static final class Item {
-        final boolean bullet;
-        private final StringBuilder lines;
-        final int blanksBefore;
-
-        Item(boolean bullet, String text, int blanksBefore) {
-            this.bullet = bullet;
-            this.lines = new StringBuilder(text);
-            this.blanksBefore = blanksBefore;
-        }
-
-        void append(String line) {
-            lines.append('\n').append(line);
-        }
-
-        String text() {
-            return lines.toString();
-        }
     }
 }

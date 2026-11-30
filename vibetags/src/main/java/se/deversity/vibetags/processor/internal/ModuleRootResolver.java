@@ -102,8 +102,8 @@ public final class ModuleRootResolver {
         if (sourceDir == null) {
             return;
         }
-        Path sourceRoot = PartialRoundDetector.sourceRootOf(
-            file, PartialRoundDetector.packageNameOf(sources.elements(), element));
+        Path sourceRoot = SourceTrees.sourceRootOf(
+            file, SourceTrees.packageNameOf(sources.elements(), element));
         String sourceSet = sourceSetOf(moduleRoot, sourceRoot != null ? sourceRoot : sourceDir);
         if (sourceSet != null) {
             sourceSets.add(sourceSet);
@@ -205,12 +205,12 @@ public final class ModuleRootResolver {
         if (modulePath.isEmpty() || "_root_".equals(modulePath) || sidecar.getSourceRoots().isEmpty()) {
             return null;
         }
-        Path dir = PartialRoundDetector.moduleDirOf(root, sidecar);
+        Path dir = SidecarGeometry.moduleDirOf(root, sidecar);
         Path base = root.toAbsolutePath().normalize();
         if (dir == null || !dir.startsWith(base)) {
             return null;
         }
-        List<Path> recorded = PartialRoundDetector.recordedSourceRoots(root, sidecar).stream()
+        List<Path> recorded = SidecarGeometry.recordedSourceRoots(root, sidecar).stream()
             .filter(r -> r.startsWith(base))
             .toList();
         boolean outside = false;
@@ -221,7 +221,7 @@ public final class ModuleRootResolver {
             }
             outside |= !file.startsWith(dir) && inRecordedRoot;
         }
-        return outside ? new ModuleIdentity(dir, PartialRoundDetector.sourceSetOf(sidecar)) : null;
+        return outside ? new ModuleIdentity(dir, SidecarGeometry.sourceSetOf(sidecar)) : null;
     }
 
     /**

@@ -18,13 +18,14 @@ import se.deversity.vibetags.processor.internal.content.GranularPairing;
 import se.deversity.vibetags.processor.internal.GuardrailEnforcer;
 import se.deversity.vibetags.processor.internal.GuardrailContentBuilder;
 import se.deversity.vibetags.processor.internal.GuardrailModelViews;
-import se.deversity.vibetags.processor.internal.content.Platform;
+import se.deversity.vibetags.processor.internal.PartialMergeDiagnostics;
 import se.deversity.vibetags.processor.internal.GenerationLock;
 import se.deversity.vibetags.processor.internal.GuardrailFileWriter;
 import se.deversity.vibetags.processor.internal.HandAuthoredYamlKeyWarner;
 import se.deversity.vibetags.processor.internal.RuleFileLengthWarner;
 import se.deversity.vibetags.processor.internal.MirrorConfig;
 import se.deversity.vibetags.processor.internal.ModuleIdentity;
+import se.deversity.vibetags.processor.internal.ModuleIds;
 import se.deversity.vibetags.processor.internal.ModuleRootResolver;
 import se.deversity.vibetags.processor.internal.ModuleOutputWriter;
 import se.deversity.vibetags.processor.internal.ModuleSidecar;
@@ -32,7 +33,6 @@ import se.deversity.vibetags.processor.internal.OrphanWarner;
 import se.deversity.vibetags.processor.internal.ElementExclusions;
 import se.deversity.vibetags.processor.internal.PartialRoundDetector;
 import se.deversity.vibetags.processor.internal.ProcessorCoexistence;
-import se.deversity.vibetags.processor.internal.ReplayableDiagnostic;
 import se.deversity.vibetags.processor.internal.RoundSources;
 import se.deversity.vibetags.processor.internal.ProcessorVersion;
 import se.deversity.vibetags.processor.internal.content.ContentHash;
@@ -42,13 +42,12 @@ import se.deversity.vibetags.processor.model.TaggedElement;
 import se.deversity.vibetags.processor.internal.ServiceRegistry;
 import se.deversity.vibetags.processor.internal.MethodBodyGuardrailScanner;
 import se.deversity.vibetags.processor.internal.PathStrings;
+import se.deversity.vibetags.processor.internal.ProcessorOptions;
 import se.deversity.vibetags.processor.internal.SourcePositionResolver;
-import se.deversity.vibetags.processor.internal.TransitiveManifestReader;
-import se.deversity.vibetags.processor.internal.TransitiveManifestWriter;
+import se.deversity.vibetags.processor.internal.TransitiveGuardrails;
 import se.deversity.vibetags.processor.internal.SourceDigest;
 import se.deversity.vibetags.processor.internal.WriteCache;
 import se.deversity.vibetags.processor.internal.WritePlan;
-import se.deversity.vibetags.processor.internal.content.TransitiveRules;
 import org.slf4j.Logger;
 
 import javax.annotation.processing.AbstractProcessor;
@@ -85,7 +84,7 @@ import java.util.stream.Collectors;
  */
 @AICore(
     sensitivity = "critical",
-    note = "Runs inside every consumer's javac: process() turns a RuntimeException into a WARNING (an ERROR in check mode), and anything escaping that catch fails their build"
+    note = "Runs in every consumer's javac: init() and process() turn a RuntimeException into a WARNING (an ERROR in check mode); anything escaping them fails their build"
 )
 @AITestDriven(
     coverageGoal = 90,
@@ -143,7 +142,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
      */
     @Override
     public Set<String> getSupportedAnnotationTypes() {
-        return transitiveReader != null || testingFallbackPending || guardrailsOnRecord
+        return transitive.inherits() || testingFallbackPending || guardrailsOnRecord
             ? Set.of("*")
             : super.getSupportedAnnotationTypes();
     }
@@ -156,9 +155,6 @@ public class AIGuardrailProcessor extends AbstractProcessor {
 
     /** Ensures we generate files exactly once per compilation run. */
     private final AtomicBoolean processed = new AtomicBoolean(false);
-
-    /** Cap on how many duplicated elements one warning names before summarising. */
-    private static final int MAX_DUPLICATES_SHOWN = 5;
 
     /** SLF4J logger backed by a Logback FileAppender writing to {@code vibetags.log} in the project root. */
     private @Nullable Logger log;
@@ -176,8 +172,13 @@ public class AIGuardrailProcessor extends AbstractProcessor {
     /** Per-output-file content cache; created on init() pointing at {@code <root>/.vibetags-cache}. */
     private @Nullable WriteCache writeCache;
 
-    private Path root;
-    private String projectName;
+    // Given the values init() falls back to, so a processor whose init() failed part way (#1147)
+    // still has a root to release its log at.
+    private Path root = Paths.get("").toAbsolutePath().normalize();
+    private String projectName = DEFAULT_PROJECT_NAME;
+
+    /** The {@code llms.txt} H1 when {@code -Avibetags.project} is not given. */
+    private static final String DEFAULT_PROJECT_NAME = "This Project";
 
     /**
      * Opt-in check mode ({@code -Avibetags.check=true}): verify generated files instead of
@@ -222,6 +223,15 @@ public class AIGuardrailProcessor extends AbstractProcessor {
     private boolean peersChecked;
 
     /**
+     * Set when a collection round's runtime failure was reported (#1143). The model may lack what
+     * that round never reached, so the final round leaves every file as this build found it.
+     */
+    private final AtomicBoolean collectionFailed = new AtomicBoolean();
+
+    /** Set when {@link #init} failed part way (#1147); {@link #process} then does nothing. */
+    private final AtomicBoolean initFailed = new AtomicBoolean();
+
+    /**
      * What this compilation was actually shown: every source file it compiled, and the source
      * roots they came from. Read once at {@code processingOver()} to tell a build that saw all of
      * a module's sources from one that saw a subset of them — see {@link PartialRoundDetector}.
@@ -229,35 +239,10 @@ public class AIGuardrailProcessor extends AbstractProcessor {
     private PartialRoundDetector sourceLedger = new PartialRoundDetector();
 
     /**
-     * The early exit's key for this compilation (#834), taken on the first round that has sources,
-     * or {@code null} when this compilation may not be skipped. See {@link SourceDigest}.
+     * The early exit (#834) for this compilation: the first round's source digest, the skip it
+     * decides, and the record it leaves for the next build. Replaced by {@link #resetRunState}.
      */
-    private volatile @Nullable String sourceDigest;
-
-    /** Set when {@link #sourceDigest} matched the last clean run: the walk and every write are skipped. */
-    private final AtomicBoolean sourcesUnchanged = new AtomicBoolean();
-
-    /** Set when a round after the skipped one brought sources, so the skip no longer holds. */
-    private final AtomicBoolean sourcesAppearedAfterSkip = new AtomicBoolean();
-
-    /** Rounds that had root elements. A recorded digest vouches for a compilation with exactly one. */
-    private final java.util.concurrent.atomic.AtomicInteger roundsWithSources = new java.util.concurrent.atomic.AtomicInteger();
-
-    /** Validation errors the live rounds raised. A build that erred is never recorded as skippable. */
-    private final java.util.concurrent.atomic.AtomicInteger liveErrors = new java.util.concurrent.atomic.AtomicInteger();
-
-    /**
-     * Every warning and note validation printed in the live rounds, in order. Recorded beside the
-     * source digest so a build skipped on it repeats them (#856); see {@link ReplayableDiagnostic}.
-     */
-    private final List<ReplayableDiagnostic> liveDiagnostics =
-        java.util.Collections.synchronizedList(new java.util.ArrayList<>());
-
-    /**
-     * Past this many diagnostics a build is not recorded as skippable: the record is repeated on
-     * every rebuild, and a project raising more than this has a problem a skipped walk would not help.
-     */
-    static final int MAX_REPLAYED_DIAGNOSTICS = 1000;
+    private EarlyExit earlyExit = new EarlyExit(null, root, () -> "");
 
     /** Set once the orphan check ran this build, wherever it was called from (#860). */
     private final AtomicBoolean orphansChecked = new AtomicBoolean();
@@ -279,26 +264,16 @@ public class AIGuardrailProcessor extends AbstractProcessor {
     private boolean baselineUpdate;
 
     /**
-     * Whether this build publishes its package-level guardrails for downstream consumers
-     * ({@code .vibetags-manifest} present at the root). Opt-in, like every other VibeTags output:
-     * upgrading the processor must never start putting a library's internals into its JAR.
+     * Transitive guardrails: what this build inherits from its dependencies' manifests
+     * ({@code .vibetags-transitive}) and what it publishes for its consumers
+     * ({@code .vibetags-manifest}), with the options that tune both. Read in {@code init()}.
      */
-    private boolean manifestEmitEnabled;
-
-    /** Artifact coordinate stamped into emitted manifests; {@code ""} when the build did not name itself. */
-    private String manifestOrigin = "";
-
-    /**
-     * Reads dependency manifests off the compile classpath; {@code null} unless the project opted
-     * in with {@code .vibetags-transitive}. Held across rounds because discovery needs the live
-     * Tree API and the result is consumed once, at the end.
-     */
-    private @Nullable TransitiveManifestReader transitiveReader;
+    private TransitiveGuardrails transitive = TransitiveGuardrails.none();
 
     /**
      * True when a routed test round's guardrails are in a sidecar and in no file, because
      * {@code TESTING.md} was deleted after it ran (#782). Widens the claimed annotation types the
-     * way {@link #transitiveReader} does, and for the same reason: a main-only build of
+     * way an inheriting {@link #transitive} does, and for the same reason: a main-only build of
      * unannotated sources is otherwise never handed to this processor, so the merge that would
      * put those guardrails back never happens. Clears itself: the next test compile rewrites the
      * sidecar unrouted.
@@ -316,18 +291,6 @@ public class AIGuardrailProcessor extends AbstractProcessor {
      */
     private boolean guardrailsOnRecord;
 
-    /**
-     * Cap on inherited advisory rules ({@code -Avibetags.manifest.max}); non-positive means no
-     * limit. Safety-tier rules are never dropped, and a cap that drops anything says so as a NOTE.
-     */
-    private int maxTransitiveAdvisory;
-
-    /** {@code -Avibetags.manifest.dir}: a directory of pre-extracted manifests, or {@code null}. */
-    private @Nullable Path manifestDir;
-
-    /** {@code -Avibetags.manifest.packages}: explicit lookup keys for builds with no Tree API. */
-    private List<String> manifestPackages = List.of();
-
     private final AnnotationCollector collector = new AnnotationCollector();
 
     /** Per-element granular rule sections, populated by GuardrailContentBuilder.build(). */
@@ -336,7 +299,20 @@ public class AIGuardrailProcessor extends AbstractProcessor {
 
     @Override
     public synchronized void init(ProcessingEnvironment processingEnv) {
+        // Outside the guard: a second init() throws by contract (AIGuardrailProcessorProcessTest).
         super.init(processingEnv);
+        // The same promise process() keeps: generation is advisory, so a runtime failure while
+        // starting up must not fail the consumer's compilation (#1147). A processor that did not
+        // finish starting must not run generation either, so it stands down for the compilation.
+        try {
+            initialise(processingEnv);
+        } catch (RuntimeException e) {
+            reportInitFailure(processingEnv, e);
+        }
+    }
+
+    /** Everything {@link #init} sets up, in order; a runtime failure here is {@link #reportInitFailure}'s. */
+    private void initialise(ProcessingEnvironment processingEnv) {
         Map<String, String> options = processingEnv.getOptions();
         Messager messager = processingEnv.getMessager();
 
@@ -347,14 +323,38 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         readEnforcementOptions(options, messager);
         configureCollection(options);
         createWriters(options, messager);
-        configureTransitiveGuardrails(options, messager);
+        this.transitive = TransitiveGuardrails.configure(options, this.root, messager, log);
         readWhatIsOnRecord();
         resetRunState();
     }
 
+    /**
+     * Reports a runtime failure in {@link #initialise} the way {@link #reportProcessingFailure}
+     * reports one in a round: a WARNING, or an ERROR in check mode, which fails closed. Then the
+     * processor stands down: the log is released and {@link #process} does nothing.
+     */
+    private void reportInitFailure(ProcessingEnvironment processingEnv, RuntimeException e) {
+        initFailed.set(true);
+        // Check mode may not have been read yet when the failure came first, so the option decides.
+        boolean failClosed = checkMode
+            || Boolean.parseBoolean(String.valueOf(processingEnv.getOptions().get("vibetags.check")).strip());
+        if (failClosed) {
+            processingEnv.getMessager().printMessage(Diagnostic.Kind.ERROR,
+                "VibeTags: check mode could not start (failing build): " + e);
+        } else {
+            processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
+                "VibeTags: could not start; guardrail generation is off for this compilation"
+                    + " (build not affected): " + e);
+        }
+        if (log != null) {
+            log.error("init.skip reason=runtime-failure checkMode={}", failClosed, e);
+        }
+        VibeTagsLogger.shutdown(root);
+    }
+
     /** {@code -Avibetags.root}, else the JVM working directory; both named in a NOTE. */
     private void resolveRoot(Map<String, String> options, Messager messager) {
-        Path rootOverride = pathOption(options, "vibetags.root", messager);
+        Path rootOverride = ProcessorOptions.path(options, "vibetags.root", messager);
         this.root = (rootOverride != null ? rootOverride : Paths.get("")).toAbsolutePath().normalize();
 
         messager.printMessage(Diagnostic.Kind.NOTE, "VibeTags: Root resolved: " + this.root);
@@ -376,18 +376,18 @@ public class AIGuardrailProcessor extends AbstractProcessor {
 
     /** The options that shape output without being annotations: the project and module names. */
     private void readOutputOptions(Map<String, String> options) {
-        this.projectName = options.getOrDefault("vibetags.project", "This Project");
+        this.projectName = options.getOrDefault("vibetags.project", DEFAULT_PROJECT_NAME);
 
         // Explicit module name. Only needed when the build cannot be read off the sources — for
         // instance a compiler that exposes neither the Tree API nor Elements.getFileObjectOf, or a
         // layout with no build file above the sources. Named so it reads next to -Avibetags.root.
         String moduleOption = options.get("vibetags.module");
         this.moduleIdOverride = (moduleOption != null && !moduleOption.isBlank())
-            ? ModuleSidecar.sanitizeId(moduleOption.trim()) : null;
+            ? ModuleIds.sanitizeId(moduleOption.trim()) : null;
     }
 
     private void configureLogging(Map<String, String> options, Messager messager) {
-        Path logPathOption = pathOption(options, "vibetags.log.path", messager);
+        Path logPathOption = ProcessorOptions.path(options, "vibetags.log.path", messager);
         this.logPath = logPathOption == null ? null : logPathOption.toString();
         this.logLevel = options.get("vibetags.log.level");
         log = VibeTagsLogger.forRoot(this.root, logPath, logLevel);
@@ -395,8 +395,8 @@ public class AIGuardrailProcessor extends AbstractProcessor {
 
     /** Check mode, baseline recording and the enforced families, and what they need collected. */
     private void readEnforcementOptions(Map<String, String> options, Messager messager) {
-        this.checkMode = booleanOption(options, "vibetags.check", false, messager);
-        this.baselineUpdate = booleanOption(options, "vibetags.baseline.update", false, messager);
+        this.checkMode = ProcessorOptions.bool(options, "vibetags.check", false, messager);
+        this.baselineUpdate = ProcessorOptions.bool(options, "vibetags.baseline.update", false, messager);
         this.enforceFamilies = new GuardrailEnforcer(messager, log).parseFamilies(options.get("vibetags.enforce"));
         // Structural signatures are read by nothing except the enforcing mode, and computing one
         // walks and sorts a type's whole visible member set. Same opt-in shape as the locks report
@@ -429,7 +429,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
      * After {@link #readOutputOptions}: the context is made of the project and module names.
      */
     private void createWriters(Map<String, String> options, Messager messager) {
-        if (booleanOption(options, "vibetags.cache", true, messager)) {
+        if (ProcessorOptions.bool(options, "vibetags.cache", true, messager)) {
             this.writeCache = new WriteCache(this.root.resolve(WriteCache.DEFAULT_FILE_NAME));
             // Options that shape output without being part of the annotation fingerprint: the
             // project name (the llms.txt H1) and the module override (the region a reactor merge
@@ -446,37 +446,22 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         this.granularWriter = new GranularRulesWriter(this.fileWriter);
     }
 
-    private void configureTransitiveGuardrails(Map<String, String> options, Messager messager) {
-        // --- Transitive guardrails (dependency tree propagation) ---
-        // Both halves are file-presence opt-ins, matching every other VibeTags output.
-        this.manifestEmitEnabled = TransitiveManifestWriter.optedIn(this.root);
-        if (this.manifestEmitEnabled) {
-            String originOption = options.get("vibetags.manifest.origin");
-            this.manifestOrigin = (originOption != null && !originOption.isBlank())
-                ? originOption.strip() : TransitiveManifestWriter.originFrom(this.root);
-        } else {
-            this.manifestOrigin = "";
-        }
-        this.transitiveReader = TransitiveManifestReader.optedIn(this.root)
-            ? new TransitiveManifestReader(log) : null;
-        this.maxTransitiveAdvisory = parsePositiveInt(options.get("vibetags.manifest.max"), messager);
-        Path dirOption = pathOption(options, "vibetags.manifest.dir", messager);
-        this.manifestDir = dirOption != null ? this.root.resolve(dirOption).normalize() : null;
-        String packagesOption = options.get("vibetags.manifest.packages");
-        this.manifestPackages = (packagesOption == null || packagesOption.isBlank())
-            ? List.of()
-            : java.util.Arrays.stream(packagesOption.split(",")).map(String::strip)
-                .filter(s -> !s.isEmpty()).toList();
-    }
-
     /** What the sidecars already on disk record, which the first round's early exit needs. */
     private void readWhatIsOnRecord() {
         // One streaming pass for both questions, keeping no rendered body: a sidecar holds every
         // body of its module, and parsing them in full here was most of what a no-op rebuild
         // still allocated (#834, #858).
-        ModuleSidecar.OnRecord onRecord = ModuleSidecar.onRecord(this.root);
+        ModuleSidecar.OnRecord onRecord = sidecarsOnRecord();
         this.testingFallbackPending = onRecord.withdrawnTestingFallback();
         this.guardrailsOnRecord = onRecord.recordsElements();
+    }
+
+    /**
+     * The sidecars' record under the root. Package-private and free of field writes: the seam
+     * ProcessorFailureGuardTest throws from to fail init() part way (#1147).
+     */
+    ModuleSidecar.OnRecord sidecarsOnRecord() {
+        return ModuleSidecar.onRecord(this.root);
     }
 
     private void resetRunState() {
@@ -485,15 +470,11 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         this.processed.set(false);
         this.moduleIdentity = null;
         this.sourceLedger = new PartialRoundDetector();
-        this.sourceDigest = null;
-        this.sourcesUnchanged.set(false);
-        this.sourcesAppearedAfterSkip.set(false);
-        this.roundsWithSources.set(0);
-        this.liveErrors.set(0);
-        this.liveDiagnostics.clear();
+        this.earlyExit = new EarlyExit(this.writeCache, this.root, this::currentModuleId);
         this.peersChecked = false;
+        this.collectionFailed.set(false);
         collector.reset();
-        collector.transitiveOptIn(this.transitiveReader != null);
+        collector.transitiveOptIn(this.transitive.inherits());
         this.elementRules = new java.util.LinkedHashMap<>();
     }
 
@@ -506,6 +487,9 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         // entire purpose is to fail the build — there an internal failure fails closed as an
         // ERROR rather than silently passing. We always return false so peer processors still
         // see the annotations.
+        if (initFailed.get()) {
+            return false; // init() reported why; a half-initialised processor generates nothing
+        }
         try {
             if (roundEnv.processingOver()) {
                 finishProcessing(roundEnv);
@@ -519,11 +503,10 @@ public class AIGuardrailProcessor extends AbstractProcessor {
     }
 
     /**
-     * The final round: everything that needs the whole collected model, then the write (or, in
-     * check mode, the comparison). Runs at most once per processor. Every early return leaves the
-     * guardrail files exactly as this build found them.
+     * Ends the final round without touching a file when an earlier round failed, and says so.
+     * Returns {@code true} when it did.
      */
-    private void finishProcessing(RoundEnvironment roundEnv) {
+    private boolean leftUntouchedAfterAFailure(RoundEnvironment roundEnv) {
         if (roundEnv.errorRaised()) {
             // An earlier round reported an ERROR: any remaining source-generation rounds
             // were abandoned, so the collected annotation set may be incomplete — and the
@@ -538,6 +521,30 @@ public class AIGuardrailProcessor extends AbstractProcessor {
                 log.debug("round.skip reason=error-raised");
             }
             VibeTagsLogger.shutdown(root);
+            return true;
+        }
+        if (collectionFailed.get()) {
+            // The collection round's warning said generation was skipped, and the model may be
+            // missing everything that round did not reach. Writing from it is the shrunken-view
+            // write the guard above exists to prevent (#1143), so make the warning true.
+            processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE,
+                "VibeTags: an earlier round failed; guardrail files left untouched.");
+            if (log != null) {
+                log.debug("round.skip reason=collection-failed");
+            }
+            VibeTagsLogger.shutdown(root);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * The final round: everything that needs the whole collected model, then the write (or, in
+     * check mode, the comparison). Runs at most once per processor. Every early return leaves the
+     * guardrail files exactly as this build found them.
+     */
+    private void finishProcessing(RoundEnvironment roundEnv) {
+        if (leftUntouchedAfterAFailure(roundEnv)) {
             return;
         }
         // compareAndSet guarantees exactly one thread enters generateFiles() even if
@@ -547,7 +554,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         }
         // The first round matched the last clean run's source digest, so there is no
         // collected model to publish, enforce, check or render (#834).
-        if (sourcesUnchanged.get()) {
+        if (earlyExit.unchanged()) {
             finishUnchangedBuild();
             return;
         }
@@ -561,7 +568,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         // is where this actually happens; PartialRoundDetector holds what makes it
         // distinguishable from an annotation the developer really did remove.
         //
-        // After applyTransitiveRules rather than before it: the comparison is against
+        // After the inherited rules are applied rather than before: the comparison is against
         // the elements a previous round recorded, and those included the inherited
         // ones. Reading the set before they arrive makes every transitive build look
         // like it lost them.
@@ -613,7 +620,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         // First of all, though, every collected element is named as this last round
         // sees it: a type another processor generated now exists (#989).
         collector.resolveAgainst(processingEnv.getElementUtils());
-        applyTransitiveRules();
+        transitive.applyTo(collector, processingEnv, log);
         collector.setMirrorState(MirrorConfig.state(root));
         // Publishing runs in check mode too, and must. In a reactor that both
         // publishes and consumes, a module's manifest is what the next module reads
@@ -627,7 +634,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         // compiler's own output directory, which javac is filling with class files
         // regardless; the guarantee is about the files VibeTags manages in the
         // project, and those are still untouched. See checkFiles().
-        emitTransitiveManifests();
+        transitive.publish(collector::model, VERSION, processingEnv, log);
     }
 
     /** Runs {@link #generateFiles()} and the steps that bracket it, under the root's generation lock when one is needed. */
@@ -647,7 +654,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
             // Cleared before, recorded after: a generation that fails part-way must
             // not leave the last run's digest vouching for files it may have
             // half-written.
-            forgetSourceDigest();
+            earlyExit.forget();
             // Asked before generation, whose sidecar read retires these modules.
             Set<String> departedModules = ModuleSidecar.staleModulePaths(root);
             generateFiles();
@@ -655,7 +662,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
             checkOrphansIfShortCircuited();
             warnAboutMergeStateIfShortCircuited();
             forgetOptedOutOutputs(departedModules);
-            recordSourceDigest();
+            earlyExit.record(bodyScanner.warningsReported(), bodyScanner.valuesFromOutsideTheRound());
         }
     }
 
@@ -712,9 +719,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         // Dependency manifests are looked up from this round's import list, so this must run
         // while the round is live: once processing is over the Tree API can no longer map an
         // element back to its compilation unit.
-        if (transitiveReader != null) {
-            transitiveReader.scanRound(processingEnv, roundEnv);
-        }
+        transitive.scanRound(processingEnv, roundEnv);
         recordLockedPositions(roundEnv, presentFqns);
         validateAnnotations(new CountingMessager(processingEnv.getMessager()), roundEnv, presentFqns,
             collector.roundIndex());
@@ -778,6 +783,10 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         // daemon (#1075). An earlier round's failure leaves the final round to release it.
         if (finalRound) {
             VibeTagsLogger.shutdown(root);
+        } else {
+            // The model may lack what this round never reached, so the final round must not
+            // write from it (#1143).
+            collectionFailed.set(true);
         }
     }
 
@@ -828,59 +837,22 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         avoids = "Adding such a step without a clause here: a no-op rebuild then skips it with nothing reporting it (#834)")
     private boolean earlyExitAllowed() {
         return writeCache != null && !checkMode && enforceFamilies.isEmpty() && !baselineUpdate
-            && transitiveReader == null && !manifestEmitEnabled;
+            && !transitive.inherits() && !transitive.publishes();
     }
 
     /**
      * Whether this live round is skipped because the first round with sources matched the last
-     * clean run (#834). Decides on that first round and remembers the answer for the rest.
+     * clean run (#834); {@link EarlyExit#skipRound} decides, from what this processor knows.
      */
     private boolean skipThisRound(RoundEnvironment roundEnv, RoundSources sources) {
-        if (roundEnv.getRootElements().isEmpty()) {
-            return sourcesUnchanged.get();
-        }
-        int round = roundsWithSources.incrementAndGet();
-        if (sourcesUnchanged.get()) {
-            // Another processor generated sources after the first round was skipped. The recorded
-            // run never had them, so the skip can no longer be vouched for.
-            sourcesAppearedAfterSkip.set(true);
-            return true;
-        }
-        if (round == 1 && earlyExitAllowed()) {
-            String digest = digestOf(sources);
-            sourceDigest = digest;
-            List<ReplayableDiagnostic> recorded = digest != null && inputsUnchangedSince(digest)
-                ? recordedDiagnostics() : null;
-            sourcesUnchanged.set(recorded != null);
-            if (recorded != null) {
+        return earlyExit.skipRound(!roundEnv.getRootElements().isEmpty(), earlyExitAllowed(),
+            () -> digestOf(sources), recorded -> {
                 // Here, in the live round the walk would have run in, so each anchor still resolves
                 // to its element and javac places the warning where the cold build placed it.
                 Messager messager = processingEnv.getMessager();
                 Elements elements = sources.elements();
                 recorded.forEach(d -> d.replay(messager, elements));
-            }
-        }
-        return sourcesUnchanged.get();
-    }
-
-    /**
-     * What the last clean run's validation printed, decoded, or {@code null} when a line of the
-     * record cannot be read: a build that cannot repeat its warnings exactly must walk (#856).
-     */
-    private @Nullable List<ReplayableDiagnostic> recordedDiagnostics() {
-        WriteCache cache = writeCache;
-        if (cache == null) {
-            return null;
-        }
-        List<ReplayableDiagnostic> decoded = new java.util.ArrayList<>();
-        for (String line : cache.getSourceDiagnostics()) {
-            ReplayableDiagnostic d = ReplayableDiagnostic.decode(line);
-            if (d == null) {
-                return null;
-            }
-            decoded.add(d);
-        }
-        return decoded;
+            });
     }
 
     /** This round's {@link SourceDigest}, or {@code null} when the round cannot be vouched for. */
@@ -892,28 +864,6 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         return SourceDigest.of(VERSION, processingEnv.getOptions(), currentModuleId(),
             moduleIdentity != null && moduleIdentity.isTestSourceSet(), root, compilationRoot(), files,
             SourceDigest.annotationsIdentity(processingEnv.getFiler()));
-    }
-
-    /**
-     * Whether {@code digest} is what the last clean run of this module recorded, and nothing the
-     * digest cannot see has moved since: the same checks the fingerprint short-circuit in
-     * {@code generateFiles()} makes, taken here because a skipped walk leaves nothing to regenerate
-     * from if one of them fails later.
-     */
-    private boolean inputsUnchangedSince(String digest) {
-        WriteCache cache = writeCache;
-        if (cache == null) {
-            return false;
-        }
-        cache.bindModule(currentModuleId());
-        String recorded = cache.getSourceDigest();
-        // Not a secret, but isEqual says what is meant, byte for byte, with no special case.
-        return recorded != null
-            && java.security.MessageDigest.isEqual(digest.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                recorded.getBytes(java.nio.charset.StandardCharsets.UTF_8))
-            && Long.toHexString(ModuleSidecar.computeSidecarStamp(root)).equals(cache.getSidecarStamp())
-            && !ModuleSidecar.anyStale(root)
-            && cache.allCachedFilesStable();
     }
 
     /**
@@ -933,9 +883,8 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         avoids = "Adding one there without a call here: a no-op rebuild that takes the early exit drops it in silence (#859)")
     private void finishUnchangedBuild() {
         Messager messager = processingEnv.getMessager();
-        String digest = sourceDigest;
-        String shortDigest = digest == null ? "" : digest.substring(0, 12);
-        if (sourcesAppearedAfterSkip.get()) {
+        String shortDigest = earlyExit.shortDigest();
+        if (earlyExit.appearedAfterSkip()) {
             // The flush re-reads and rewrites the root .vibetags-cache, so in a reactor it takes the
             // lock generation flushes under: racing a sibling's flush, either side's changes could
             // be lost, this clear among them, leaving a digest that vouches for a skip (#916).
@@ -943,7 +892,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
             try (@SuppressWarnings("PMD.UnusedLocalVariable") GenerationLock generation = sharesRootWithSiblings()
                     ? GenerationLock.acquire(root, currentModuleId(), log)
                     : GenerationLock.none()) {
-                forgetSourceDigest();
+                earlyExit.forget();
             }
             messager.printMessage(Diagnostic.Kind.NOTE,
                 "VibeTags: another processor generated sources after the first round was skipped as"
@@ -963,7 +912,8 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         if (log != null) {
             log.info("Inputs unchanged (source digest {}). Skipping the collection walk and generate phase.",
                 shortDigest);
-            log.debug("round.skip reason=sources-unchanged digest={} rounds={}", shortDigest, roundsWithSources.get());
+            log.debug("round.skip reason=sources-unchanged digest={} rounds={}", shortDigest,
+                earlyExit.roundsWithSources());
         }
         warnAboutHandAuthoredYamlKeys();
         warnAboutModuleIdCollision();
@@ -1012,16 +962,6 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         }
     }
 
-    /** Clears this module's recorded source digest, so nothing vouches for the next build yet. */
-    private void forgetSourceDigest() {
-        WriteCache cache = writeCache;
-        if (cache != null) {
-            cache.bindModule(currentModuleId());
-            cache.setSourceDigest(null);
-            cache.flush();
-        }
-    }
-
     /**
      * Drops the write cache's record of every output whose opt-in has been deleted, at the root and
      * in the compiling module's own directory. Without it a platform that was opted out kept every
@@ -1029,7 +969,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
      * directories this round resolves opt-ins in: a sibling module's are its own round's to judge.
      * The exception is a module that has left the build: no round of its own will come, its nested
      * output went with its directory, and the record of it blocked the remaining modules the same
-     * way. Before {@link #recordSourceDigest}, which flushes.
+     * way. Before {@link EarlyExit#record}, which flushes.
      *
      * @param departedModules module paths whose directory was gone when this generation started
      */
@@ -1059,35 +999,6 @@ public class AIGuardrailProcessor extends AbstractProcessor {
     }
 
     /**
-     * Records this compilation's source digest after a completed generation, when the next build
-     * may be skipped on its strength: the round was digestible, it was the only round with sources,
-     * and everything it printed during the walk can be printed again. Validation's warnings and
-     * notes are recorded with the digest and replayed (#856). The method-body scanner's are not: they
-     * are anchored to a local declaration that has no {@code Element} to name, so a build that
-     * raised one still walks next time. Neither is a build with an annotation value that the round's
-     * sources do not determine, a constant off the classpath: the digest is of those sources, and
-     * would vouch for a value it never read. Otherwise the digest stays cleared, and the next build walks.
-     */
-    private void recordSourceDigest() {
-        WriteCache cache = writeCache;
-        if (cache == null) {
-            return;
-        }
-        String digest = sourceDigest;
-        List<String> diagnostics;
-        synchronized (liveDiagnostics) {
-            diagnostics = liveDiagnostics.stream().map(ReplayableDiagnostic::encode).toList();
-        }
-        boolean vouched = digest != null && roundsWithSources.get() == 1
-            && liveErrors.get() == 0 && bodyScanner.warningsReported() == 0
-            && bodyScanner.valuesFromOutsideTheRound() == 0
-            && diagnostics.size() <= MAX_REPLAYED_DIAGNOSTICS;
-        cache.bindModule(currentModuleId());
-        cache.setSourceDigest(vouched ? digest : null, vouched ? diagnostics : List.of());
-        cache.flush();
-    }
-
-    /**
      * The directory identifying the module being compiled: the module root resolved from this
      * compilation's sources when available, else the JVM working directory (previous behavior —
      * correct for single-module builds and non-javac compilers).
@@ -1103,7 +1014,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
      */
     private String currentRegionId() {
         return moduleIdOverride != null
-            ? moduleIdOverride : ModuleSidecar.computeModuleId(compilationRoot(), root);
+            ? moduleIdOverride : ModuleIds.computeModuleId(compilationRoot(), root);
     }
 
     /**
@@ -1151,188 +1062,9 @@ public class AIGuardrailProcessor extends AbstractProcessor {
     /** The sidecar id for this compilation: the region plus its source set. */
     private String currentModuleId() {
         String sourceSet = moduleIdentity != null ? moduleIdentity.sourceSet() : ModuleIdentity.MAIN;
-        return ModuleSidecar.scopedModuleId(currentRegionId(), sourceSet);
+        return ModuleIds.scopedModuleId(currentRegionId(), sourceSet);
     }
 
-    /**
-     * A path-valued option, or {@code null} when it is absent, blank, or not a path this
-     * filesystem can represent. The last case used to throw InvalidPathException out of
-     * {@link #init}, which nothing catches: process() guards generation, init() guarded nothing,
-     * and one illegal character in {@code -Avibetags.manifest.dir} failed the whole compilation
-     * with an uncaught-exception diagnostic. The reason is reported, the raw value is not: it can
-     * hold the very byte a terminal cannot print.
-     */
-    static @Nullable Path pathOption(Map<String, String> options, String key, Messager messager) {
-        String value = options.get(key);
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        try {
-            return Paths.get(value.strip());
-        } catch (InvalidPathException rejected) {
-            // Windows puts the offending character inside the reason ("Illegal char <?>"), so
-            // the reason is filtered the same way the value is withheld.
-            String reason = rejected.getReason().codePoints().filter(c -> c >= 0x20)
-                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
-                .toString();
-            messager.printMessage(Diagnostic.Kind.WARNING,
-                "VibeTags: -A" + key + " is not a valid path on this filesystem ("
-                    + reason + "); option ignored.");
-            return null;
-        }
-    }
-
-    /**
-     * A boolean option. A bare {@code -Akey} is true, {@code true}/{@code false} in any case are
-     * themselves, and anything else warns and keeps the default. Until this existed each option
-     * read its own literal ({@code check} only "true", {@code cache} only "false") and every other
-     * spelling was silently the default: a CI gate written {@code -Avibetags.check=yes} generated
-     * instead of checking and was green forever.
-     */
-    static boolean booleanOption(Map<String, String> options, String key, boolean defaultValue,
-                                 Messager messager) {
-        if (!options.containsKey(key)) {
-            return defaultValue;
-        }
-        String value = options.get(key);
-        if (value == null || value.isBlank()) {
-            return true; // javac hands a bare -Akey over with no value
-        }
-        String normalised = value.strip();
-        if ("true".equalsIgnoreCase(normalised)) {
-            return true;
-        }
-        if ("false".equalsIgnoreCase(normalised)) {
-            return false;
-        }
-        messager.printMessage(Diagnostic.Kind.WARNING,
-            "VibeTags: -A" + key + "=" + value + " is not true or false; using the default ("
-                + defaultValue + ").");
-        return defaultValue;
-    }
-
-    /**
-     * Parses a non-negative integer option, warning and falling back to "no limit" on nonsense.
-     * A mistyped cap must not fail somebody's compile over an advisory feature.
-     */
-    private static int parsePositiveInt(@Nullable String value, Messager messager) {
-        if (value == null || value.isBlank()) {
-            return 0;
-        }
-        try {
-            int parsed = Integer.parseInt(value.strip());
-            return Math.max(parsed, 0);
-        } catch (NumberFormatException e) {
-            messager.printMessage(Diagnostic.Kind.WARNING,
-                "VibeTags: -Avibetags.manifest.max is not a number ('" + value + "'); no limit applied.");
-            return 0;
-        }
-    }
-
-    /**
-     * Folds the guardrails discovered on the compile classpath into the collector, so they reach
-     * the model every renderer and the build fingerprint read from.
-     *
-     * <p>Runs before {@link #generateFiles()} for a reason worth stating: that method's first act
-     * is a fingerprint short-circuit, and inherited rules are the one input the annotation set
-     * cannot speak for. A dependency upgrade changes what the files should say while every
-     * annotation in this project is byte-identical, so rules arriving after the fingerprint would
-     * simply never be written, with nothing anywhere reporting a problem.
-     */
-    private void applyTransitiveRules() {
-        TransitiveManifestReader reader = this.transitiveReader;
-        if (reader == null || !resolveTransitiveSources(reader)) {
-            return;
-        }
-        TransitiveRules.Capped capped = TransitiveRules.capped(reader.rules(), maxTransitiveAdvisory);
-        collector.addTransitiveRules(capped.kept());
-        reportTransitiveRules(capped, reader.lookupCount());
-    }
-
-    /**
-     * Resolves the manifests named by option, then says whether discovery can answer here at all.
-     * When it cannot, a note says so: reporting nothing would read exactly like "no dependency
-     * publishes guardrails", which is the answer a reader would act on.
-     */
-    private boolean resolveTransitiveSources(TransitiveManifestReader reader) {
-        // A build tool that resolved the dependency graph itself, or a compiler with no Tree API,
-        // supplies its keys explicitly. Both run in addition to import discovery, never instead:
-        // a project may legitimately use one for the module path and the other for the classpath.
-        if (manifestDir != null) {
-            for (String bad : reader.resolveDirectory(manifestDir)) {
-                processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
-                    "VibeTags: could not read dependency manifest " + bad);
-            }
-        }
-        if (!manifestPackages.isEmpty()) {
-            reader.resolveExplicit(processingEnv.getFiler(), manifestPackages);
-        }
-        if (!reader.treesUnavailable() || manifestDir != null || !manifestPackages.isEmpty()) {
-            return true;
-        }
-        processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE,
-            "VibeTags: transitive guardrails opted in, but this compiler exposes no Tree API ("
-                + reader.treesUnavailableReason() + "); dependency manifests were not discovered. "
-                + "Use -Avibetags.manifest.dir or -Avibetags.manifest.packages.");
-        if (log != null) {
-            log.info("Transitive discovery skipped: no Tree API ({}).", reader.treesUnavailableReason());
-        }
-        return false;
-    }
-
-    /** Says how many inherited rules were kept, and what the advisory cap dropped. */
-    private void reportTransitiveRules(TransitiveRules.Capped capped, int lookups) {
-        int kept = capped.kept().size();
-        int dropped = capped.dropped();
-        if (kept + dropped > 0) {
-            processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE,
-                "VibeTags: inherited " + kept + " guardrail(s) from dependencies"
-                    + (dropped > 0 ? " (" + dropped + " advisory rule(s) dropped by -Avibetags.manifest.max="
-                        + maxTransitiveAdvisory + ")" : "")
-                    + " after " + lookups + " classpath lookup(s).");
-        }
-        if (log != null) {
-            log.info("Transitive guardrails: {} kept, {} dropped, {} lookups.", kept, dropped, lookups);
-            if (dropped > 0) {
-                // A cap that reports nothing is indistinguishable from full coverage.
-                log.warn("transitive.skip reason=advisory-cap cap={} dropped={}", maxTransitiveAdvisory, dropped);
-            }
-        }
-    }
-
-    /**
-     * Publishes this build's package-level guardrails into its own class output, where the JAR task
-     * picks them up. No-op unless {@code .vibetags-manifest} opted the build in.
-     */
-    private void emitTransitiveManifests() {
-        if (!manifestEmitEnabled) {
-            return;
-        }
-        try {
-            List<String> written = TransitiveManifestWriter.emit(
-                processingEnv.getFiler(), collector.model(), manifestOrigin, VERSION, log);
-            if (!written.isEmpty()) {
-                processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE,
-                    "VibeTags: published " + written.size() + " dependency manifest(s) for "
-                        + String.join(", ", written)
-                        + (manifestOrigin.isEmpty()
-                            ? " (no origin coordinate set; consumers will see the rules unattributed)"
-                            : " as " + manifestOrigin));
-            }
-            if (log != null) {
-                log.info("Published {} transitive manifest(s).", written.size());
-            }
-        } catch (IOException | RuntimeException e) {
-            // Publishing is advisory. A Filer that refuses the write (a second annotation-processing
-            // pass over the same output, a read-only build directory) must not fail the library's
-            // build over a file only its consumers read.
-            processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
-                "VibeTags: could not publish dependency manifests (build not affected): " + e);
-            if (log != null) {
-                log.warn("manifest.skip reason=write-failed detail={}", e.toString());
-            }
-        }
-    }
 
     @AILocked(reason = "Step order is load-bearing: fingerprint check → sidecar write → sidecar read → merge → file write → cache flush; reordering steps silently skips regeneration or corrupts multi-module output")
     private void generateFiles() {
@@ -1509,8 +1241,8 @@ public class AIGuardrailProcessor extends AbstractProcessor {
         try {
             pool.submit(() -> plan.writes().parallelStream().forEach(write -> {
                 boolean changed = writeFileIfChanged(write.path().toString(), write.content(), write.hasNewRules());
-                String relPath = root.relativize(write.path()).toString().replace('\\', '/');
-                statusQueue.add(new String[]{relPath, changed ? "updated" : "no changes"});
+                String relPath = PathStrings.relative(root, write.path());
+                statusQueue.add(new String[]{relPath, writeStatus(write.path(), changed)});
             })).get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -1614,61 +1346,29 @@ public class AIGuardrailProcessor extends AbstractProcessor {
     }
 
     /**
-     * Says out loud that this round is writing an aggregate without a module it can see but not read.
-     *
-     * <p>A sidecar written by a newer processor, or one locked or mid-rename under a parallel
-     * build, is skipped and never deleted - correctly, because deleting it would lose that module
-     * for good. The gap was that skipping was announced only at DEBUG. The module then vanished
-     * from CLAUDE.md and from the granular rule files with nothing said, and the developer met it
-     * as an unexplained diff. Issue #590 was that shape reached by an older format; issue #592 is
-     * the same shape reached by a newer one, which no change here can prevent because the
-     * processor that drops the regions is the older one.
-     *
-     * <p>A warning rather than an error: the output is stale, not wrong, it repairs itself on the
-     * next round once the file is readable, and failing a consumer's compile over a sibling's
-     * temporary lock would be worse than the diff this exists to explain.
+     * The status generateFiles() prints for {@code file} after its write: {@code updated},
+     * {@code not written} when the writer warned that it failed or declined, or {@code no changes}.
+     * The writer's {@code false} covers the last two alike, and reporting both as
+     * {@code no changes} contradicted the warning printed just above it (#1208).
      */
-    private void warnAboutSidecarsThisRoundCouldNotRead(Path root) {
-        List<String> unreadable = ModuleSidecar.unreadableSidecarNames(root);
-        if (unreadable.isEmpty()) {
-            return;
+    private String writeStatus(Path file, boolean changed) {
+        if (changed) {
+            return "updated";
         }
-        processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
-            "VibeTags: " + unreadable.size() + " module sidecar(s) could not be read this round, so"
-                + " the modules they describe are missing from the generated files: "
-                + String.join(", ", unreadable)
-                + ". A sidecar written by a newer VibeTags than this one (a mixed-version reactor)"
-                + " or held open by a parallel build reads this way. Nothing was deleted; build"
-                + " again with one version throughout and the regions come back.");
-        if (log != null) {
-            log.warn("sidecar.unreadable count={} names={}", unreadable.size(), unreadable);
-        }
+        return fileWriter.leftUnwritten(file) ? "not written" : "no changes";
     }
 
     /**
-     * The diagnostics that belong immediately after the sidecar read, both about the same thing:
-     * a merged file that is missing a module's guardrails.
+     * The diagnostics that belong immediately after the sidecar read, all about the same thing: a
+     * merged file that is missing a module's guardrails, or that points at rule files no build will
+     * write. {@link PartialMergeDiagnostics} raises them; this is their one call site.
      *
-     * <p>Hosting the second one here rather than calling it from {@code generateFiles()} is
+     * <p>Hosting every one of them here rather than calling each from {@code generateFiles()} is
      * deliberate. That method is {@code @AILocked} for step order and the repository dogfoods its
      * own locked-files guard as a required check, so adding a call there fails the build for a
      * change that moves no step. One call site for every post-read diagnostic keeps the lock armed
      * for everyone else. (The name once described only the first check, because renaming the call
      * would have edited the locked body; #766 lifted the lock once and fixed it.)
-     *
-     * <p>Warns when a platform was opted into after some module last compiled, so the merged file is
-     * missing that module's guardrails.
-     *
-     * <p>Creating an opt-in file at a reactor root activates a platform for the whole build, but a
-     * sidecar only carries bodies for the services that were active when its module last ran. An
-     * incremental build recompiles the modules whose sources changed and no others, so the new
-     * file is assembled from a subset — well-formed, plausible, and missing whole modules. Nothing
-     * about it looks wrong, and check mode would compare a later build against it happily.
-     *
-     * <p>The content cannot be repaired from here: rendering a module's body needs that module's
-     * annotations, which only its own compilation sees. So the honest remedy is to say so, name the
-     * modules, and let the developer run the full build that fixes it. A WARNING rather than a NOTE
-     * because the file on disk is wrong until they do.
      */
     @AIContext(
         focus = "Every warning hosted here describes state still on disk: warnAboutMergeState raises it again on a rebuild that changes nothing",
@@ -1677,335 +1377,9 @@ public class AIGuardrailProcessor extends AbstractProcessor {
             Set<String> activeServices, Map<String, Path> serviceFiles,
             List<ModuleSidecar> allSidecars) {
         mergeStateChecked.set(true);
-        warnAboutSidecarsThisRoundCouldNotRead(root);
-        warnAboutUnusableMirrorConfigs();
-        if (allSidecars.size() < 2) {
-            return; // Single module: its own round is by definition current.
-        }
-        for (String service : activeServices) {
-            warnIfServiceOptedInAfterModulesCompiled(service, serviceFiles.get(service), allSidecars);
-        }
-        warnAboutGranularOptedOutSinceAModuleLastCompiled(activeServices, allSidecars);
-        warnAboutSiblingRuleFilesThatAreMissing(activeServices, serviceFiles, allSidecars);
-        warnAboutElementsClaimedByTwoRegions(allSidecars);
-    }
-
-    private void warnIfServiceOptedInAfterModulesCompiled(
-            String service, @Nullable Path optIn, List<ModuleSidecar> allSidecars) {
-        if (optIn == null || !Files.isRegularFile(optIn)) {
-            return;
-        }
-        // TESTING.md breaks this warning's premise, which is that a current module contributes
-        // a body for every active service. A main round renders nothing for `testing` by
-        // design, so the main sidecar never carries one however current it is, while the file's
-        // own mtime is whatever the test round last wrote. Every routed project would be told
-        // on every build that a complete file is missing a module. A warning that is always
-        // wrong is worse than none: it teaches the reader to skip the one that is right.
-        if (Platform.TESTING.getServiceKey().equals(service)) {
-            return;
-        }
-        long optedInAt;
-        try {
-            optedInAt = Files.getLastModifiedTime(optIn).toMillis();
-        } catch (IOException e) {
-            return;
-        }
-        List<String> behind =
-            ModuleSidecar.modulesPredatingOptIn(root, service, optedInAt, allSidecars);
-        if (behind.isEmpty()) {
-            return;
-        }
-        processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
-            "VibeTags: " + PathStrings.relative(root, optIn)
-                + " was opted into after " + String.join(", ", behind)
-                + " last compiled, so " + (behind.size() == 1 ? "its guardrails are" : "their guardrails are")
-                + " missing from it. Run a full build to complete the file.");
-        if (log != null) {
-            log.warn("merge.partial service={} modulesBehind={} reason=opted-in-after-last-compile",
-                service, behind);
-        }
-    }
-
-    /**
-     * Warns about each {@code .vibetags-mirror} that exists but cannot be used (#1098). Mirroring
-     * treats such a config as absent, so its module receives no mirrored rules while the build stays
-     * green. Before every module's own early return, since a reactor with one annotated module still
-     * mirrors.
-     */
-    private void warnAboutUnusableMirrorConfigs() {
-        for (MirrorConfig.Unusable config : MirrorConfig.unusable(root)) {
-            String file = config.relativeTo(root);
-            processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
-                "VibeTags: " + file + " is ignored: " + config.reason()
-                    + ". Its module receives no mirrored rules until it is fixed.");
-            if (log != null) {
-                log.warn("mirror.skip file={} reason=unusable-config detail={}", file, config.reason());
-            }
-        }
-    }
-
-    /**
-     * Warns when two surviving regions claim the same annotated element.
-     *
-     * <p>An element belongs to exactly one module, so two regions naming it are the same sources
-     * read twice under two identities, and every generated file states that guardrail twice. The
-     * region prune retires the loser when one region's elements are entirely covered by a fresher
-     * one, but it demands full containment on purpose: a reactor root that compiles sources of its
-     * own keeps at least one element no submodule has, and retiring it would drop real guardrails.
-     *
-     * <p>A leftover sidecar whose element set is a superset only because it is <em>stale</em> falls
-     * in the gap: it fails containment by one element, so both regions survive and everything they
-     * share is duplicated. That is also why the reported case would not reproduce reliably. When
-     * the leftover's elements happen to match the live module's exactly, containment holds and the
-     * prune cleans it up; one stale extra and it does not (issue #438).
-     *
-     * <p>This cannot be repaired here. A sidecar records element ids, not whether their sources
-     * still exist, so a stale extra element is indistinguishable from a genuinely root-owned one;
-     * and a region carries rendered text rather than a list, so it cannot have one element
-     * subtracted from it without the sources that produced it. Naming the duplicate and the
-     * sidecar to delete is the remedy, and deleting a sidecar is already the documented escape for
-     * a module whose last contribution outlived it.
-     */
-    private void warnAboutElementsClaimedByTwoRegions(List<ModuleSidecar> allSidecars) {
-        if (allSidecars.size() < 2) {
-            return;
-        }
-        Map<String, Set<String>> regionsByElement = new java.util.LinkedHashMap<>();
-        for (ModuleSidecar sidecar : allSidecars) {
-            for (String element : sidecar.getElementIds()) {
-                regionsByElement
-                    .computeIfAbsent(element, k -> new java.util.LinkedHashSet<>())
-                    .add(sidecar.getRegionId());
-            }
-        }
-        List<String> duplicated = new java.util.ArrayList<>();
-        Set<String> regionsInvolved = new java.util.LinkedHashSet<>();
-        regionsByElement.forEach((element, regions) -> {
-            if (regions.size() > 1) {
-                duplicated.add(element + " (" + String.join(" and ", regions) + ")");
-                regionsInvolved.addAll(regions);
-            }
-        });
-        if (duplicated.isEmpty()) {
-            return;
-        }
-        // Report at most a few, or a wholesale collision would print one line per element.
-        List<String> shown = duplicated.size() > MAX_DUPLICATES_SHOWN
-            ? duplicated.subList(0, MAX_DUPLICATES_SHOWN) : duplicated;
-        String more = duplicated.size() > shown.size()
-            ? " and " + (duplicated.size() - shown.size()) + " more" : "";
-        processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
-            "VibeTags: " + String.join(", ", shown) + more + " claim the same annotated element"
-                + (duplicated.size() == 1 ? "" : "s")
-                + " under more than one module, so every generated file states"
-                + (duplicated.size() == 1 ? " that guardrail" : " those guardrails")
-                + " twice. An element belongs to exactly one module, so one of these regions is a"
-                + " leftover from an earlier layout. Delete the sidecar that no longer describes a"
-                + " module you build: " + String.join(", ", sidecarNames(regionsInvolved)) + ".");
-        if (log != null) {
-            log.warn("region.duplicate elements={} regions={} reason=element-claimed-twice",
-                duplicated.size(), regionsInvolved);
-        }
-    }
-
-    /** The on-disk sidecar filenames for the given regions, for a message a reader can act on. */
-    private static List<String> sidecarNames(Set<String> regionIds) {
-        List<String> names = new java.util.ArrayList<>();
-        for (String regionId : regionIds) {
-            names.add(ModuleSidecar.SIDECAR_PREFIX + regionId);
-        }
-        return names;
-    }
-
-
-    /**
-     * Warns when the aggregate will keep naming a granular rule file that is not on disk and that
-     * this build will not write.
-     *
-     * <p>Each module writes only its own granular files: the write plan comes from the compiling
-     * module's elements, and a sibling's stems are added to the cleanup-exclusion set so they are
-     * protected from deletion rather than rewritten. That is deliberate, because writing into
-     * another module's rule files is the reach that deleted 256 committed files in issue #383,
-     * inverted. The consequence is that a file lost to {@code git clean}, a bad merge or a granular
-     * opt-out round trip stays lost until its own module recompiles, while the aggregate still
-     * points at it as the authoritative source. The guardrail is then stated nowhere: not inline,
-     * because the region is collapsed to an index, and not in a rule file, because it is gone.
-     *
-     * <p>Restoring it here would need the sidecar format to change — a {@code GranularContribution}
-     * carries globs and body but neither the description nor the display name the renderer needs —
-     * so this reports instead of repairing (issue #435).
-     *
-     * <p>The compiling module's own stems are excluded, because this build is about to write them:
-     * without that, every first build would warn about the files it is in the middle of creating.
-     */
-    private void warnAboutSiblingRuleFilesThatAreMissing(Set<String> activeServices,
-                                                         Map<String, Path> serviceFiles,
-                                                         List<ModuleSidecar> allSidecars) {
-        if (allSidecars.size() < 2) {
-            return; // Nobody else to have lost a file.
-        }
-        List<Path> granularDirs = granularDirectories(activeServices, serviceFiles);
-        if (granularDirs.isEmpty()) {
-            return;
-        }
-        Set<String> mine = GranularRulesWriter
-            .contributionsFor(elementRules, RoleConfig.load(root)).keySet();
-        List<String> missing = new java.util.ArrayList<>();
-        for (Path dir : granularDirs) {
-            addMissingSiblingStems(missing, dir, mine, allSidecars);
-        }
-        if (missing.isEmpty()) {
-            return;
-        }
-        java.util.Collections.sort(missing);
-        processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
-            "VibeTags: the generated files name " + String.join(", ", missing)
-                + " as the authoritative rule file(s) for those elements, but they are not on disk"
-                + " and this build does not write another module's files. Their guardrails are"
-                + " stated nowhere until that module recompiles. Run a full build to restore them.");
-        if (log != null) {
-            log.warn("granular.missing entries={} reason=sibling-file-absent", missing);
-        }
-    }
-
-    /** The directory of every active granular service, in the order the services are active. */
-    private static List<Path> granularDirectories(Set<String> activeServices, Map<String, Path> serviceFiles) {
-        List<Path> dirs = new java.util.ArrayList<>();
-        for (String service : activeServices) {
-            Path dir = serviceFiles.get(service);
-            if (dir != null && ServiceRegistry.writesDirectory(service)) {
-                dirs.add(dir);
-            }
-        }
-        return dirs;
-    }
-
-    /**
-     * Adds {@code "<region>'s <stem>"} to {@code missing}, once, for each stem a sibling recorded at
-     * the root that has no file in {@code dir} and that this build does not write itself, compared
-     * case-folded.
-     */
-    private static void addMissingSiblingStems(List<String> missing, Path dir, Set<String> mine,
-                                               List<ModuleSidecar> allSidecars) {
-        // Folded, as GranularMerge folds them: stems that differ only in case are one file on a
-        // case-insensitive filesystem and carry one merged contribution everywhere, so whichever
-        // spelling is on disk or about to be written states every colliding element (#1181).
-        Set<String> written = foldedStems(mine);
-        Set<String> present = foldedStems(stemsWithAFileIn(dir));
-        for (ModuleSidecar sidecar : allSidecars) {
-            // getGranularStems() is the union of two different namespaces: the stems this module
-            // writes at the ROOT, and the stems it writes into its OWN granular directory. Only the
-            // first kind can be looked for here, because `dir` is a root directory. The two coincide
-            // unless a role config renames one of them, which is exactly when they diverge: the
-            // root contributions are routed through the root's .vibetags-roles into a shared role
-            // file, while the module-scoped ones resolve against the module's own (usually absent)
-            // config and keep per-class names. Comparing those per-class names against the root
-            // directory reported files as missing that were never meant to be there. See issue #443.
-            Set<String> moduleScoped = sidecar.getModuleGranularContributions().keySet();
-            for (String stem : sidecar.getGranularStems()) {
-                String entry = sidecar.getRegionId() + "'s " + stem;
-                String folded = foldedStem(stem);
-                boolean accountedFor = moduleScoped.contains(stem) || written.contains(folded) || present.contains(folded);
-                if (!accountedFor && !missing.contains(entry)) {
-                    missing.add(entry);
-                }
-            }
-        }
-    }
-
-    /** {@code stem} as a case-insensitive filesystem and the cross-module merge see it (#525, #1181). */
-    private static String foldedStem(String stem) {
-        return stem.toLowerCase(java.util.Locale.ROOT);
-    }
-
-    private static Set<String> foldedStems(Set<String> stems) {
-        Set<String> folded = new java.util.HashSet<>();
-        for (String stem : stems) {
-            folded.add(foldedStem(stem));
-        }
-        return folded;
-    }
-
-    /**
-     * Every stem that has a file directly inside {@code dir}, whatever the extension: for
-     * {@code com.acme.Foo.instructions.md} that is each prefix ending before a dot, so
-     * {@code com.acme.Foo} is among them. Empty when the directory cannot be listed.
-     *
-     * <p>A set rather than a {@code startsWith} scan per stem, because the caller asks once per
-     * sidecar stem per service and both counts grow with the number of annotated classes.
-     */
-    private static Set<String> stemsWithAFileIn(Path dir) {
-        if (!Files.isDirectory(dir)) {
-            return Set.of();
-        }
-        Set<String> stems = new java.util.HashSet<>();
-        try (java.util.stream.Stream<Path> entries = Files.list(dir)) {
-            entries.map(Path::getFileName)
-                .filter(java.util.Objects::nonNull)
-                .map(Path::toString)
-                .forEach(name -> {
-                    for (int dot = name.indexOf('.'); dot >= 0; dot = name.indexOf('.', dot + 1)) {
-                        stems.add(name.substring(0, dot));
-                    }
-                });
-        } catch (IOException | RuntimeException unreadable) {
-            return Set.of(); // A diagnostic must never be the thing that fails a build.
-        }
-        return stems;
-    }
-
-
-    /**
-     * The opt-out mirror of the loop above, and the reason this pair is about partial merges
-     * generally rather than only about opt-ins, which is what {@code warnAboutPartialMerges} is
-     * named for.
-     *
-     * <p>While a granular directory is opted in, each module renders its region as a scoped-rules
-     * index: a list of elements plus the rule file that is authoritative for each. Opting the
-     * directory back out deletes those files. The module that recompiles re-renders its region
-     * inline, but a module that does not keeps the index it rendered earlier, so the aggregate
-     * names rule files that are gone and the guardrail behind them is stated nowhere at all. That
-     * is worse than the opt-in window, where a module is merely absent: here the reader is sent
-     * somewhere empty and the aggregate still calls it authoritative.
-     *
-     * <p>The signal is structural rather than a search of rendered text: a sidecar records the
-     * granular stems it contributed, so a module still holding stems when nothing is opted in is
-     * exactly a module whose region indexes deleted files. Dropping the granular service changes
-     * the fingerprint, so each module repairs its own region on its next compile and a full pass
-     * closes the window.
-     *
-     * <p>Deliberately narrow: silent while <em>any</em> granular service is still opted in, because
-     * stems are recorded per module rather than per service, so a partial opt-out cannot be told
-     * from a live one without a sidecar format change.
-     */
-    private void warnAboutGranularOptedOutSinceAModuleLastCompiled(
-            Set<String> activeServices, List<ModuleSidecar> allSidecars) {
-        if (allSidecars.size() < 2) {
-            return; // Single module: its own round is by definition current.
-        }
-        for (String service : activeServices) {
-            if (ServiceRegistry.writesDirectory(service)) {
-                return; // Still opted in somewhere; the collapsed shape is correct.
-            }
-        }
-        List<String> behind = allSidecars.stream()
-            .filter(sidecar -> !sidecar.getGranularStems().isEmpty())
-            .map(ModuleSidecar::getRegionId)
-            .distinct()
-            .sorted()
-            .toList();
-        if (behind.isEmpty()) {
-            return;
-        }
-        processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
-            "VibeTags: the granular rules directory was opted out after "
-                + String.join(", ", behind) + " last compiled, so "
-                + (behind.size() == 1 ? "its region still points" : "their regions still point")
-                + " at rule files that no longer exist. Run a full build to complete the file.");
-        if (log != null) {
-            log.warn("merge.partial modulesBehind={} reason=granular-opted-out-after-last-compile",
-                behind);
-        }
+        new PartialMergeDiagnostics(root, processingEnv.getMessager(), log).report(
+            activeServices, serviceFiles, allSidecars,
+            () -> GranularRulesWriter.contributionsFor(elementRules, RoleConfig.load(root)).keySet());
     }
 
     /**
@@ -2186,7 +1560,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
             : Set.of();
         // Role/topic routing for granular files (.vibetags-roles); null when absent → per-class.
         return new RoundTargets(serviceFiles, activeServices, compilationRoot,
-            currentRegionId(), currentModuleId(), ModuleSidecar.computeModulePath(compilationRoot, root),
+            currentRegionId(), currentModuleId(), ModuleIds.computeModulePath(compilationRoot, root),
             moduleServiceFiles, moduleActiveServices,
             RoleConfig.load(root), nestedModule ? RoleConfig.load(compilationRoot) : null);
     }
@@ -2316,29 +1690,14 @@ public class AIGuardrailProcessor extends AbstractProcessor {
     }
 
     /**
-     * Warns when another live module files its sidecar under this compilation's id (#869): the two
-     * share one region, so each one's build replaces the other's guardrails in the shared files,
-     * and the only other thing said about it is the replaced-region warning, which blames the
-     * compilation's sources. Renaming ids would move every committed region marker, so the fix is
-     * named instead: {@code -Avibetags.module} gives one of them an id of its own. Raised on the
-     * early exit too, like every warning a no-op rebuild must repeat (#859).
+     * Warns when another live module files its sidecar under this compilation's id (#869); see
+     * {@link se.deversity.vibetags.processor.internal.ModuleIdentityDiagnostics#warnAboutIdCollision}.
+     * Raised on the early exit too, like every warning a no-op rebuild must repeat (#859), which is
+     * why it logs through the current logger rather than {@code log}.
      */
     private void warnAboutModuleIdCollision() {
-        String moduleId = currentModuleId();
-        String mine = ModuleSidecar.computeModulePath(compilationRoot(), root);
-        String theirs = ModuleSidecar.collidingModulePath(root, moduleId, mine);
-        if (theirs == null) {
-            return;
-        }
-        String here = mine.isEmpty() ? "(root)" : PathStrings.forwardSlashes(mine);
-        processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
-            "VibeTags: modules '" + here + "' and '" + theirs + "' both resolve to the module id '" + moduleId
-                + "', so they share one sidecar and one region, and each build of one replaces the other's"
-                + " guardrails in the shared files. Give one of them an id of its own with -Avibetags.module=<name>.");
-        Logger current = VibeTagsLogger.currentFor(root);
-        if (current != null) {
-            current.warn("sidecar.collision moduleId={} path={} other={}", moduleId, here, theirs);
-        }
+        identityDiagnostics(VibeTagsLogger.currentFor(root)).warnAboutIdCollision(
+            currentModuleId(), ModuleIds.computeModulePath(compilationRoot(), root));
     }
 
     /** The source set this compilation compiles; {@code main} until a round has resolved it. */
@@ -2463,15 +1822,9 @@ public class AIGuardrailProcessor extends AbstractProcessor {
     }
 
     /**
-     * Warns when this compilation generated a complete set of guardrail files as its own root while
-     * an ancestor's build definition names it as one of its modules.
-     *
-     * <p>That is what a module which did not inherit {@code -Avibetags.root} looks like: it renders
-     * correctly into its own directory, contributes nothing to the reactor, and its whole
-     * {@code <project_guardrails>} section is simply absent from the merged root — silently
-     * (<a href="https://github.com/PIsberg/vibetags/issues/296">issue #296</a>). The check is gated
-     * on the reactor <em>declaring</em> this directory as a module, so a standalone project that
-     * merely lives inside another repository never trips it.
+     * Warns when this compilation generated as its own root while an ancestor's build declares it
+     * as a module (#296); see
+     * {@link se.deversity.vibetags.processor.internal.ModuleIdentityDiagnostics#warnIfDetachedFromReactor}.
      */
     private void warnIfDetachedFromReactor(Path compilationRoot) {
         warnIfDetachedFromReactor(compilationRoot, collector.anyAnnotationsFound());
@@ -2483,24 +1836,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
      * source-digest early exit never filled (#1063).
      */
     private void warnIfDetachedFromReactor(Path compilationRoot, boolean contributes) {
-        if (!compilationRoot.equals(root) || !contributes) {
-            return; // already sharing a root with siblings, or nothing to contribute anyway
-        }
-        ReactorRootDetector.findReactorRootAbove(root).ifPresent(this::warnDetachedFrom);
-    }
-
-    /** Says that this module generated as its own root although {@code reactorRoot} declares it. */
-    private void warnDetachedFrom(Path reactorRoot) {
-        String moduleName = PathStrings.relative(reactorRoot, root);
-        processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
-            "VibeTags: module '" + moduleName + "' generated its guardrails as its own root ("
-                + root + "), but " + reactorRoot + " declares it as a module. Its guardrails are"
-                + " NOT part of that reactor's merged files. Pass -Avibetags.root=" + reactorRoot
-                + " for this module — most often it overrides the compiler plugin's compilerArgs or"
-                + " annotationProcessorPaths and so does not inherit the reactor's configuration.");
-        if (log != null) {
-            log.warn("module.detached module={} moduleRoot={} reactorRoot={}", moduleName, root, reactorRoot);
-        }
+        identityDiagnostics(log).warnIfDetachedFromReactor(compilationRoot, contributes);
     }
 
     /** True when anything in the always-on safety tier was annotated this compilation. */
@@ -2514,102 +1850,19 @@ public class AIGuardrailProcessor extends AbstractProcessor {
     }
 
     /**
-     * Warns when Gradle subprojects are declared in {@code settings.gradle} but carry no build
-     * file of their own, so they all resolve to the same module identity.
-     *
-     * <p>A module root is the nearest ancestor holding a {@code pom.xml} or {@code build.gradle
-     * (.kts)}; {@code settings.gradle} is deliberately not one of those markers, because it names
-     * the root of a build rather than a module inside it. When every subproject is configured from
-     * the root build file the walk passes straight through them, so each writes the same sidecar
-     * and overwrites the one before it. The surviving aggregate carries the last subproject to
-     * compile and nothing else, with no duplicate and no stale text to give it away: issue #278's
-     * last-writer-wins, in the one layout where the tree cannot supply an identity.
-     *
-     * <p>Nothing in a javac round says which Gradle subproject it belongs to, so this cannot be
-     * repaired here. Naming the option that fixes it is the whole remedy.
-     *
-     * <p>Narrow on purpose. It fires only when the compiling module resolved to the VibeTags root
-     * itself, only for included directories that exist, carry sources, and have no build file of
-     * their own, and never when {@code -Avibetags.module} has already been passed.
-     */
-    private void warnIfSubprojectsShareTheRootIdentity(Path compilationRoot) {
-        if (moduleIdOverride != null || !compilationRoot.equals(root)) {
-            return;
-        }
-        List<String> collapsing = collapsingGradleSubprojects();
-        if (collapsing.isEmpty()) {
-            return;
-        }
-        processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
-            "VibeTags: " + String.join(", ", collapsing)
-                + (collapsing.size() == 1 ? " is declared as a Gradle subproject but has"
-                                          : " are declared as Gradle subprojects but have")
-                + " no build file of its own, so it resolves to this root and shares one module"
-                + " identity with every other such subproject. They overwrite one another's"
-                + " guardrails and only the last to compile survives. Pass"
-                + " -Avibetags.module=${project.name} in the shared build file to give each one"
-                + " its own identity.");
-        if (log != null) {
-            log.warn("module.collapsed subprojects={} root={} reason=no-build-file-of-their-own",
-                collapsing, root);
-        }
-    }
-
-    private List<String> collapsingGradleSubprojects() {
-        List<String> collapsing = new java.util.ArrayList<>();
-        for (String settingsName : List.of("settings.gradle", "settings.gradle.kts")) {
-            Path settings = root.resolve(settingsName);
-            if (!Files.isRegularFile(settings)) {
-                continue;
-            }
-            for (String included : ReactorRootDetector.gradleIncludes(settings)) {
-                if (!collapsing.contains(included) && isBuildlessSubprojectWithSources(root.resolve(included))) {
-                    collapsing.add(included);
-                }
-            }
-        }
-        return collapsing;
-    }
-
-    private static boolean isBuildlessSubprojectWithSources(Path dir) {
-        return Files.isDirectory(dir)
-            && Files.isDirectory(dir.resolve("src"))
-            && !ModuleRootResolver.hasBuildFile(dir);
-    }
-
-    /**
-     * Warns when the module could only be identified by a content hash while the project already
-     * has named regions. An unrecognised id in a file that already carries named ones is far more
-     * likely to be a mis-identified module than a genuinely new one, and the symptom — a duplicate
-     * set of regions that survives {@code git checkout} because it is restored from a gitignored
-     * sidecar — does not point at its cause (issue #331).
+     * Warns when the module's identity will cost it guardrails: every buildless Gradle subproject
+     * resolving to this root, or a module filed under a content hash beside named ones (#331). See
+     * {@link se.deversity.vibetags.processor.internal.ModuleIdentityDiagnostics#warnIfModuleUnidentifiable}.
      */
     private void warnIfModuleUnidentifiable(Path compilationRoot, String moduleId) {
-        warnIfSubprojectsShareTheRootIdentity(compilationRoot);
-        // -Avibetags.module is the documented remedy; having taken it, the user does not need the
-        // lecture.
-        if (moduleIdOverride != null) return;
-        if (!ModuleSidecar.isUnidentifiableModule(compilationRoot, root)) return;
-        List<String> named = new java.util.ArrayList<>();
-        // A read for a diagnostic, and it runs before generateFiles() reads the departed stems:
-        // pruning here would throw that record away first.
-        for (ModuleSidecar existing : ModuleSidecar.peekAll(root)) {
-            if (!existing.getModuleId().equals(moduleId)) {
-                named.add(existing.getModuleId());
-            }
-        }
-        if (named.isEmpty()) return;
-        processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING,
-            "VibeTags: could not identify the compiling module (its sources are not under "
-                + root + "), so it is filed under the content hash '" + moduleId
-                + "' alongside the existing module(s) " + String.join(", ", named)
-                + ". If that hash is really one of them under another name, the shared guardrail"
-                + " files will gain a duplicate set of regions. Pass -Avibetags.module=<name> to"
-                + " name it, or -Avibetags.root so the module resolves under the root.");
-        if (log != null) {
-            log.warn("module.unidentified id={} root={} compilationRoot={} existing={}",
-                moduleId, root, compilationRoot, named);
-        }
+        identityDiagnostics(log).warnIfModuleUnidentifiable(compilationRoot, moduleId);
+    }
+
+    /** The module-identity warnings, logging to {@code logger}. */
+    private se.deversity.vibetags.processor.internal.ModuleIdentityDiagnostics identityDiagnostics(
+            @Nullable Logger logger) {
+        return new se.deversity.vibetags.processor.internal.ModuleIdentityDiagnostics(
+            root, processingEnv.getMessager(), moduleIdOverride, logger);
     }
 
     private void logSummary(Set<String> activeServices) {
@@ -2989,12 +2242,7 @@ public class AIGuardrailProcessor extends AbstractProcessor {
 
         private void record(Diagnostic.Kind kind, CharSequence msg, @Nullable Element e,
                             javax.lang.model.element.@Nullable AnnotationMirror a) {
-            if (kind == Diagnostic.Kind.ERROR) {
-                liveErrors.incrementAndGet();
-            } else if (kind == Diagnostic.Kind.WARNING || kind == Diagnostic.Kind.MANDATORY_WARNING
-                    || kind == Diagnostic.Kind.NOTE) {
-                liveDiagnostics.add(ReplayableDiagnostic.of(kind, msg, e, a));
-            }
+            earlyExit.witness(kind, msg, e, a);
         }
 
         @Override public void printMessage(Diagnostic.Kind kind, CharSequence msg) {

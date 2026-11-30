@@ -358,9 +358,9 @@ class SupersededAncestorRegionTest {
      */
     @Test
     void outOfTreeModuleIdIsTheSameFromAnyCheckoutLocation() {
-        String here = ModuleSidecar.computeModuleId(
+        String here = ModuleIds.computeModuleId(
             Paths.get("/home/alice/work/repo/lib"), Paths.get("/home/alice/work/repo/app"));
-        String there = ModuleSidecar.computeModuleId(
+        String there = ModuleIds.computeModuleId(
             Paths.get("/ci/runner/build/repo/lib"), Paths.get("/ci/runner/build/repo/app"));
 
         assertEquals(here, there,
@@ -371,9 +371,9 @@ class SupersededAncestorRegionTest {
     /** Two different out-of-tree modules must still be told apart, or they share a sidecar. */
     @Test
     void differentOutOfTreeModulesStillGetDifferentIds() {
-        String lib = ModuleSidecar.computeModuleId(
+        String lib = ModuleIds.computeModuleId(
             Paths.get("/home/alice/repo/lib"), Paths.get("/home/alice/repo/app"));
-        String tools = ModuleSidecar.computeModuleId(
+        String tools = ModuleIds.computeModuleId(
             Paths.get("/home/alice/repo/tools"), Paths.get("/home/alice/repo/app"));
 
         assertNotEquals(lib, tools, "two modules sharing an id would share a sidecar");
@@ -382,9 +382,9 @@ class SupersededAncestorRegionTest {
     /** Same directory name, different place: the id must still separate them. */
     @Test
     void outOfTreeModulesWithTheSameDirectoryNameAreStillDistinct() {
-        String near = ModuleSidecar.computeModuleId(
+        String near = ModuleIds.computeModuleId(
             Paths.get("/home/alice/repo/lib"), Paths.get("/home/alice/repo/app"));
-        String far = ModuleSidecar.computeModuleId(
+        String far = ModuleIds.computeModuleId(
             Paths.get("/home/alice/other/lib"), Paths.get("/home/alice/repo/app"));
 
         assertNotEquals(near, far,
@@ -399,7 +399,7 @@ class SupersededAncestorRegionTest {
         for (int i = 0; i < 40; i++) {
             deep.append("/averyverylongintermediatedirectoryname").append(i);
         }
-        String id = ModuleSidecar.computeModuleId(
+        String id = ModuleIds.computeModuleId(
             Paths.get(deep + "/lib"), Paths.get("/home/alice/repo/app"));
 
         assertTrue(id.length() <= 64,

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import se.deversity.vibetags.processor.internal.ModuleIds;
 import se.deversity.vibetags.processor.internal.ModuleSidecar;
 
 import java.io.IOException;
@@ -196,7 +197,7 @@ class MultiModuleProcessorTest {
     void computeModuleId_compilationRootEqualsVibetagsRoot_returnsRootId(@TempDir Path tmp) throws IOException {
         // When compilationRoot == vibetagsRoot, rel is "" or "." → returns "_root_"
         // Covers the rel.isEmpty() branch in computeModuleId.
-        String id = ModuleSidecar.computeModuleId(tmp, tmp);
+        String id = ModuleIds.computeModuleId(tmp, tmp);
         assertTrue("_root_".equals(id), "computeModuleId must return _root_ when roots are equal");
     }
 
@@ -216,14 +217,14 @@ class MultiModuleProcessorTest {
         Path vibetagsRoot = tmp.resolve("project");
         Path compilationRoot = tmp.resolve("somewhere").resolve("else").resolve("deep");
 
-        String id = ModuleSidecar.computeModuleId(compilationRoot, vibetagsRoot);
+        String id = ModuleIds.computeModuleId(compilationRoot, vibetagsRoot);
 
         assertTrue(id.length() <= 64, "module id must stay short enough to be a filename, got: " + id);
         assertTrue(id.matches("[0-9a-zA-Z_-]+"),
             "module id must contain no path separators or other filename-hostile characters, got: " + id);
         assertTrue(!id.contains(".."),
             "module id must never embed '..' path segments (filename-length risk), got: " + id);
-        assertTrue(id.equals(ModuleSidecar.computeModuleId(compilationRoot, vibetagsRoot)),
+        assertTrue(id.equals(ModuleIds.computeModuleId(compilationRoot, vibetagsRoot)),
             "id must be stable across calls");
     }
 
@@ -237,8 +238,8 @@ class MultiModuleProcessorTest {
         Path first = tmp.resolve("checkout-one");
         Path second = tmp.resolve("elsewhere").resolve("checkout-two");
 
-        String here = ModuleSidecar.computeModuleId(first.resolve("sibling/api"), first.resolve("project"));
-        String there = ModuleSidecar.computeModuleId(second.resolve("sibling/api"), second.resolve("project"));
+        String here = ModuleIds.computeModuleId(first.resolve("sibling/api"), first.resolve("project"));
+        String there = ModuleIds.computeModuleId(second.resolve("sibling/api"), second.resolve("project"));
 
         assertEquals(here, there, "the id must depend on the layout, not on where it is checked out");
         assertTrue(here.startsWith("api_"), "the id keeps the module directory's name, got: " + here);
@@ -254,7 +255,7 @@ class MultiModuleProcessorTest {
         Path vibetagsRoot = tmp.resolve("project");
         Path compilationRoot = tmp.resolve("somewhere").resolve("else").resolve("deep");
 
-        assertTrue(ModuleSidecar.computeModulePath(compilationRoot, vibetagsRoot).isEmpty(),
+        assertTrue(ModuleIds.computeModulePath(compilationRoot, vibetagsRoot).isEmpty(),
             "an out-of-tree compilation root must yield an empty module path");
     }
 
@@ -262,7 +263,7 @@ class MultiModuleProcessorTest {
     void computeModulePath_compilationRootEqualsVibetagsRoot_returnsEmpty(@TempDir Path tmp) throws IOException {
         // When compilationRoot == vibetagsRoot, rel is "" → computeModulePath returns ""
         // Covers the ".".equals(rel) ? "" branch in computeModulePath.
-        String path = ModuleSidecar.computeModulePath(tmp, tmp);
+        String path = ModuleIds.computeModulePath(tmp, tmp);
         assertTrue(path.isEmpty(), "computeModulePath must return empty string when roots are equal");
     }
 }

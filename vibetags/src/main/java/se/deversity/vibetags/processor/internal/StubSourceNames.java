@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  * The real source file behind a generated Java stub, for the stubs that leave a trace of it (#955).
  *
  * <p>Under kapt and Groovy's stub generation javac reads a {@code .java} stub, so the name a round
- * reports is the stub's. {@link ElementNaming#sourceFileName} then guesses {@code <Type>.kt} or
+ * reports is the stub's. {@link SourceFileName#of} then guesses {@code <Type>.kt} or
  * {@code <Type>.groovy}, which misses a class in a differently named file, a file facade renamed by
  * {@code @file:JvmName}, a lowercase file name, and a Groovy interface. Measured on Kotlin 2.4.10's
  * kapt and Groovy 5.1.0 under Gradle 9.7.1 (2026-10-17):

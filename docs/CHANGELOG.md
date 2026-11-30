@@ -5,9 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+A refactor that changes no output goes under `### Refactored`, between `### Changed` and
+`### Fixed`, so `### Changed` lists only what acts differently in a consumer's build (#1245).
+`ChangelogUnreleasedSectionsTest` checks the Unreleased section's headings and their order.
+
 ## [Unreleased]
 
 ### Added
+
+- **A weekly report of pins with a newer stable release (#1135).** `.github/workflows/pin-report.yml`
+  runs `tools/bump-dependencies.sh` every Monday and keeps one open issue listing what it reports:
+  created when a pin is behind, rewritten while one stays behind, closed when none is. Dependabot
+  never sees the toolchain pins and ignores the two mirrored ones, so until now they were reported
+  only when someone ran the script. The job's token can write issues and nothing else, and the
+  workflow starts only on its schedule or by hand; `PinReportWorkflowTest` pins both.
 
 - **A quality gate on new code.** Sonar's "Sonar way for agentic AI" conditions, measured on what a
   pull request adds with the build's own tools: at least 80% of new executable lines covered by
@@ -24,6 +35,284 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   methods, recorded in `docs/analysis/2026-11-22-quality-gate-whole-code.md`.
 
 ### Changed
+
+- **Dependabot no longer opens bumps that cannot pass (#1038).** Its Maven entry now ignores the
+  KSP artifacts and `maven-compiler-plugin`, the two pins it can see whose versions are also copied
+  into files it does not edit (the kotlin-ksp example, README snippets, the example poms). Each such
+  bump arrived with `BuildVersionParityTest` red in every Maven and Gradle job until the copies were
+  synced by hand: #1024 and #1092, both `ksp.version`. `tools/bump-dependencies.sh` reports both
+  pins and `tools/sync-version-mirrors.py` writes their copies. The new `DependabotMirroredPinsTest`
+  derives the ignore list from the poms and `version-mirrors.txt`, so a newly mirrored pin fails the
+  build until it is ignored; it was seen failing on the four unignored coordinates before the entries
+  were added. `dependabot-mirrors.yml`, which was to push the synced copies with a GitHub App token,
+  is removed: the App was never created, so on #1092 it ran and pushed nothing.
+- **Dependency bumps (#1055, #1092, #1115, #1124, #1125, #1127 and the rest of the report).** From
+  `tools/bump-dependencies.sh` and the registries, one commit each: logback 1.6.7 -> 1.6.8,
+  async-test-lib 1.14.2 -> 1.14.3, KSP 2.3.13 -> 2.3.14 (its API still declares kotlin-stdlib 2.4.0,
+  so `kotlin-stdlib.version` stays), exec-maven-plugin 3.6.4 -> 3.7.0 (needs Maven 3.9.0, already
+  required), Error Prone 2.52.0 -> 2.53.0, NullAway 0.14.3 -> 0.14.4, Gradle 9.9.1 -> 9.9.2, the
+  publishing Maven 3.10.0 -> 3.10.2 (SHA-512 from apache.org, matched against the archive on Maven
+  Central), Node 24.22.0 -> 26.13.1 (the current LTS), gh-actions-lock 0.4.1 -> 0.5.1,
+  claude-code-action 1.0.276 -> 1.0.286, `@openai/codex` 0.167.1 -> 0.171.0 and
+  `@anthropic-ai/claude-code` 2.1.326 -> 2.1.330. Verified locally on JDK 25 with the full
+  processor suite (`-Pe2e`, 4,429 tests), the KSP front end (47 tests), the BOM, CLI and load-tests
+  builds, `vibetags`'s Gradle build and the kotlin, kotlin-ksp, groovy, scala and basic examples.
+
+### Refactored
+
+- **Transitive guardrails moved out of `AIGuardrailProcessor` into `TransitiveGuardrails`.** The six
+  settings (`.vibetags-manifest` and its origin, the `.vibetags-transitive` reader, the advisory
+  cap, the manifest directory and the explicit package list) and the steps over them (reading the
+  options, scanning each live round, applying the inherited rules under the cap, publishing this
+  build's manifests) were processor fields and five processor methods. `TransitiveGuardrails`
+  holds them; the processor calls `configure`, `scanRound`, `applyTo` and `publish` where it called
+  its own methods. `generateFiles()` is byte-identical (sha1 of the method text 800e3ba0); its
+  `.vibetags-locks` range moves from 1222-1499 to 1069-1346. No generated file changes.
+  `AIGuardrailProcessor` goes from 2,452 to 2299 lines. `TransitiveOrchestrationEndToEndTest` (7) came
+  first and passed on the old processor, with a spaced explicit package list added to
+  `TransitiveGuardrailLifecycleE2ETest`. Eight deliberate breaks: six turned a test red. A relative
+  manifest directory resolved against the JVM's working directory passed until a case gave one,
+  and stripping the package list is redundant with the reader's own strip.
+
+- **The parse and render of a Markdown body moved out of `MarkdownSectionMerge` into
+  `MarkdownOutline`.** Reading a rendered body into its lead and its sections keyed by heading path
+  (#1190), each a list of paragraphs and bullets with their blank-line counts, and writing such an
+  outline back were half of the merge class beside the merge policy (the tail, the fold, the
+  intro and closing rules, where a new section goes, #1192). `MarkdownOutline` holds the model;
+  the merge keeps every decision. No generated file changes. `MarkdownSectionMerge` goes from 510
+  to 355 lines. `MarkdownSectionMergeRoundTripTest` (5) came first and passed on the old code: every
+  committed aggregate of the 14 renderers that merge through it, merged with itself, comes back
+  byte for byte, as do eight edge shapes. `MarkdownOutlineTest` (10) reads the outline directly.
+  Ten deliberate breaks each turned one red; closing deeper headings showed only once a case opened
+  a heading below the closed one.
+
+- **Whether a file found current may be recorded in the write cache moved out of
+  `GuardrailFileWriter` into `CurrentFileRecord`.** The decision `noteCurrent` made from two stats
+  and the length of the text compared (record it, or record a failure because the file was replaced
+  between the stats, #1145, or is too recent to tell from another write of its size, #1211), the
+  racy-clean windows and the UTF-8 length are now a pure `CurrentFileRecord.judge`; the writer
+  takes the stats and acts on the verdict. No generated file changes. `GuardrailFileWriter` goes
+  from 1202 to 1120 lines. `GuardrailFileWriterCurrentFileRecordTest` (8) came first and passed
+  on the old code through the real writer and cache, with mtimes set rather than waited for;
+  `CurrentFileRecordTest` (8) drives every branch with stats built by hand, so the A-B-A
+  replacement of #1145 is a case rather than a timing. Eight deliberate breaks each turned one red.
+
+- **The text of a marker write and of a block removal moved out of `GuardrailFileWriter` into
+  `MarkerBlockText`.** What a marker file should hold once this round's rendering goes in (the block
+  replaced, a block that lost its end repaired, a legacy pre-marker file upgraded, or the block
+  appended, with the rendered front matter put in place) and what is left once a block is taken out
+  of a granular rule file were computed inside `MarkerWrite` and the cleanup, beside the reads,
+  writes, warnings and log events. `MarkerBlockText` holds the text, with no I/O; the writer keeps
+  every decision, message and event. No generated file changes. `GuardrailFileWriter` goes from
+  1,335 to 1202 lines. `GuardrailFileWriterBlockTextTest` (47) came first and passed on the old
+  code, byte for byte on real files; `MarkerBlockTextTest` (13) calls the class directly. Fourteen
+  deliberate breaks each turned one red. Pinning the removal found #1276: the text left after a
+  block is taken out is trimmed whole, so the first hand-written line loses its indentation.
+
+- **The early exit's state and rules moved out of `AIGuardrailProcessor` into `EarlyExit`.** The
+  first round's source digest, whether it matched, how many rounds had sources and what validation
+  printed while they were live were six processor fields; deciding the skip (#834), reading back the
+  recorded diagnostics (#856), comparing the record with the root's sidecars and cached files, and
+  the six conditions under which a completed generation is recorded as skippable were five processor
+  methods. A package-private `EarlyExit` now holds both. The processor keeps what only it knows:
+  which options rule the exit out (`earlyExitAllowed`), what the digest is taken over
+  (`digestOf`), and the diagnostics a skipped build still raises (`finishUnchangedBuild`).
+  `generateFiles()` is byte for byte the same; `.vibetags-locks` moves its range up 129 lines.
+  No generated file changes. `AIGuardrailProcessor` goes from 2,586 to 2452 lines.
+  `SourceDigestRecordEndToEndTest` (4) came first and passed on the old code: a compilation with a
+  second round of sources is not recorded, sources that appear after a skipped round end the skip
+  and the record, an undecodable recorded diagnostic is not used, and a build that failed is not
+  recorded; three deliberate breaks in the old processor each turned one red. `EarlyExitTest` (28)
+  then turns each condition off alone, which javac cannot: a build that erred never reaches the
+  record end to end. Sixteen deliberate breaks: fifteen turned it red, and the sixteenth (keeping
+  the diagnostics of an unvouched record) is equivalent, because `WriteCache` drops them itself.
+
+- **The read of every sidecar under a root moved out of `ModuleSidecar` into `SidecarRootRead`.**
+  What `readAll`, `peekAll` and `peekAllAfterSaving` leave out of a merge, and which of those
+  files `readAll` deletes, was the nested `RootRead` plus eleven private helpers: the per-file
+  verdicts (unreadable and newer-processor files skipped and never deleted, malformed, stale-format
+  and departed ones dropped), the substitution of the sidecar about to be saved (#766), the region
+  join the superseded rule sees, and the misread source-set rule (#1068, #1159, #1214).
+  `SidecarRootRead.of` holds it now; the three reads call it as before. No generated file changes.
+  `ModuleSidecar` goes from 1,699 to 1351 lines. `ModuleSidecarRootReadTest` (19) came first
+  and passed on the old code. Thirteen deliberate breaks each turned it red; not joining a region's
+  source sets passed until a case made the join decide which region is fresher, where both of the
+  module's own sidecars were then retired.
+
+- **The questions asked of the sidecar directory moved out of `ModuleSidecar` into
+  `SidecarDirectory`.** Which modules departed (`anyStale`, `staleModulePaths`,
+  `staleGranularStems`), the stamp the fingerprint short-circuit compares (`computeSidecarStamp`),
+  another live module under the same id (`collidingModulePath`, #869) and the modules that last
+  compiled before an opt-in (`modulesPredatingOptIn`) are each answered from a file's headers or
+  bytes, without a merge, and now live together with the `modulePath` header scan and the
+  three-way module-directory check they share. `ModuleSidecar` keeps one-line delegates for the
+  four the processor calls, whose `generateFiles()` is locked; the diagnostics call
+  `SidecarDirectory` directly. No generated file changes. `ModuleSidecar` goes from 1,908 to
+  1700 lines. `ModuleSidecarDirectoryQuestionsTest` (35) came first and passed on the old code,
+  then `SidecarDirectoryTest` (4). Ten of eleven deliberate breaks turned one red at once; the
+  eleventh (an unsorted opt-in list) passed until a third module was added to its case.
+
+- **The granular rule plan moved out of `GranularRulesWriter` into `GranularPlan`.** Which rule
+  files a round writes and what each holds (role routing, role files sharing a sanitized stem
+  (#365), stems that differ only in case or not at all (#510), the mirrored prefix and extra globs)
+  was `plan` and nine private helpers and records, none of which wrote anything. `GranularPlan.of`
+  now holds them; the writer writes from it and `contributionsFor` records it, as before. No
+  generated file changes. `GranularRulesWriter` goes from 594 to 383 lines.
+  `GranularRulesPlanTest` (10) came first and passed on the old code, then `GranularPlanTest` (4).
+  Eight deliberate breaks each turned one red.
+
+- **The text of `.vibetags-cache` moved out of `WriteCache` into `WriteCacheFile`.** The format
+  version, the header prefixes, `Section` and `Entry`, the writer (`formatCache`, now
+  `WriteCacheFile.format`) and the reader (`HeaderReader`, the row and path parsing, now a pure
+  `WriteCacheFile.read(lines, rootDir)`) are the file's format, which every module of a reactor
+  reads, possibly with another processor version. `WriteCache` keeps loading, merging on flush and
+  every decision, and the file is byte for byte what it was. `WriteCache` goes from 932 to
+  641 lines. `WriteCacheFlushedTextTest` (13) came first and passed on the old code, then
+  `WriteCacheFileTest` (9). Eight deliberate breaks each turned one red. Writing the legacy section
+  after the modules passed every older suite and was caught only by the new ones.
+
+- **The write staging moved out of `GuardrailFileWriter` into `StagedFile`.** `stageAndMove`,
+  `moveIntoAbsent`, `AppearedDuringWrite` and the POSIX mode rule (#871) put bytes on disk: a temp
+  file in the target's directory, given the mode the target should keep, then moved over it, refusing
+  a file that appeared after the write found none (#1087). They used none of the writer's state.
+  Names and behaviour are unchanged. `GuardrailFileWriter` goes from 1428 to 1334 lines.
+  `GuardrailFileWriterStagingTest` (9) came first and passed on the old code on Windows and on Linux
+  (WSL), then `StagedFileTest` (8). Seven deliberate breaks each turned one red, three of them
+  POSIX-only and run on Linux. Swapping the group and others read bits passed the three existing
+  #871 cases and was caught only by the new ones.
+
+- **The lean root's index pointer moved out of `ModuleSidecar` into `IndexPointer`.** The text a
+  root opted into `.vibetags-root-index` writes in place of a module's embedded body, and the scan
+  of the module's own opt-in files it is judged from, were `buildIndexPointer` and four helpers
+  that read none of the sidecar's state. Three of the helpers looked up the same
+  `GranularPairing`, which the new class now reads once. `ModuleSidecar.linkFromRoot` keeps the
+  guards (never the root module, never a departed one) and stores what
+  `IndexPointer.forModule` returns. No generated file changes. `ModuleSidecar` goes from
+  1982 to 1907 lines. `ModuleSidecarIndexPointerTest` (19) came first and passed on the old code, then
+  `IndexPointerTest` (6); seven deliberate breaks each turned one of them red.
+
+- **A sidecar's recorded geometry moved out of `PartialRoundDetector` into `SidecarGeometry`.**
+  `moduleDirOf`, `sourceSetOf` and `recordedSourceRoots` say where a sidecar's module lives. They
+  read only the sidecar, and `ModuleSidecar` and `ModuleRootResolver` called into the detector for
+  them, so `ModuleSidecar` and the detector depended on each other. Every caller now names
+  `SidecarGeometry`; the names are unchanged and no delegate was kept. The detector goes from 513 to
+  466 lines. `SidecarGeometryTest` (15) came first and passed on the old code; four deliberate
+  breaks each turned it red.
+
+- **The working-tree file facts moved out of `PartialRoundDetector` into `SourceTrees`.** The source
+  root of a compiled file, its package, whether a file names the annotation package, the package a
+  file declares, and which directories are build output or generated sources were ten static
+  helpers and three constants. They touched none of the detector's state, and `ModuleRootResolver`
+  called into the detector for two of them. The detector goes from 717 to 513 lines. Its two
+  load-bearing conditions in `unreadAnnotatedSources` are unchanged. `SourceTreesTest` pinned the
+  root and package rules against the detector first, then the formerly private helpers after the
+  move (51 tests with the package-line cases); six deliberate breaks each turned it red.
+
+- **The source-file naming rules moved out of `ElementNaming` into `SourceFileName`.**
+  `sourceFileName`, `isKotlinStub` and the kapt and Groovy stub markers they read are now
+  `SourceFileName.of` and `SourceFileName.isKotlinStub`; `AnnotationCollector` calls them directly and
+  no delegate was kept. `ElementNaming` goes from 260 to 181 lines. Names are unchanged:
+  `SourceFileNameTest` (20 exact names) came first and passed on the old code. Until then the rules
+  were reached only through whole Kotlin and Groovy builds. Seven deliberate breaks of the moved
+  code each turned it red.
+
+- **The scanner's text fallback moved out of `MethodBodyGuardrailScanner` into `SpelledOutValues`.**
+  Without the Tree API, whether a guardrail value comes from outside the round is answered from
+  the round's source text (#1062). That was 215 lines of the scanner sharing two fields with the
+  rest, the per-file text cache and the count. The scanner keeps one `SpelledOutValues` per
+  compilation and adds what each round's `count` returns; it goes from 667 to 436 lines. Counts are
+  unchanged: `MethodBodyGuardrailScannerTextFallbackTest` came first and pins the exact count for
+  27 value shapes on a real javac round with the Tree API hidden. Of eight deliberate breaks of
+  the moved code, three were caught only by it (the per-call reset, an unreadable file counting as
+  found, a list counting when any item is spelled out). `MethodBodyGuardrailScannerTextTest` and
+  `...TopLevelTest` are now `SpelledOutValuesTextTest` and `SpelledOutValuesTopLevelTest`.
+  `MethodBodyGuardrailScannerValueCountTest`'s two-values case named an attribute `@AISunset` does
+  not have, so it compiled with an error; it now uses `@AIContext`, and both tests fail if a
+  fixture does not compile.
+
+- **A member's signature and the annotation strip moved out of `ElementNaming` into
+  `JavacSignature` and `TypeAnnotationText`.** Rendering a signature the way javac does and taking
+  type-use annotations off a `toString()` fallback were two pure clusters sharing nothing with the
+  rest of the class but `qualifiedName` and `simpleNameOf`. `ElementNaming` keeps the public
+  helpers and goes from 520 to 260 lines. Identities are unchanged: `ElementNamingTypeUseAnnotationTest`
+  (a `TYPE_USE` annotation in 13 positions, each identity exact) and `TypeAnnotationStripTest` (23
+  exact strips) came first and passed on the old code. Of eight deliberate breaks of the moved code,
+  seven turned them or `ElementNamingFormatParityTest` red at once; the eighth, a dropped recursion
+  that only matters for a type three levels inside a parameterised one, survived until that case was
+  added.
+
+- **The granular format table moved out of `GranularRulesWriter` into `GranularFormat` and
+  `CommaFreeGlobs`.** The 16 services' extensions, front-matter builders and headings, and the brace
+  expansion that keeps a comma-splitting reader from cutting a glob in two (#685, #696), were the
+  writer's last 210 lines and touched none of its state. `GranularRulesWriter` goes from 813 to 594
+  lines. Output is unchanged: `GranularFrontMatterGoldenEndToEndTest` came first and pins every
+  platform's header byte for byte for a brace-glob role with all 16 directories opted in;
+  `GranularFormatTest` (10) and `CommaFreeGlobsTest` (12) followed the move, and six deliberate
+  breaks each turned them red.
+
+- **The `-A` option readers moved out of `AIGuardrailProcessor` into `ProcessorOptions`.**
+  `pathOption`, `booleanOption` and `parsePositiveInt` are now `ProcessorOptions.path`, `bool` and
+  `nonNegativeInt`; the last takes its key, so its warning names the option it read rather than a
+  hard-coded one (the same text for its one caller, `vibetags.manifest.max`). The processor goes
+  from 2,659 to 2,585 lines. Values and warnings are unchanged: `ProcessorOptionsTest` pinned the
+  boolean and path readers' exact warnings against the processor first, and six deliberate breaks
+  of the moved code each turned it red.
+
+- **The legacy-block upgrade moved out of `GuardrailFileWriter` into `LegacyBlock`.** Recognising a
+  pre-marker VibeTags block and stripping it while keeping the hand-written text around it was
+  about 100 lines of pure text rules reading two writer fields nothing else used. The writer keeps
+  `stripLegacyVibeTagsBlock` as a one-line delegate and goes from 1,521 to 1,428 lines. Output is unchanged: `LegacyBlockTest` (20
+  exact-output cases, among them a 60-entry block past the 2,000-character window, #936) was
+  written against the writer first, and six deliberate breaks of the moved code each turned it red.
+
+- **The module-id helpers moved out of `ModuleSidecar` into `ModuleIds`.** `computeModuleId`,
+  `computeModulePath`, `scopedModuleId`, `sanitizeId` and `isUnidentifiableModule` are pure functions
+  of two paths and never touched the sidecar format around them. Every caller now names `ModuleIds`
+  directly; no delegate was kept. `ModuleSidecar` goes from 2,101 to 1,982 lines. Ids are unchanged:
+  `ModuleIdsTest` (21 cases, with the out-of-tree hashes as literals) was written against
+  `ModuleSidecar` first, and four deliberate breaks of the moved code each turned it red.
+
+- **The sidecar streaming scans moved out of `ModuleSidecar` into `SidecarScans`.** The reads behind
+  `unreadableSidecarNames` and `loadSummary` (`TrailerScan`, `SummaryScan`, `Base64Stream`) were 564
+  of `ModuleSidecar`'s lines; the format they read stays defined there. `ModuleSidecar` goes from
+  2,636 to 2,101 lines and NCSS 1,037 to 731; its weighted method count moves only 285 to 276,
+  because PMD already scored the nested scanners as classes of their own. Verdicts are unchanged,
+  held there by three agreement tests, one of them (`ModuleSidecarScanEdgeAgreementTest`, buffer
+  edges and CR/CRLF line endings) new and written before the move.
+
+- **The marker and front-matter text rules moved out of `GuardrailFileWriter` into
+  `MarkerLines` and `FrontMatter`.** The line-owned marker search, the CommonMark fence check, the
+  broken-pair test, marker defusing and the front-matter boundary are what every reader of a
+  generated block shares: the writer, the JSON and TOML span mergers, the duplicate-key check,
+  `ServiceRegistry` and `vibetags doctor`. They now live outside the writer and every caller names
+  them directly. `GuardrailFileWriter` goes from 1,727 to 1,520 lines and weighted method count
+  253 to 200. `MarkerLinesTest` pins each rule and was written before the move.
+
+- **The sidecar body merge moved out of `ModuleSidecar` into `SidecarBodyMerge`, and its
+  sub-marker style into `SubMarkers`.** `ModuleSidecar` both stored the sidecars and turned their
+  bodies into each file's text. The merge half now lives in its own class, and `mergeFor`,
+  `contributionsFor` and `mergeModuleBodies` keep their signatures as delegates. `ModuleSidecar`
+  goes from 2,974 to 2,636 lines, weighted method count 326 to 285 and NCSS 1,188 to 1,037. The
+  output is unchanged. `ModuleSidecarBodyMergeTest` pins it for the paths
+  `ModuleSidecarMergeShapeTest` did not (`contributionsFor`, `mergeModuleBodies`, the `TESTING.md`
+  fallback, the one YAML document), and was written before the move.
+
+- **The module-identity warnings moved out of `AIGuardrailProcessor` into
+  `ModuleIdentityDiagnostics`.** The four warnings about an identity that costs a build guardrails
+  (detached from its reactor, buildless Gradle subprojects collapsing into the root, a module filed
+  under a content hash, two modules under one id) and their helpers leave the processor; it goes
+  from 2,779 to 2,658 lines, weighted method count 352 to 327 and NCSS 929 to 881, while its
+  coupling rises by one, to 54, for the new class. The text and log events are unchanged apart from
+  #1238, and `ModuleIdentityDiagnosticsTest` now pins both; no test asserted the four events before.
+
+- **The partial-merge warnings moved out of `AIGuardrailProcessor` into
+  `PartialMergeDiagnostics`.** The six warnings raised after the sidecar read (an unreadable
+  sidecar, an unusable `.vibetags-mirror`, an opt-in or a granular opt-out a module has not seen, a
+  sibling's missing rule file, an element claimed by two regions) and their helpers were 371 of the
+  processor's 3,153 lines. PMD's class-level measures for the processor go from weighted method
+  count 408 to 352, NCSS 1,050 to 929 and coupling 56 to 53. Their text and log events are unchanged, and `PartialMergeDiagnosticsTest`
+  now pins both, which no test did before: the end-to-end cases asserted a fragment of each
+  message and none of the six events, which `docs/LOGGING.md` now lists.
 
 - **Every remaining unlocked method over the PMD complexity or statement-count threshold is split
   into named steps.** In `CoreRules.all` (cognitive complexity 59), the sixteen inline attribute
@@ -240,29 +529,282 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ModuleSidecar` goes from 3,160 to 3,014 lines. No change to the files written; the retry tests moved
   unchanged into `AtomicFileReplacerTest`.
 
-- **Dependabot no longer opens bumps that cannot pass (#1038).** Its Maven entry now ignores the
-  KSP artifacts and `maven-compiler-plugin`, the two pins it can see whose versions are also copied
-  into files it does not edit (the kotlin-ksp example, README snippets, the example poms). Each such
-  bump arrived with `BuildVersionParityTest` red in every Maven and Gradle job until the copies were
-  synced by hand: #1024 and #1092, both `ksp.version`. `tools/bump-dependencies.sh` reports both
-  pins and `tools/sync-version-mirrors.py` writes their copies. The new `DependabotMirroredPinsTest`
-  derives the ignore list from the poms and `version-mirrors.txt`, so a newly mirrored pin fails the
-  build until it is ignored; it was seen failing on the four unignored coordinates before the entries
-  were added. `dependabot-mirrors.yml`, which was to push the synced copies with a GitHub App token,
-  is removed: the App was never created, so on #1092 it ran and pushed nothing.
-- **Dependency bumps (#1055, #1092, #1115, #1124, #1125, #1127 and the rest of the report).** From
-  `tools/bump-dependencies.sh` and the registries, one commit each: logback 1.6.7 -> 1.6.8,
-  async-test-lib 1.14.2 -> 1.14.3, KSP 2.3.13 -> 2.3.14 (its API still declares kotlin-stdlib 2.4.0,
-  so `kotlin-stdlib.version` stays), exec-maven-plugin 3.6.4 -> 3.7.0 (needs Maven 3.9.0, already
-  required), Error Prone 2.52.0 -> 2.53.0, NullAway 0.14.3 -> 0.14.4, Gradle 9.9.1 -> 9.9.2, the
-  publishing Maven 3.10.0 -> 3.10.2 (SHA-512 from apache.org, matched against the archive on Maven
-  Central), Node 24.22.0 -> 26.13.1 (the current LTS), gh-actions-lock 0.4.1 -> 0.5.1,
-  claude-code-action 1.0.276 -> 1.0.286, `@openai/codex` 0.167.1 -> 0.171.0 and
-  `@anthropic-ai/claude-code` 2.1.326 -> 2.1.330. Verified locally on JDK 25 with the full
-  processor suite (`-Pe2e`, 4,429 tests), the KSP front end (47 tests), the BOM, CLI and load-tests
-  builds, `vibetags`'s Gradle build and the kotlin, kotlin-ksp, groovy, scala and basic examples.
-
 ### Fixed
+
+- **Removing a generated block from a rule file no longer strips the indentation of the hand-written
+  lines around it (#1276).** The orphan sweep and `removeGeneratedBlock` trimmed the text left
+  once the block was taken out, and stripped the text below it, so the first hand-written line on
+  either side lost its leading whitespace: four spaces make a Markdown code block, and it became a
+  paragraph. Blank lines at either end and trailing whitespace still go; the first line's
+  indentation stays, as on the write path since #1163. Five cases in
+  `GuardrailFileWriterBlockTextTest` and `MarkerBlockTextTest` were red first; restoring either
+  half of the old code turns its cases red again.
+
+- **An incremental round keeps the rule file of an annotated `package-info.java` in a source root it
+  did not compile (#1261).** For a missing element that the module's own sidecar recorded, the walk
+  added for #1060 looks for the uncompiled file that declares it, matching the file's name against
+  the element's id. A package's id (`com-extra`) never matches `package-info`, so a package-level
+  guardrail in `src/main/extra` read as deleted, and a round that compiled only `src/main/java`
+  swept its rule file without a warning. A `package-info.java` that names the annotations is now
+  matched by the package it declares, and its `package` line is read past leading annotations, so
+  `@AIContext(focus = "x") package com.extra;` on one line counts too. One deleted, or left on disk
+  without its guardrail, still has its rule file retired. Both layouts failed first in
+  `PartialRoundGuardrailLossTest`. One of four breaks of the fix survived (dropping the
+  names-the-annotations check); the case of a `package-info.java` that lost its guardrail was then
+  added and catches it.
+
+- **Without the Tree API, an unrelated literal no longer vouches for a dependency constant (#1257).**
+  On ECJ and under `vibetags-ksp`, whether a guardrail value comes from outside the round is read
+  from the source text, and a string counted as spelled out if its literal appeared anywhere in
+  the round. `@AILocked(reason = Reasons.LEDGER)` beside `return "billing";` therefore recorded a
+  source digest. Once `Reasons.LEDGER` changed, the next build was skipped and `CLAUDE.md` kept
+  `billing`. A value's text now vouches only where a source could give it to an annotation: after
+  an assignment `=` (an attribute or a constant), as an annotation's argument, or in a Java or
+  Kotlin array. A literal that is returned, passed to a call, compared or concatenated no longer
+  does, and numbers and booleans follow the same rule. It is still a heuristic: a local
+  variable's initializer looks like a constant's. `SourceDigestWithoutTreeApiTest` reproduced the
+  stale file and 12 `MethodBodyGuardrailScannerTextFallbackTest` cases failed before the change. Of
+  eight breaks of the new matcher, two survived; they showed two checks that could never decide
+  anything, so both were removed.
+
+- **A `$`, a currency sign or a connector character in a type-use annotation's name no longer
+  leaks into an element's identity (#1254).** A parameter type with no structural rendering (an
+  intersection, a kind a newer language adds) is read from `toString()` and its annotations are
+  taken off by `TypeAnnotationText`. The scan read the annotation's name as letters, digits, `_`
+  and `.`, so `@a.Outer$Inner T` became `$Inner T` instead of `T`, and that string is what
+  `.vibetags-locks` records and what names a rule file. The name is now any run of Java identifier
+  characters and dots. Four new `TypeAnnotationStripTest` cases failed on both routes before the
+  change; the 23 earlier ones are unchanged.
+
+- **A reactor module that times out at the in-JVM generation gate says it waited before it skips
+  (#1255).** `GenerationLock` logs `generate.lock.wait` once and then `generate.lock.acquired` or
+  `generate.lock.skip`. The file-lock poll logged the wait before checking its deadline, but the
+  gate checked first, so a deadline used up before the first look (a short wait on a loaded
+  machine) logged `generate.lock.skip reason=timeout` with no wait line before it. That is also
+  why `GenerationLockEventsTest` failed once in a full local run and passed alone. The gate now
+  logs in the poll's order. `aGateHeldWithNoTimeLeftStillSaysItWaited_beforeTheTimeout` (a zero
+  wait, so the first look is past the deadline every time) failed before the change; its twin
+  on the file lock passed before and after.
+
+- **A quote or backslash in a `.vibetags-roles` role name or glob no longer breaks a granular rule
+  file's front matter (#1251).** The values were written between double quotes unescaped, so a
+  role named `say "hi"` wrote `description: "AI rules for role say "hi""`, a glob `**/a"b.java`
+  closed its entry in Claude Code's and Cline's `paths:` list, and a `\` started an escape YAML does
+  not define. A platform that parses the header then could not, and the rule never attached. Every
+  double-quoted value (Cursor's, Trae's and Continue's `description`, the `paths`/`globs` lists,
+  Copilot's `applyTo`) now goes through the new `Escape.yaml`; a name or glob without those
+  characters is written byte for byte as before. The bare comma-joined `globs:` value of Cursor,
+  Trae, Windsurf and Devin is left as it is: their readers split it without YAML (#699).
+  `GranularFrontMatterYamlEscapeEndToEndTest` parses each header back with SnakeYAML and failed
+  before the change.
+
+- **The Locked Files Guard no longer charges a pull request with locked edits main merged after
+  it was opened (#1235).** The action diffed against `pull_request.base.sha`, which GitHub never
+  moves when the base branch advances, so #1233 failed twice on `generateFiles()` for an approved
+  edit merged into main the day before, though its own diff touched no locked code. With no
+  `base-ref` input the action now passes the base branch too, and the guard diffs against
+  `origin/<branch>`'s current tip when the checkout has it (`fetch-depth: 0` fetches it), falling
+  back to `base.sha` with a log line when it does not. A locked edit the pull request makes itself
+  still fails. Five cases in `StaleBaseShaTest` and a wiring test in
+  `action/locked-files/test_check_locked_diff.py`; the first three failed before the change.
+
+- **A YAML header ends at a `---` in column 0, not at an indented one (#1241).** A
+  hand-written header whose block scalar held an indented `---` line ended there, so when a
+  granular rule file or the Claude skill replaced the header with the rendered one, the rest of the
+  old header stayed below it as if it were hand text. YAML reads an indented `---` as content, and
+  now so does VibeTags.
+
+- **The warning about buildless Gradle subprojects reads correctly in the plural (#1238).** With
+  two or more of them it said they "have no build file of its own, so it resolves to this root and
+  shares one module identity"; it now says they "have no build file of their own, so each resolves
+  to this root and they all share one module identity". The singular is unchanged.
+
+- **The Central usage counter no longer counts async-test-maven-plugin as a second deployment
+  after async-test-lib 1.14.4 (#863).** PIsberg/async-test-lib#1474 moved the plugin into that
+  library's single Central deployment, but `central-month-usage.sh` still listed it in
+  `SEPARATE_DEPLOYMENTS` for every version, so each later async-test-lib release would have read
+  as two of the organization's seven a month, and a release that fits would have been held back.
+  An entry can now be bounded as `path@LAST`: the artifact counts on its own through version LAST
+  (compared with `sort -V`, so 1.14.10 is after 1.14.4) and shares its version's bundle after
+  it. The default is `@1.14.4`, because 1.14.4's tag predates #1474 and a re-run of its refused
+  publish would upload the plugin on its own again; if it goes up as one bundle, that one version
+  reads one high, the safe direction. November 2026 still reads 7 of 7.
+
+- **A test source set's section no longer splits a main section in a merged Markdown file
+  (#1192).** When a module's main and test bodies merge (`MarkdownSectionMerge`), a section only
+  the test body has, with no later section both share, went right after the last shared section's
+  heading. A test-only sub-section then came ahead of the main ones (`com.example.testing.PaymentFixturesTest`
+  headed "Contextual Rules" in `examples/basic/llms-full.txt`), and a test-only top-level section
+  split the shared one: its remaining main sub-sections were rendered under the new heading, so a
+  class's locked rule read as, for example, a draft. It now goes after the last shared section's
+  whole subtree. **Committed output changes** where a test source set adds such a section: entries
+  move after the main ones, and a misfiled main entry returns under its own heading.
+  `MarkdownSectionMergeTest` failed both shapes first.
+
+- **A release puts 68 files on Maven Central instead of 84 (#863).** Central's monthly allowance
+  is per organization, and each published file also costs its `.asc`, `.md5` and `.sha1`. The
+  CycloneDX SBOM, which Central does not require, cost 4 files per jar module: it is no longer
+  attached to the build (`skipAttach`), each module writes it as
+  `<artifactId>-<version>-cyclonedx.json`, and `publish.yml` puts it on the GitHub release beside
+  the signed jars. Consumers who fetched `-cyclonedx.json` from Central find it on the release from
+  now on. `CentralPublishingBudgetTest` pins it, and the `central-bundle` job logs each pull
+  request's bundle file count.
+
+- **CI no longer starts every job with an empty Maven repository after a pom change (#1041).**
+  `setup-java`'s `cache: maven` is keyed on the exact pom hash with no fallback, so a Dependabot
+  bump started about thirty jobs cold against Maven Central at once, and Central answered some of
+  them 429, about one failed job a week. The jobs in `build.yml` and the Jazzer job in `fuzz.yml`
+  now restore the repository through `.github/actions/maven-cache`, `actions/cache` with
+  `restore-keys`, which leaves out this repository's own `se/deversity/vibetags` artifacts.
+  `MavenCacheWiringTest` pins it.
+
+- **A file the writer warned it did not write is no longer reported as "no changes" (#1208).** The
+  writer's `false` means both "already current" and "failed or declined", and the status line
+  after the write mapped it to `no changes`, so every write warning was followed by a note
+  contradicting it: a UTF-16 `CLAUDE.md` printed "Failed to write AI rules file ... left unchanged"
+  and then "no changes - CLAUDE.md", and a stray start marker or a file VibeTags cannot merge into
+  did the same. Such a file now reads `not written - <file>`. `GuardrailFileWriter.leftUnwritten`
+  records it, since the writer's `boolean` is public API. The status line is printed inside the
+  `@AILocked` `generateFiles()`; the owner approved this edit there, together with replacing the
+  last hand-written path conversion in it with `PathStrings` (#1101). `FailedWriteStatusNoteTest`
+  failed both cases first.
+
+- **Upgrading a pre-marker file to markers takes one write, not two (#1162).** The upgrade joined the
+  hand-written text above the new block with its trailing newline still on, so it left two blank
+  lines there; the next build found the block, rebuilt the file with one, and wrote and reported it
+  again. The upgrade now strips that text as the ordinary block replace does, so it lands on the
+  file the second build used to leave, and that build writes nothing. Files already upgraded are not
+  touched. `GuardrailFileWriterMarkerShapeTest` failed on the issue's file first.
+
+- **A `.pr_agent.toml` whose `extra_instructions` is a table is left alone instead of made invalid
+  (#1174).** A dotted `extra_instructions.x = 1` under `[pr_reviewer]`, or a
+  `[pr_reviewer.extra_instructions]` header, makes the key a table. The merge looked only for
+  `extra_instructions =`, so it added a string of the same name beside it: one key defined as both,
+  which is not TOML, and PR-Agent could no longer parse the file. Such a file is now refused with
+  `key-is-a-table` and a build warning, as the other unmergeable shapes are.
+  `TomlValueSpansShapeTest` failed on it first.
+
+- **A second main source root ending in `src` no longer retires the module's real test sidecar
+  (#1159).** The misread-source-set rule (#1068) retires a non-main sidecar when a sibling of its
+  region records a root whose first `src` segment is its last. That matched `gen/src`,
+  `samples/src` or `it/src` as well as the flat `<module>/src` it was written for, so a module
+  whose main round also compiled such a directory lost its `__test` sidecar, and its test
+  guardrails from every generated file and `TESTING.md`, on every compile-only build, until the next
+  test compile put them back. A sidecar that records a `src/<its own set>/...` root is now never
+  taken for a misread one; the misread sidecars record the flat root itself or no roots at all, and
+  are still retired. `ModuleSidecarMisreadSourceSetTest` failed on the issue's reproduction first.
+
+- **A runtime failure in `AIGuardrailProcessor.init()` no longer fails the consumer's build
+  (#1147).** `init()` reads options, the root, the role and mirror configs, the write cache and the
+  sidecars on record, with no guard, so one `RuntimeException` there (a corrupt cache row did it
+  once, #1146) surfaced as javac's processor crash. It now gets the guard `process()` has: a
+  WARNING (`could not start; guardrail generation is off for this compilation`), or in check mode
+  an ERROR (`check mode could not start`), which fails closed as `process()` does; the log is
+  released and `process()` does nothing for the rest of the compilation, so a half-initialised
+  processor never generates. `ProcessorFailureGuardTest` failed both new cases first, with the
+  exception escaping `task.call()`.
+
+- **The write cache no longer records a file found current under another file's attributes
+  (#1145).** The writer stats a file, reads it, and when the bytes hold its rendering and a second
+  stat matches the first, records its body's hash with that size and mtime. In a parallel reactor
+  an A-B-A replacement passed both stats: A statted, another module's B read, A' with A's size and
+  mtime statted. On Windows the file key is `null` and two writes in one clock tick share an mtime,
+  so nothing told A from A'; the cache then vouched for B's body, and the write that would have
+  fixed the file was skipped (`WriteCacheCrossInstanceAsyncTest`, twice on windows-latest CI). The
+  UTF-8 length of the bytes compared must now also equal the first stat's size, which rules the
+  replacement out whenever A and B differ in size. Two different bodies of one size written in one
+  tick with no file key still look the same. The writer logs a new DEBUG event,
+  `write.read file= bytes=`, before it reads an existing file, which
+  `GuardrailFileWriterReplacedDuringReadTest` uses to replay the race deterministically; it was red
+  on every OS before the fix. `WriteCacheCrossInstanceAsyncTest` now names the entry behind a wrong
+  verdict (`WriteCache.describeEntry`) and skips a cycle whose verdict came from a third file.
+
+- **A source set compiled only from a non-conventional root is no longer retired as misread
+  (#1214).** The #1068 clean-up retires a non-main sidecar beside a no-older sibling that records a
+  flat `src` root; #1159 exempted one recording `src/<its set>/...`. A set compiled only from
+  `it/src` (a Gradle `srcDir`, a build-helper execution) records neither, so beside a main on
+  `core/src` or `core/gen/src` it was retired and its sidecar deleted. A sidecar is now retired
+  only when its sibling records every root it records: a misread sidecar compiled the same sources,
+  so its roots are among the sibling's (or it records none), and every #1068 and #1159 fixture keeps
+  its verdict. `ModuleSidecarMisreadSourceSetTest` failed both new shapes first.
+
+- **A lean root no longer embeds a linked module's whole test body once `TESTING.md` is
+  withdrawn (#1156).** A module linked from a root with `.vibetags-root-index` was linked only for
+  the aggregates its sidecar held an ordinary body for, so a test sidecar holding only the
+  `~tfull~` fallback got no pointer, and the merge embedded that body in full. The unrouted body
+  now counts too. Measured end to end, today's processor always stores an ordinary body beside the
+  fallback, so no build was found that reached the shape; the change keeps the sidecar-level rule
+  consistent, and no output changes. The same probe settled the issue's open question: a linked
+  module's own scoped rule files carry its test guardrails both before and after the root's
+  `TESTING.md` goes. `ModuleSidecarTestingFallbackTest` failed its new case first.
+
+- **Replacing a block keeps the indentation of the hand-written text around it (#1163).** The text
+  below the block went through `stripLeading()`, which took the first line's indentation along
+  with the blank lines, and the whole file through `trim()`, which took leading whitespace at the
+  top: a line indented four spaces right under the block (a Markdown code block, a list
+  continuation) came back flush left. Only blank lines next to the block, and trailing whitespace
+  at the end of the file, are normalised now. **Committed output changes once** in a file that has
+  an indented line directly below its block or whitespace at its very top; the result is stable
+  afterwards. No generated file in this repository changes. `GuardrailFileWriterMarkerShapeTest`
+  failed first on the issue's file.
+
+- **An element's identity keeps the outer type's arguments of a type nested in a generic class
+  (#1188).** `ElementNaming` rendered `void a(Outer<String>.Inner<Integer> x)` as
+  `a(p.Host.Outer.Inner<java.lang.Integer>)` where javac writes
+  `a(p.Host.Outer<java.lang.String>.Inner<java.lang.Integer>)`, against the documented contract
+  that type-use annotations are the only thing it renders differently from javac; inside `Outer<T>`
+  a bare `Inner<U>` lost the implicit `Outer<T>.` the same way. It now writes the enclosing type,
+  arguments and all, whenever any type enclosing the nested one is parameterised. **Identities
+  change:** a member with such a parameter gets a new `.vibetags-locks` entry and, when it has one,
+  a renamed granular rule file. No two members could collide on the old form, since their
+  erasures are the same. `ElementNamingFormatParityTest` failed first on the new shapes.
+
+- **`.vibetags-roles` globs match Kotlin and Groovy types and nested types (#1178).** A glob was
+  matched against a path rebuilt from the qualified name, so `com.x.Invoice` from `Invoice.kt` was
+  tried as `com/x/Invoice.java` and `com.x.FooController.Request` as
+  `com/x/FooController/Request.java`; `**/*.kt` (the `kt` branch of the documented
+  `**/*.{java,kt}`) and `**/*Controller.java` never routed them, and each kept a per-class rule
+  file. A type is now matched as its package directory and the file its code is in
+  (`com/x/Invoice.kt`, `com/x/FooController.java`). **Committed output moves once:** in a project
+  with a `.vibetags-roles`, a Kotlin, Groovy or nested type that a glob now matches leaves its
+  per-class rule file for the role's file on the next build. A nested type that a glob matched only
+  by its own name (`**/*Entry.java` for `Ledger.Entry`) moves the other way, into a per-class file:
+  the role file's glob never loaded when an agent opened `Ledger.java`, and the per-class file's
+  does. None of the examples' committed files changes. `RoleConfigTest` failed its three new cases
+  first.
+
+- **A file found current is not recorded while its mtime is too recent to tell it from another
+  write (#1211).** The fix above left one form: two bodies of the same size written in one clock
+  tick, with no file key, have identical attributes, so the replacement still passed both stats.
+  Following git's "racily clean" rule, the writer now records such a file only once its mtime is
+  more than 100 ms old (2 s when the mtime has no sub-second part, as on HFS+ or FAT); a more
+  recent one is left for the next build to compare, and logged as
+  `write.uncached file= reason=recent-mtime`. NTFS `creationTime`, the per-write identity the
+  issue proposed, was measured and rejected: within 15 s of the name being deleted, every one of
+  20 rename-overs kept the old creation time (tunnelling). The path is reached only when a file
+  holds the right bytes but the cache has no entry for them: in a four-module probe of 44
+  compiles it never ran, and the short-circuit counts were the same with and without the change.
+  `GuardrailFileWriterReplacedDuringReadTest` failed its new same-size case first.
+
+- **A failure in a collection round no longer lets the final round write from an unfinished
+  model (#1143).** The failure was downgraded to `guardrail generation failed and was skipped
+  (build not affected)`, and then the final round generated anyway, so a failure part way through
+  collecting could overwrite committed guardrail files and the module's sidecar with a shrunken
+  view. The final round now leaves every file as the build found it, the same exit an
+  `errorRaised()` build takes, notes `an earlier round failed; guardrail files left untouched`, and
+  logs `round.skip reason=collection-failed`. `ProcessorFailureGuardTest` reproduced the write
+  first: `CLAUDE.md` went from 28 to 433 bytes under the warning that said it was skipped.
+
+- **One annotation attribute with an unpaired UTF-16 surrogate no longer drops every aggregate
+  in the module (#1141).** A mistyped unicode escape is legal Java, and a dependency's manifest can
+  carry the same character as a JSON escape. `GuardrailFileWriter` encoded strictly, so
+  `MalformedInputException` ("Input length = 1") stopped `CLAUDE.md`, `.cursorrules` and every
+  other aggregate before a byte was written, taking every other element's rule with it, under a
+  warning that named neither the element nor the character. The writer now writes such a character
+  as `?`, the replacement the module sidecar already gave it through `String.getBytes`, and the
+  new `UnpairedSurrogateRule` warns at the annotation with the element, the attribute and the
+  index. A well-formed surrogate pair is written unchanged. `UnpairedSurrogateEndToEndTest`
+  failed on three of its four cases before the change.
 
 - **`SourcePositionResolver.delegateOf` unwraps a non-public `ProcessingEnvironment` decorator via
   `delegate()` or `getDelegate()` (#1203).** The field probe called `field.trySetAccessible()`, but

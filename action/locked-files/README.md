@@ -102,7 +102,7 @@ jobs:
 
 | Input | Default | Description |
 |---|---|---|
-| `base-ref` | PR base SHA | Ref or SHA to diff against |
+| `base-ref` | the PR base branch's current tip | Ref or SHA to diff against. Left empty, the guard uses `origin/<base branch>` when the checkout has it (`fetch-depth: 0`), and the PR's `base.sha` otherwise; `base.sha` never advances with the branch, so a PR opened before main merged a locked change would be charged with it (#1235) |
 | `build-command` | `mvn -B -q compile` | Command that compiles the project (regenerates `.vibetags-locks`) |
 | `working-directory` | `.` | Directory to build and check from |
 | `warn-only` | `false` | Emit warnings instead of failing the job |

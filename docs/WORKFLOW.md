@@ -19,9 +19,10 @@ This document describes what happens during CI builds in `.github/workflows/`. F
 | Instruction Evals | `instruction-evals.yml` | PRs carrying the `run-instruction-evals` label, manual |
 | Copilot Review | `copilot-review.yml` | PR opened/reopened/ready-for-review |
 | Nightly Perf Ring | `nightly-perf.yml` | Weekly cron (Mondays 03:17 UTC), manual |
+| Pin Report | `pin-report.yml` | Weekly cron (Mondays 05:41 UTC), manual |
 | Actions Lockfile | `actions-lock.yml` | Push to `main`; every pull request |
 
-All jobs run on `ubuntu-latest` and start with the StepSecurity `harden-runner` action in `audit` mode, which records every outbound network call. The default token permission for every workflow except Scorecard is `contents: read`; Scorecard declares `read-all`, as its action requires. Jobs that need more (e.g. CodeQL writes `security-events`, publish writes `contents` to attach release assets) escalate explicitly.
+All jobs run on `ubuntu-latest` and start with the StepSecurity `harden-runner` action in `audit` mode, which records every outbound network call. The default token permission for every workflow except Scorecard is `contents: read`; Scorecard declares `read-all`, as its action requires. Jobs that need more (e.g. CodeQL writes `security-events`, publish writes `contents` to attach release assets, the pin report writes `issues`) escalate explicitly.
 
 All third-party actions are pinned by full commit SHA with the version as a trailing comment — required by the OpenSSF Scorecard `Pinned-Dependencies` check. `.github/workflows/actions.lock` records where each of those commits comes from; see [14. Actions Lockfile](#14-actions-lockfile-actions-lockyml).
 
@@ -54,7 +55,7 @@ Matrix over **JDK 21, 25, 26, 27** (Temurin distribution, Maven dependency cache
 
 1. **Harden runner** — egress audit.
 2. **Checkout** — `fetch-depth: 2`, so on a pull request the merge commit's first parent (the base branch) is there for the quality gate in step 27.
-3. **Set up JDK** — installs Temurin and primes the `~/.m2/repository` cache keyed on `pom.xml`.
+3. **Set up JDK** — installs Temurin; the next step restores `~/.m2/repository` through the shared `.github/actions/maven-cache` action (see [Known flake](#known-flake-an-artifact-central-has-is-reported-missing)).
 4. **Install VibeTags Annotations** — `cd vibetags-annotations && mvn install -B`. Installs the zero-dependency annotations jar into the local Maven repo first, because `vibetags/pom.xml` declares it as a regular `<dependency>`. Runs the same static-analysis stack as the library (Checkstyle, PMD, CPD, SpotBugs with Find Security Bugs, Error Prone with NullAway) under the same JDK-21-only split for the source and bytecode tools.
 5. **Build VibeTags Library** — `cd vibetags && mvn clean install -B`. Compiles the annotation processor, runs the fast test tier, and installs the artifact into the local Maven repo so the examples can resolve it. PMD, SpotBugs (with the Find Security Bugs detectors attached) and CPD are JDK-independent, so they run only on the JDK 21 leg (`-Dpmd.skip=true -Dcpd.skip=true -Dspotbugs.skip=true` is passed on the other JDKs; PMD and CPD have separate skip properties, and `BuildToolchainParityTest` fails a workflow that passes one no plugin reads) to avoid repeating identical analysis on every leg. Error Prone still runs on every JDK because it is a compiler plugin and is JDK-sensitive, and it
 carries NullAway with it — nullability is checked at `ERROR` on every matrix JDK, so a
@@ -208,7 +209,7 @@ that does not compile on its own is reported as such instead of being blamed on 
 3. **Nothing written to the VibeTags root.** File presence is the only opt-in and none of these
    repos opted in. `vibetags.log` is the documented exception.
 4. **`ElementNaming` renders every member the way javac does.**
-   `ElementNamingFormatParityTest` checks that against a 26-member fixture; this checks it
+   `ElementNamingFormatParityTest` checks that against a 48-member fixture; this checks it
    against roughly 15,700 members nobody chose.
 
 Assertion 0 comes before all of them: the control has to compile. Otherwise a repo that cannot
@@ -302,7 +303,9 @@ processor, then invokes the action with `build-command: mvn -B -q -f vibetags/po
 test-compile -Pself-annotate`, which regenerates `.vibetags-locks` at the PR head (the action touches
 the file first; file presence is the opt-in). The action then intersects the PR diff with the
 locked line ranges and fails when a diff touches an `@AILocked` element, naming the element and
-its recorded reason. The same guard consumers get, applied to the repository that ships it.
+its recorded reason. The diff is taken against `origin/main`'s tip at checkout, not the PR's
+`base.sha`, which GitHub never advances: a PR opened before main merged an approved locked edit
+used to fail on that edit for the rest of its life (#1235). The same guard consumers get, applied to the repository that ships it.
 
 ### Job: `diagrams`
 
@@ -342,7 +345,8 @@ artifacts (#945).
    `.github/scripts/central-month-usage.test.sh` runs `central-month-usage.sh`, the count the
    release steps take of the organization's month on Central (#863), against directory listings
    written in repo1's format: one release per deployment (a group and version, split where its
-   artifacts were published minutes apart or an artifact goes up as a bundle of its own), other
+   artifacts were published minutes apart or an artifact goes up as a bundle of its own, up to
+   the version its entry is bounded at), other
    months left out, exit 1 at a limit, and exit 2 rather than zero when a listing cannot be read. It never reads repo1, so a
    month at the limit cannot redden a pull request.
 6. **Create a throwaway signing key**: a passphrase-less key that expires in a day, so the bundle
@@ -686,20 +690,47 @@ the lockfile does not cover, when an entry is no longer used, or when an entry w
 - Blocking at run time is a separate repository policy, **Require lockfile** (Settings → Actions →
   Policies). This workflow does not depend on it.
 
+## 15. Pin Report (`pin-report.yml`)
+
+Dependabot proposes bumps for the Maven and npm pins it can see. It never sees the toolchain
+properties (Gradle, Kotlin, Groovy, Scala, Node, the publishing Maven, `gh-actions-lock`,
+`foojay-resolver`, Lombok, MapStruct), and it ignores the two mirrored pins it could see
+(`ksp.version`, `maven-compiler-plugin.version`). `tools/bump-dependencies.sh` reports all of
+them, but only when someone runs it, so this workflow runs it every Monday and keeps one open issue,
+`[P4] Pins with a newer stable release (weekly report)`, listing every `<- update` line: created
+when a pin is behind, rewritten while one stays behind, closed with a comment when none is. A pin
+whose release feed did not answer is listed as not checked. The script exits 2 when the parent gains
+a property its table lacks, and that fails the job rather than reporting nothing.
+
+The job token can write issues and nothing else, and the workflow starts only on its schedule or by
+hand, never from a pull request, so no branch code runs with that token. `PinReportWorkflowTest`
+pins both, and that the workflow still reads the marker the script prints (#1135).
+
+---
+
 ## Known flake: an artifact Central has is reported missing
 
 A job occasionally fails resolving a plugin or library that is on Maven Central: Maven says
-`Could not find artifact <coordinates> in central`, Gradle `Could not find <coordinates>` with
-`repo.maven.apache.org` in the searched locations. Seen three times in two weeks (#1041): run
-40995787430 (ECJ job, `maven-pmd-plugin:3.28.0`, 2026-10-30), run 42154399907 (Jazzer job, the
-same plugin, 2026-11-06) and run 42555409466 (Gradle job, `pmd-java:7.29.0`, 2026-11-09). Each
-passed on rerun with no change. It is not the cache: `setup-java`'s `cache: maven` is keyed on the
-pom hash, so a bump branch starts cold, and a restored "not found" marker would fail the rerun too.
+`Could not find artifact <coordinates> in central` or `status code: 429`, Gradle `Could not find
+<coordinates>` with `repo.maven.apache.org` in the searched locations. Seen about once a week
+(#1041), most often right after a pom change: `setup-java`'s `cache: maven` was keyed on the exact
+pom hash with no fallback, so a bump started about thirty jobs with an empty `~/.m2/repository` at
+once, and Central answered some of them 429.
+
+Every job in `build.yml` that resolves from Central, and the Jazzer job in `fuzz.yml`, now restores
+the repository through `.github/actions/maven-cache` instead: `actions/cache` keyed on the poms
+outside `target/`, with `restore-keys` falling back to the newest cache for the runner's OS, so a
+pom change downloads only what changed. It leaves out `se/deversity/vibetags`, which every job
+installs from the checkout, so an older build of this repository's own artifacts is never restored.
+`actions/cache` saves only when the job succeeds and the exact key missed, so a failed run writes no
+cache. `MavenCacheWiringTest` pins the fallback, the exclusion and that no job in either workflow
+uses `cache: maven` again. `codeql.yml`, `demo.yml`, `mutation.yml`, `nightly-perf.yml` and
+`publish.yml` keep `cache: maven`: none of them runs on a pom bump's pull request.
 
 - **Rule:** when a failed job's only error is that message for an artifact Central serves (open
   `https://repo.maven.apache.org/maven2/<group path>/<artifact>/<version>/` to check), rerun the job.
-  Do not change code for it.
-- If it reaches main, or more than about one a week, reopen #1041 with the run ids.
+- If it still happens more than about once a week with the shared cache in place, reopen #1041 with
+  the run ids.
 
 ---
 

@@ -150,7 +150,7 @@ public final class FinalRoundElements {
     /**
      * {@code rendered} with every package and enclosing-type qualifier dropped:
      * {@code java.util.List<com.example.Money>} becomes {@code List<Money>}. A linear scan rather
-     * than a regular expression, for the reason {@code ElementNaming.stripAnnotations} gives.
+     * than a regular expression, for the reason {@code TypeAnnotationText.strip} gives.
      */
     private static String unqualified(String rendered) {
         StringBuilder out = new StringBuilder(rendered.length());

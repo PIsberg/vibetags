@@ -27,6 +27,10 @@ whose diff does not map to one section.
 
 Environment:
   VIBETAGS_BASE_REF    ref/SHA to diff against (required)
+  VIBETAGS_BASE_BRANCH the PR's base branch name (optional). When the checkout has
+                       origin/<branch>, its current tip is diffed against instead of
+                       VIBETAGS_BASE_REF, because GitHub never moves pull_request.base.sha when
+                       the base branch advances (#1235); without it the given ref is used
   VIBETAGS_WARN_ONLY   'true' to emit warnings instead of failing (default 'false')
 
 Exit code 1 on violations unless warn-only.
@@ -1155,6 +1159,31 @@ def entry_violations(entry, merge_base, head_locks, base_locks, established,
             yield from range_violations(lock, old, old_hunks, " at the base revision")
 
 
+def current_base_branch_tip(base_ref, base_branch):
+    """The base branch's current tip when the checkout has it, else ``base_ref``.
+
+    The action's default ``base_ref`` is ``pull_request.base.sha``, which GitHub fixes when the
+    PR is opened (or its base last changes) and never advances with the branch. A PR opened
+    before main merged an approved change to locked code was charged with that change on every
+    later push (#1235, measured on #1233). The tip only narrows the diff to the PR's own commits:
+    base.sha is an ancestor of it, so a locked edit the PR itself makes is still in range. A
+    checkout without the remote branch (shallow, single-branch) keeps the given ref.
+    """
+    if not base_branch:
+        return base_ref
+    if base_branch.startswith("-"):
+        raise SystemExit("VIBETAGS_BASE_BRANCH must not start with '-'")
+    ref = f"refs/remotes/origin/{base_branch}"
+    probe = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "--end-of-options",
+                            ref + "^{commit}"], capture_output=True, text=True)
+    if probe.returncode != 0:
+        print(f"VibeTags locked-files guard: {annotation_message(ref)} is not in this checkout "
+              "(fetch-depth: 0 fetches it); diffing against the given base "
+              f"{annotation_message(base_ref)}, which may be older than the branch")
+        return base_ref
+    return probe.stdout.strip()
+
+
 def main():
     base_ref = os.environ.get("VIBETAGS_BASE_REF", "").strip()
     warn_only = os.environ.get("VIBETAGS_WARN_ONLY", "false").strip().lower() == "true"
@@ -1164,6 +1193,8 @@ def main():
     # base ref cannot be reinterpreted as a git option by `git merge-base`.
     if base_ref.startswith("-"):
         raise SystemExit("VIBETAGS_BASE_REF must not start with '-'")
+
+    base_ref = current_base_branch_tip(base_ref, os.environ.get("VIBETAGS_BASE_BRANCH", "").strip())
 
     repo_root = run_git("rev-parse", "--show-toplevel").strip()
     merge_base = run_git("merge-base", base_ref, "HEAD").strip()

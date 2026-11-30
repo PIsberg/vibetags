@@ -169,12 +169,12 @@ class SourceDigestEarlyExitEndToEndTest {
         // recorded as skippable, and the rebuild walks and warns for itself.
         StringBuilder source = new StringBuilder(
             "package com.example;\n\nimport se.deversity.vibetags.annotations.AIPure;\n\npublic class Ledger {\n");
-        for (int i = 0; i <= AIGuardrailProcessor.MAX_REPLAYED_DIAGNOSTICS; i++) {
+        for (int i = 0; i <= EarlyExit.MAX_REPLAYED_DIAGNOSTICS; i++) {
             source.append("    @AIPure public void tick").append(i).append("() {}\n");
         }
         ProcessorTestHarness h = project(source.append("}\n").toString());
         List<String> first = vibeTagsWarnings(h.compileReturningDiagnostics("-Xmaxwarns", "5000"));
-        assertTrue(first.size() > AIGuardrailProcessor.MAX_REPLAYED_DIAGNOSTICS,
+        assertTrue(first.size() > EarlyExit.MAX_REPLAYED_DIAGNOSTICS,
             "the fixture must pass the cap, or this proves nothing: " + first.size());
 
         List<Diagnostic<? extends JavaFileObject>> second = h.compileReturningDiagnostics("-Xmaxwarns", "5000");

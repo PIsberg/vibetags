@@ -3,6 +3,7 @@ package se.deversity.vibetags.processor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import se.deversity.vibetags.processor.internal.GuardrailFileWriter;
+import se.deversity.vibetags.processor.internal.ModuleIds;
 import se.deversity.vibetags.processor.internal.ModuleSidecar;
 
 import java.io.IOException;
@@ -25,21 +26,21 @@ class MultiModuleAggregationTest {
 
     @Test
     void computeModuleId_rootModule_returnsRootSentinel(@TempDir Path root) {
-        String id = ModuleSidecar.computeModuleId(root, root);
+        String id = ModuleIds.computeModuleId(root, root);
         assertEquals("_root_", id);
     }
 
     @Test
     void computeModuleId_childModule_returnsRelativePath(@TempDir Path root) {
         Path child = root.resolve("module-graph");
-        String id = ModuleSidecar.computeModuleId(child, root);
+        String id = ModuleIds.computeModuleId(child, root);
         assertEquals("module-graph", id);
     }
 
     @Test
     void computeModuleId_nestedModule_replacesPathSeparator(@TempDir Path root) {
         Path child = root.resolve("a").resolve("b");
-        String id = ModuleSidecar.computeModuleId(child, root);
+        String id = ModuleIds.computeModuleId(child, root);
         assertEquals("a_b", id);
     }
 
