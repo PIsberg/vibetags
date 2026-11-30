@@ -60,6 +60,24 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
+- **The early exit's state and rules moved out of `AIGuardrailProcessor` into `EarlyExit`.** The
+  first round's source digest, whether it matched, how many rounds had sources and what validation
+  printed while they were live were six processor fields; deciding the skip (#834), reading back the
+  recorded diagnostics (#856), comparing the record with the root's sidecars and cached files, and
+  the six conditions under which a completed generation is recorded as skippable were five processor
+  methods. A package-private `EarlyExit` now holds both. The processor keeps what only it knows:
+  which options rule the exit out (`earlyExitAllowed`), what the digest is taken over
+  (`digestOf`), and the diagnostics a skipped build still raises (`finishUnchangedBuild`).
+  `generateFiles()` is byte for byte the same; `.vibetags-locks` moves its range up 129 lines.
+  No generated file changes. `AIGuardrailProcessor` goes from 2,586 to 2452 lines.
+  `SourceDigestRecordEndToEndTest` (4) came first and passed on the old code: a compilation with a
+  second round of sources is not recorded, sources that appear after a skipped round end the skip
+  and the record, an undecodable recorded diagnostic is not used, and a build that failed is not
+  recorded; three deliberate breaks in the old processor each turned one red. `EarlyExitTest` (28)
+  then turns each condition off alone, which javac cannot: a build that erred never reaches the
+  record end to end. Sixteen deliberate breaks: fifteen turned it red, and the sixteenth (keeping
+  the diagnostics of an unvouched record) is equivalent, because `WriteCache` drops them itself.
+
 - **The read of every sidecar under a root moved out of `ModuleSidecar` into `SidecarRootRead`.**
   What `readAll`, `peekAll` and `peekAllAfterSaving` leave out of a merge, and which of those
   files `readAll` deletes, was the nested `RootRead` plus eleven private helpers: the per-file

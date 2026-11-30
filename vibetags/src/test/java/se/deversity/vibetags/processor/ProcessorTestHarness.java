@@ -328,9 +328,15 @@ class ProcessorTestHarness {
      * handed to javac first, so the peer's generated sources reach it only in a later round.
      */
     void compileAlongside(javax.annotation.processing.Processor peer, String... extraOptions) {
+        compileAlongsideReturningDiagnostics(peer, extraOptions);
+    }
+
+    /** As {@link #compileAlongside}, returning what javac reported. */
+    List<javax.tools.Diagnostic<? extends JavaFileObject>> compileAlongsideReturningDiagnostics(
+            javax.annotation.processing.Processor peer, String... extraOptions) {
         this.peers = List.of(peer);
         try {
-            compileReturningDiagnostics(extraOptions);
+            return compileReturningDiagnostics(extraOptions);
         } finally {
             this.peers = List.of();
         }
