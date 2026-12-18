@@ -1714,6 +1714,7 @@ jobs:
         uses: $/.github/actions/maven-cache
         with:
           scope: corpus
+          key-file: corpus/repos.tsv
 
       # Keyed on repos.tsv and on the harness, so a pin bump or a change to how the corpus is
       # built fetches afresh. The repos are pinned to commits, so a hit is always the right
@@ -1914,6 +1915,7 @@ jobs:
         uses: $/.github/actions/maven-cache
         with:
           scope: diagrams
+          key-file: tools/generate-architecture-diagrams.sh
 
       - name: Snapshot the committed diagrams' structure
         run: sh tools/diagram-structure.sh docs/diagrams/codekarta > /tmp/diagram-structure-committed.txt

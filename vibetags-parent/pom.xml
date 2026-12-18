@@ -92,8 +92,8 @@
         <snakeyaml.version>2.7</snakeyaml.version>
         <jmh.version>1.37</jmh.version>
         <!-- vibetags-ksp: the KSP API it compiles against (KSP provides it at runtime), and the
-             standalone KSP2 engine plus the runtime its tests drive. kotlin-stdlib and coroutines
-             are at least what symbol-processing-api declares. -->
+             standalone KSP2 engine plus the runtime its tests drive. kotlin-stdlib is at least
+             what symbol-processing-api declares; no KSP pom declares the coroutines the engine needs. -->
         <ksp.version>2.3.16</ksp.version>
         <kotlin-stdlib.version>2.5.0</kotlin-stdlib.version>
         <kotlinx-coroutines.version>1.11.0</kotlinx-coroutines.version>

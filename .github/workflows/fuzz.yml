@@ -42,6 +42,7 @@ jobs:
         uses: $/.github/actions/maven-cache
         with:
           scope: jazzer-smoke
+          key-file: .github/workflows/fuzz.yml  # pins jazzer-api
 
       - name: Install VibeTags annotations
         run: cd vibetags-annotations && mvn install -B -q -DskipTests

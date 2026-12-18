@@ -1,8 +1,8 @@
 name: 'Maven repository cache'
 description: >-
   Restores the calling job's own ~/.m2/repository, falling back to another job's newest
-  cache for the OS when there is none (#1041). Saves on main only. Leaves out
-  se/deversity/vibetags, which every job installs from this checkout.
+  cache for the OS when there is none (#1041). Saves on main only. Deletes
+  the restored se/deversity/vibetags, which every job installs from this checkout.
 
 inputs:
   scope:
@@ -14,6 +14,9 @@ inputs:
   extra-path:
     description: More paths to keep in the same entry, one per line.
     default: ''
+  key-file:
+    description: The file holding a version the job resolves that no build file names.
+    default: '**/pom.xml'
 
 # The key names the job because a hit on the exact key is never saved again: with one key for every
 # job, the first to finish decided what all of them restored. The Jazzer job, which stops before
@@ -25,8 +28,8 @@ inputs:
 # of scopes per pom bump would push main's, which every run falls back to, out of the 10 GB
 # quota. actions/cache saves only when the job succeeds, so a failed run never writes a cache.
 #
-# Keyed on what decides a job's downloads: the build files outside target/, where the corpus jobs
-# restore cloned repositories that carry their own, and the corpus manifest.
+# Keyed on the build files outside target/, where the corpus jobs restore cloned repositories that
+# carry their own, and on the caller's key-file. Its default adds nothing to the hash.
 #
 # A cache is found by its path list as well as its key, so the two steps must keep both the same, a
 # caller with an extra-path falls back to its own scope only, and any edit to the list starts every
@@ -43,7 +46,7 @@ runs:
           ~/.m2/repository
           !~/.m2/repository/se/deversity/vibetags
           ${{ inputs.extra-path }}
-        key: maven-${{ runner.os }}-${{ inputs.scope }}.${{ hashFiles('**/pom.xml', '**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', 'corpus/repos.tsv', '!**/target/**') }}
+        key: maven-${{ runner.os }}-${{ inputs.scope }}.${{ hashFiles('**/pom.xml', '**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', inputs.key-file, '!**/target/**') }}
         restore-keys: |
           maven-${{ runner.os }}-${{ inputs.scope }}.
           maven-${{ runner.os }}-build-maven.
@@ -57,7 +60,7 @@ runs:
           ~/.m2/repository
           !~/.m2/repository/se/deversity/vibetags
           ${{ inputs.extra-path }}
-        key: maven-${{ runner.os }}-${{ inputs.scope }}.${{ hashFiles('**/pom.xml', '**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', 'corpus/repos.tsv', '!**/target/**') }}
+        key: maven-${{ runner.os }}-${{ inputs.scope }}.${{ hashFiles('**/pom.xml', '**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', inputs.key-file, '!**/target/**') }}
         restore-keys: |
           maven-${{ runner.os }}-${{ inputs.scope }}.
           maven-${{ runner.os }}-build-maven.

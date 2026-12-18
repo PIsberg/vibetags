@@ -48,7 +48,7 @@ class MavenCacheWiringTest {
             Map<String, Object> with = map(step.get("with"));
             String key = String.valueOf(with.get("key"));
             assertEquals("maven-${{ runner.os }}-${{ inputs.scope }}.${{ hashFiles('**/pom.xml', '**/*.gradle', "
-                    + "'**/*.gradle.kts', '**/gradle-wrapper.properties', 'corpus/repos.tsv', '!**/target/**') }}", key,
+                    + "'**/*.gradle.kts', '**/gradle-wrapper.properties', inputs.key-file, '!**/target/**') }}", key,
                 "one key for every job lets the first to finish decide what all of them restore, and a file that "
                     + "changes what a job resolves but not its key leaves an exact hit short of artifacts");
             assertEquals(List.of("maven-${{ runner.os }}-${{ inputs.scope }}.",
@@ -67,6 +67,35 @@ class MavenCacheWiringTest {
             "a restored older build of our own artifacts lets a job pass on a module it forgot to install. A ! path "
                 + "does not prevent it: the cache archives ~/.m2/repository whole (actions/toolkit#713)");
         assertFalse(last.containsKey("if"), "both the saving and the restoring step restore them");
+    }
+
+    @Test
+    @DisplayName("a job that resolves a version no build file names keys its cache on the file that does")
+    void versionsOutsideTheBuildFilesAreKeyed() throws IOException {
+        Map<String, String> keyFiles = new LinkedHashMap<>();
+        for (String workflow : List.of(BUILD, FUZZ)) {
+            for (Map.Entry<String, Object> job : map(load(workflow).get("jobs")).entrySet()) {
+                for (Map<String, Object> step : steps(job.getValue())) {
+                    if (USES.equals(step.get("uses")) && map(step.get("with")).containsKey("key-file")) {
+                        keyFiles.put(job.getKey(), String.valueOf(map(step.get("with")).get("key-file")));
+                    }
+                }
+            }
+        }
+        assertEquals(Map.of("corpus", "corpus/repos.tsv", "diagrams", "tools/generate-architecture-diagrams.sh",
+                "jazzer-smoke", FUZZ), keyFiles,
+            "bumping a version the key does not see leaves the job fetching it after every exact hit");
+        for (String keyFile : keyFiles.values()) {
+            assertTrue(Files.isRegularFile(REPO_ROOT.resolve(keyFile)), keyFile + " is missing, so it hashes to nothing");
+        }
+    }
+
+    @Test
+    @DisplayName("a caller that says nothing saves, and adds nothing to the key")
+    void theDefaultsSaveAndAddNoKeyFile() throws IOException {
+        Map<String, Object> inputs = map(load(ACTION).get("inputs"));
+        assertEquals("true", map(inputs.get("save")).get("default"), "most callers rely on it, and none would save");
+        assertEquals("**/pom.xml", map(inputs.get("key-file")).get("default"), "a pattern the key already has");
     }
 
     @Test
@@ -101,11 +130,16 @@ class MavenCacheWiringTest {
         int uses = 0;
         for (String workflow : List.of(BUILD, FUZZ)) {
             for (Map.Entry<String, Object> job : map(load(workflow).get("jobs")).entrySet()) {
+                String before = "";
                 for (Map<String, Object> step : steps(job.getValue())) {
+                    String previousUses = before;
+                    before = String.valueOf(step.get("uses"));
                     if (!USES.equals(step.get("uses"))) {
                         continue;
                     }
                     uses++;
+                    assertTrue(previousUses.startsWith("actions/setup-java@"), job.getKey()
+                        + ": the action deletes our own artifacts, so it runs right after setup-java, before any install");
                     Map<String, Object> with = map(step.get("with"));
                     String scope = String.valueOf(with.get("scope"));
                     if ("false".equals(String.valueOf(with.get("save")))) {
@@ -115,8 +149,10 @@ class MavenCacheWiringTest {
                     assertEquals(job.getKey(), scope, workflow + " " + job.getKey() + " saves under its own name");
                     String previous = scopeOwners.put(scope, job.getKey());
                     assertEquals(null, previous, "two jobs save under scope " + scope);
-                    if (map(map(map(job.getValue()).get("strategy")).get("matrix")).get("java") instanceof List<?> legs) {
-                        assertTrue(legs.contains("21"), job.getKey() + " has no JDK 21 leg, so none of its legs saves");
+                    if (String.valueOf(map(job.getValue()).get("name")).contains("matrix.java")) {
+                        Object legs = map(map(map(job.getValue()).get("strategy")).get("matrix")).get("java");
+                        assertTrue(legs instanceof List<?> l && l.contains("21"),
+                            job.getKey() + " has no JDK 21 leg, so none of its legs saves: " + legs);
                         assertEquals(ONE_LEG, with.get("save"),
                             job.getKey() + ": the JDK 21 leg runs every step the others run and more, so it must be the one that saves");
                     }
@@ -132,11 +168,14 @@ class MavenCacheWiringTest {
     @DisplayName("no job in build.yml or fuzz.yml uses setup-java's own cache")
     void noJobUsesSetupJavasCache() throws IOException {
         for (String workflow : List.of(BUILD, FUZZ)) {
-            assertFalse(read(workflow).contains("cache: maven"),
-                workflow + " uses setup-java's cache: maven, which has no restore-keys (#1041)");
-            assertFalse(read(workflow).contains("cache: gradle"),
-                workflow + " uses setup-java's cache: gradle, whose key hashes the Gradle files only: the versions are in "
-                    + "vibetags-parent/pom.xml, so a bump never changed it");
+            for (Map.Entry<String, Object> job : map(load(workflow).get("jobs")).entrySet()) {
+                for (Map<String, Object> step : steps(job.getValue())) {
+                    assertFalse(String.valueOf(step.get("uses")).startsWith("actions/setup-java@")
+                            && map(step.get("with")).containsKey("cache"),
+                        job.getKey() + " uses setup-java's cache: maven has no restore-keys (#1041), and gradle hashes the "
+                            + "Gradle files only, while the versions are in vibetags-parent/pom.xml");
+                }
+            }
         }
     }
 

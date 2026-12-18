@@ -60,7 +60,7 @@ copy (a new example, a new snippet) gets a row there; a row that stops matching 
 | Pin | By hand |
 |-----|---------|
 | `publish-maven.version` | change `publish-maven.sha512` beside it. Take the SHA-512 from `https://archive.apache.org/dist/maven/maven-3/<v>/binaries/apache-maven-<v>-bin.tar.gz.sha512` and compare it with `sha512sum` of the archive downloaded from Maven Central, which is where the workflow fetches it |
-| `ksp.version` | `kotlin-stdlib.version` and `kotlinx-coroutines.version` must be at least what `symbol-processing-api` declares, so re-read its pom |
+| `ksp.version` | `kotlin-stdlib.version` must be at least what `symbol-processing-api` declares, so re-read its pom. No KSP pom declares `kotlinx-coroutines.version`; the `vibetags-ksp` tests are what show the engine runs on it |
 | `scala.version` | stays on the 2.13 line: the example is about Java-only support |
 | pre-commit hook revs | `python -m pre_commit autoupdate` (gitleaks and pre-commit-hooks; the `checkstyle` and `vibetags-self-check` hooks are local, so their versions move with the Maven pins) |
 | GitHub Actions, npm CLIs | Dependabot owns them (`docs/DEPENDENCIES.md`, "Pinned outside the parent"). An action bumped by hand also needs `gh actions-lock --no-narrow` to update `.github/workflows/actions.lock`; Dependabot does that itself |
