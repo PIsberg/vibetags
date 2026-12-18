@@ -11,6 +11,19 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ## [Unreleased]
 
+### Changed
+
+- **Pins moved to their latest stable release (#1282).** `logback` 1.6.8 to 1.6.10,
+  `async-test-lib` 1.15.3 to 1.16.0, `ksp` 2.3.14 to 2.3.16, `kotlin-stdlib` 2.4.21 to 2.5.0, `ecj`
+  3.46.100 to 3.47.0, `maven-surefire-plugin` 3.6.1 to 3.7.0, `build-helper-maven-plugin` 3.8.0 to
+  3.9.0, `pitest-maven` 1.30.2 to 1.31.0, `error-prone` 2.53.0 to 2.54.0, `gradle` 9.9.2 to 9.9.4,
+  `kotlin` 2.4.21 to 2.5.0, `groovy` 6.0.0 to 6.0.1, `publish-maven` 3.10.2 to 3.10.3, `node`
+  26.13.1 to 26.15.1. No generated file moved. Verified on JDK 25 with the full suite, the BOM,
+  CLI, KSP and load-test builds, the Gradle build of the processor, the basic, Kotlin, Kotlin KSP,
+  Groovy and Scala examples, and the ECJ degradation check. `kotlin-stdlib.version` is now
+  documented as at least what KSP's API declares, which is how it has been bumped since 2.4.20; the
+  comment said it matched.
+
 ### Fixed
 
 - **A CI cache hit no longer leaves a job short of artifacts (#1041).** The shared Maven cache had one

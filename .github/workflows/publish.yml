@@ -39,9 +39,9 @@ jobs:
     # vibetags-parent/pom.xml: change them there and run tools/sync-version-mirrors.py, because
     # BuildVersionParityTest fails while this copy and the parent disagree.
     env:
-      MAVEN_VERSION: '3.10.2'
+      MAVEN_VERSION: '3.10.3'
       # SHA-512 of apache-maven-<MAVEN_VERSION>-bin.tar.gz, the value Apache publishes beside it.
-      MAVEN_SHA512: '57d2db6b37e7582119137ade544557bba741b29e62109ef81539a2bdfd6d0e641fdd5d8edb014af1816d0510deac6fac8f347433b3a1aa36316ba85aa77b8119'
+      MAVEN_SHA512: '7d3df2acfb4fd2a6e0e2bd19509e336484cc7c205e6c26bdba4cf5656a6513ee64d97e8de0350eb484b8e905c9b4b0058b9a14086293fed788599b593a3c16ff'
       # Fingerprint of the primary key GPG_PRIVATE_KEY holds. Public, not a secret. The import step
       # below refuses any other key, and build.yml's release-key job checks that a keyserver Central
       # lists serves this key, unrevoked and good for 60 more days (#956). Replacing the key means
