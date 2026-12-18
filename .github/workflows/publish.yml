@@ -129,10 +129,13 @@ jobs:
       - name: Install the pinned Maven
         run: |
           archive="apache-maven-${MAVEN_VERSION}-bin.tar.gz"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" \
+          # In the local repository, so a job that restores it downloads nothing; checked either way.
+          dir="$HOME/.m2/repository/org/apache/maven/apache-maven/${MAVEN_VERSION}"
+          mkdir -p "$dir"
+          [ -f "$dir/$archive" ] || curl -fsSL --retry 5 -o "$dir/$archive" \
             "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/${archive}"
-          echo "${MAVEN_SHA512}  $RUNNER_TEMP/$archive" | sha512sum --check --strict
-          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          echo "${MAVEN_SHA512}  $dir/$archive" | sha512sum --check --strict
+          tar -xzf "$dir/$archive" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/apache-maven-${MAVEN_VERSION}/bin" >> "$GITHUB_PATH"
 
       # Before anything is signed or uploaded. A deploy on another Maven is the failure the pin

@@ -11,6 +11,17 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ## [Unreleased]
 
+### Fixed
+
+- **A CI cache hit no longer leaves a job short of artifacts (#1041).** The shared Maven cache had one
+  key for every job, and a hit on the exact key is never saved again, so the first job to finish
+  decided what all of them restored. That was the Jazzer job, which never resolves
+  `async-test-agent`: 16 of the 25 job failures between 2026-12-03 and 2026-12-18 were a job fetching
+  that one artifact from Maven Central after a cache hit and being answered 429. Each job now has its
+  own cache, saved only on `main`. `build-gradle` keeps `~/.gradle`'s modules in the same entry
+  instead of `setup-java`'s Gradle cache, whose key no version bump changed, and the Maven that the
+  bundle check runs is downloaded into the cached repository instead of on every run.
+
 ## [1.5.0] - 2026-12-01
 
 **Upgrade note: no generated file moves.** The consumer sweep built five downstream repositories at

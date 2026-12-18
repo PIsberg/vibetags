@@ -1,24 +1,59 @@
 name: 'Maven repository cache'
 description: >-
-  Restores ~/.m2/repository keyed on the poms, falling back to the newest cache for
-  the OS when the exact key misses (#1041). Leaves out se/deversity/vibetags, which
-  every job installs from this checkout.
+  Restores the calling job's own ~/.m2/repository, falling back to another job's newest
+  cache for the OS when there is none (#1041). Saves on main only. Leaves out
+  se/deversity/vibetags, which every job installs from this checkout.
 
-# setup-java's cache: maven is keyed on the exact pom hash with no fallback, so every pom
-# change (a Dependabot bump among them) started about thirty jobs with an empty repository at
-# once, and Central answered some of them 429 (#1041). restore-keys hands each job the newest
-# cache for its OS instead, so a bump downloads only what changed. actions/cache saves only when
-# the job succeeds and the exact key missed, so a failed run never writes a cache. Keyed on the
-# poms outside target/, where the corpus jobs restore cloned repositories that carry their own.
+inputs:
+  scope:
+    description: The calling job's id. Jobs resolve different artifacts, so each has its own cache.
+    required: true
+  save:
+    description: "'false' for a caller whose scope another job or matrix leg saves."
+    default: 'true'
+  extra-path:
+    description: More paths to keep in the same entry, one per line.
+    default: ''
+
+# The key names the job because a hit on the exact key is never saved again: with one key for every
+# job, the first to finish decided what all of them restored. The Jazzer job, which stops before
+# process-test-classes, left async-test-agent out, and every other job then asked Central for it
+# after a "cache hit" and was sometimes answered 429. The scope ends in a dot, not a hyphen, so
+# corpus's fallback does not match corpus-jvm's caches.
+#
+# Only main saves. A pull request's cache can be read by that pull request alone, and a full set
+# of scopes per pom bump would push main's, which every run falls back to, out of the 10 GB
+# quota. actions/cache saves only when the job succeeds, so a failed run never writes a cache.
+#
+# Keyed on the build files outside target/, where the corpus jobs restore cloned repositories that
+# carry their own. The two steps must keep the same key and paths: a cache is found by both.
 runs:
   using: 'composite'
   steps:
-    - name: Cache the Maven repository
+    - name: Restore the Maven repository, and save it when the job ends
+      if: inputs.save == 'true' && github.ref == 'refs/heads/main'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.m2/repository
           !~/.m2/repository/se/deversity/vibetags
-        key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml', '!**/target/**') }}
+          ${{ inputs.extra-path }}
+        key: maven-${{ runner.os }}-${{ inputs.scope }}.${{ hashFiles('**/pom.xml', '**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', '!**/target/**') }}
         restore-keys: |
+          maven-${{ runner.os }}-${{ inputs.scope }}.
+          maven-${{ runner.os }}-build-maven.
+          maven-${{ runner.os }}-
+
+    - name: Restore the Maven repository
+      if: "!(inputs.save == 'true' && github.ref == 'refs/heads/main')"
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.m2/repository
+          !~/.m2/repository/se/deversity/vibetags
+          ${{ inputs.extra-path }}
+        key: maven-${{ runner.os }}-${{ inputs.scope }}.${{ hashFiles('**/pom.xml', '**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', '!**/target/**') }}
+        restore-keys: |
+          maven-${{ runner.os }}-${{ inputs.scope }}.
+          maven-${{ runner.os }}-build-maven.
           maven-${{ runner.os }}-
