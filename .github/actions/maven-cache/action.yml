@@ -25,8 +25,13 @@ inputs:
 # of scopes per pom bump would push main's, which every run falls back to, out of the 10 GB
 # quota. actions/cache saves only when the job succeeds, so a failed run never writes a cache.
 #
-# Keyed on the build files outside target/, where the corpus jobs restore cloned repositories that
-# carry their own. The two steps must keep the same key and paths: a cache is found by both.
+# Keyed on what decides a job's downloads: the build files outside target/, where the corpus jobs
+# restore cloned repositories that carry their own, and the corpus manifest.
+#
+# A cache is found by its path list as well as its key, so the two steps must keep both the same, a
+# caller with an extra-path falls back to its own scope only, and any edit to the list starts every
+# job cold once. That is why the "!" line stays although it does nothing: the repository is archived
+# as one directory (actions/toolkit#713), so the last step deletes our own artifacts instead.
 runs:
   using: 'composite'
   steps:
@@ -38,7 +43,7 @@ runs:
           ~/.m2/repository
           !~/.m2/repository/se/deversity/vibetags
           ${{ inputs.extra-path }}
-        key: maven-${{ runner.os }}-${{ inputs.scope }}.${{ hashFiles('**/pom.xml', '**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', '!**/target/**') }}
+        key: maven-${{ runner.os }}-${{ inputs.scope }}.${{ hashFiles('**/pom.xml', '**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', 'corpus/repos.tsv', '!**/target/**') }}
         restore-keys: |
           maven-${{ runner.os }}-${{ inputs.scope }}.
           maven-${{ runner.os }}-build-maven.
@@ -52,8 +57,12 @@ runs:
           ~/.m2/repository
           !~/.m2/repository/se/deversity/vibetags
           ${{ inputs.extra-path }}
-        key: maven-${{ runner.os }}-${{ inputs.scope }}.${{ hashFiles('**/pom.xml', '**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', '!**/target/**') }}
+        key: maven-${{ runner.os }}-${{ inputs.scope }}.${{ hashFiles('**/pom.xml', '**/*.gradle', '**/*.gradle.kts', '**/gradle-wrapper.properties', 'corpus/repos.tsv', '!**/target/**') }}
         restore-keys: |
           maven-${{ runner.os }}-${{ inputs.scope }}.
           maven-${{ runner.os }}-build-maven.
           maven-${{ runner.os }}-
+
+    - name: Drop this repository's own artifacts, which the job installs from its checkout
+      shell: bash
+      run: rm -rf ~/.m2/repository/se/deversity/vibetags

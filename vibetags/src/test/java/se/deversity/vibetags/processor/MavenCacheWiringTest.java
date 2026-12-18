@@ -47,8 +47,10 @@ class MavenCacheWiringTest {
         for (Map<String, Object> step : cacheSteps()) {
             Map<String, Object> with = map(step.get("with"));
             String key = String.valueOf(with.get("key"));
-            assertTrue(key.startsWith("maven-${{ runner.os }}-${{ inputs.scope }}.${{ hashFiles("),
-                "one key for every job lets the first to finish decide what all of them restore: " + key);
+            assertEquals("maven-${{ runner.os }}-${{ inputs.scope }}.${{ hashFiles('**/pom.xml', '**/*.gradle', "
+                    + "'**/*.gradle.kts', '**/gradle-wrapper.properties', 'corpus/repos.tsv', '!**/target/**') }}", key,
+                "one key for every job lets the first to finish decide what all of them restore, and a file that "
+                    + "changes what a job resolves but not its key leaves an exact hit short of artifacts");
             assertEquals(List.of("maven-${{ runner.os }}-${{ inputs.scope }}.",
                     "maven-${{ runner.os }}-build-maven.", "maven-${{ runner.os }}-"),
                 String.valueOf(with.get("restore-keys")).lines().toList(),
@@ -57,12 +59,22 @@ class MavenCacheWiringTest {
     }
 
     @Test
-    @DisplayName("the action never caches this repository's own artifacts")
-    void theActionExcludesOurOwnArtifacts() throws IOException {
+    @DisplayName("the action deletes this repository's own artifacts after every restore")
+    void theActionDropsOurOwnArtifacts() throws IOException {
+        List<Map<String, Object>> steps = steps(load(ACTION).get("runs"));
+        Map<String, Object> last = steps.get(steps.size() - 1);
+        assertEquals("rm -rf ~/.m2/repository/se/deversity/vibetags", last.get("run"),
+            "a restored older build of our own artifacts lets a job pass on a module it forgot to install. A ! path "
+                + "does not prevent it: the cache archives ~/.m2/repository whole (actions/toolkit#713)");
+        assertFalse(last.containsKey("if"), "both the saving and the restoring step restore them");
+    }
+
+    @Test
+    @DisplayName("a caller's extra paths are part of the entry")
+    void extraPathsAreCached() throws IOException {
         for (Map<String, Object> step : cacheSteps()) {
             assertTrue(String.valueOf(map(step.get("with")).get("path")).lines()
-                    .anyMatch("!~/.m2/repository/se/deversity/vibetags"::equals),
-                "the cache must not restore an older build of this repository's own artifacts");
+                .anyMatch("${{ inputs.extra-path }}"::equals), "the Gradle job passes ~/.gradle's directories this way");
         }
     }
 
@@ -85,6 +97,7 @@ class MavenCacheWiringTest {
     @DisplayName("no two jobs that save share a scope, and a matrix saves from its JDK 21 leg only")
     void everySavingJobHasItsOwnScope() throws IOException {
         Map<String, String> scopeOwners = new LinkedHashMap<>();
+        List<String> borrowed = new ArrayList<>();
         int uses = 0;
         for (String workflow : List.of(BUILD, FUZZ)) {
             for (Map.Entry<String, Object> job : map(load(workflow).get("jobs")).entrySet()) {
@@ -96,18 +109,22 @@ class MavenCacheWiringTest {
                     Map<String, Object> with = map(step.get("with"));
                     String scope = String.valueOf(with.get("scope"));
                     if ("false".equals(String.valueOf(with.get("save")))) {
+                        borrowed.add(scope);
                         continue;
                     }
                     assertEquals(job.getKey(), scope, workflow + " " + job.getKey() + " saves under its own name");
                     String previous = scopeOwners.put(scope, job.getKey());
                     assertEquals(null, previous, "two jobs save under scope " + scope);
-                    if (map(map(map(job.getValue()).get("strategy")).get("matrix")).containsKey("java")) {
+                    if (map(map(map(job.getValue()).get("strategy")).get("matrix")).get("java") instanceof List<?> legs) {
+                        assertTrue(legs.contains("21"), job.getKey() + " has no JDK 21 leg, so none of its legs saves");
                         assertEquals(ONE_LEG, with.get("save"),
                             job.getKey() + ": the JDK 21 leg runs every step the others run and more, so it must be the one that saves");
                     }
                 }
             }
         }
+        assertTrue(scopeOwners.keySet().containsAll(borrowed),
+            "a job with save: 'false' restores a scope that no job saves: " + borrowed);
         assertEquals(11, uses, "build.yml's ten jobs and fuzz.yml's one that resolve from Central use the action");
     }
 
@@ -146,7 +163,8 @@ class MavenCacheWiringTest {
     }
 
     private static List<Map<String, Object>> cacheSteps() throws IOException {
-        return steps(load(ACTION).get("runs"));
+        return steps(load(ACTION).get("runs")).stream()
+            .filter(step -> String.valueOf(step.get("uses")).startsWith("actions/cache")).toList();
     }
 
     private static List<Map<String, Object>> steps(Object parent) {

@@ -33,7 +33,9 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   that one artifact from Maven Central after a cache hit and being answered 429. Each job now has its
   own cache, saved only on `main`. `build-gradle` keeps `~/.gradle`'s modules in the same entry
   instead of `setup-java`'s Gradle cache, whose key no version bump changed, and the Maven that the
-  bundle check runs is downloaded into the cached repository instead of on every run.
+  bundle check runs is downloaded into the cached repository instead of on every run. A restored
+  older build of this repository's own artifacts is now deleted; the exclusion meant to keep it out
+  of the cache never worked.
 
 ## [1.5.0] - 2026-12-01
 

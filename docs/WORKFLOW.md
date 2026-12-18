@@ -721,12 +721,15 @@ Every job in `build.yml` that resolves from Central, and the Jazzer job in `fuzz
 repository through `.github/actions/maven-cache`:
 
 - **One cache per job.** The key is `maven-<os>-<job id>.<hash>`, over the poms and Gradle build files
-  outside `target/`. A hit on the exact key is never saved again, so with one key for every job the
-  first to finish decided what all of them restored. The Jazzer job never reaches
-  `process-test-classes`, so its cache lacked `async-test-agent`, and 16 of the 25 job failures
-  between 2026-12-03 and 2026-12-18 were a job fetching that one artifact right after a cache hit.
+  outside `target/` and the corpus manifest. A hit on the exact key is never saved again, so with
+  one key for every job the first to finish decided what all of them restored. The Jazzer job never
+  reaches `process-test-classes`, so its cache lacked `async-test-agent`, and 16 of the 25 job
+  failures between 2026-12-03 and 2026-12-18 were a job fetching that one artifact right after a
+  cache hit.
 - **Fallback on a miss:** the job's own newest cache, then `build-maven`'s, then any for the OS, so a
-  pom change downloads only what changed.
+  pom change downloads only what changed. A cache is found by its path list as well as its key, so
+  `build-gradle`, which caches more paths, falls back to its own only, and starts cold until `main`
+  has saved one. Any edit to the path list starts every job cold once.
 - **Only `main` saves**, from the JDK 21 leg where there is a matrix, and only when the job succeeds.
   A pull request's cache is readable by that pull request alone, and a set of them per bump would
   push `main`'s out of the 10 GB quota. A pull request that changes a pin therefore downloads the
@@ -735,12 +738,13 @@ repository through `.github/actions/maven-cache`:
   through `mavenLocal()`, so each repository holds only what the other lacked, and one restored
   without the other is incomplete. `setup-java`'s `cache: gradle` also hashed only the Gradle files,
   while the versions are in `vibetags-parent/pom.xml`.
-- **`se/deversity/vibetags` is left out:** every job installs it from the checkout.
+- **`se/deversity/vibetags` is deleted after each restore:** every job installs it from the checkout.
+  Until 2026-12-18 a `!` path was meant to keep it out of the cache and did not (actions/toolkit#713).
 
-`MavenCacheWiringTest` pins each of these. `codeql.yml`, `demo.yml`, `mutation.yml`,
-`nightly-perf.yml` and `publish.yml` keep `cache: maven` and share its one key. CodeQL, whose job is
-a full `mvn clean install`, is the one that saves it, and none of the five failed a run between
-2026-11-28 and 2026-12-18.
+`MavenCacheWiringTest` pins the wiring. `codeql.yml`, `demo.yml`, `mutation.yml`,
+`nightly-perf.yml` and `publish.yml` keep `cache: maven` and share its one key. The two that run on
+a push to `main`, CodeQL and the demo, both run a full `mvn install`, and none of the five failed a
+run between 2026-11-28 and 2026-12-18.
 
 - **Rule:** when a failed job's only error is that message for an artifact Central serves (open
   `https://repo.maven.apache.org/maven2/<group path>/<artifact>/<version>/` to check), rerun the job.
