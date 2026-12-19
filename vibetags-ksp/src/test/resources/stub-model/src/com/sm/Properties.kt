@@ -45,6 +45,7 @@ abstract class Props(
     var accessors: Int
         @AILocked(reason = "on the getter") get() = 1
         @AILocked(reason = "on the setter") set(@AILoadBearing(invariant = "on the parameter") value) {}
+    @get:AILocked(reason = "private getter") private val unseen: Int get() = 1
     val noField: Int get() = 2
     @get:AILocked(reason = "abstract getter") @set:AILocked(reason = "abstract setter") abstract var open: Int
     @get:AILocked(reason = "renamed getter") @get:JvmName("fetch") @set:JvmName("store") var renamed: Int = 0

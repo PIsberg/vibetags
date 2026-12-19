@@ -21,6 +21,10 @@ final class PropertyStubs {
 
     private static final String JVM_FIELD = "kotlin.jvm.JvmField";
     private static final String JVM_STATIC = "kotlin.jvm.JvmStatic";
+    private static final String MANGLED =
+        "a value class in its signature mangles its JVM name, which has no Java stub";
+    private static final String NO_ACCESSOR =
+        "a private, const or @JvmField one has no accessor to put it on; move the guardrail to the property";
 
     private final StubContext context;
     private final AnnotationPlacer annotations;
@@ -48,7 +52,10 @@ final class PropertyStubs {
             uses.field().forEach(use -> field.annotate(use.data()));
         }
         if (isPublicField || has(property, com.google.devtools.ksp.symbol.Modifier.PRIVATE)) {
-            return; // no accessors: a const, a @JvmField, or a private property read directly
+            // No accessors: a const, a @JvmField, or a private property read directly.
+            noteDropped(uses.getter(), "getter", property, owner, NO_ACCESSOR);
+            noteSetterDropped(uses, property, owner, NO_ACCESSOR);
+            return;
         }
         boolean exposed = owner.exposeBoxed() || annotations.has(property, JvmNames.EXPOSE_BOXED);
         StubOwner.Spelling spelling = owner.accessorSpelling(exposed);
@@ -71,7 +78,7 @@ final class PropertyStubs {
                 continue;
             }
             switch (target) {
-                case FIELD -> uses.field().add(use);
+                case FIELD, DELEGATE -> uses.field().add(use); // a delegated property's field is its delegate
                 case GET -> uses.getter().add(use);
                 case SET -> uses.setter().add(use);
                 case SETPARAM -> uses.setterParameter().add(use);
@@ -123,7 +130,7 @@ final class PropertyStubs {
         // Only a member's name is mangled for what it returns, a top-level getter's is not.
         if (mangled(property, owner, spelling,
                 owner.kind() != StubOwner.Kind.FACADE && ValueClasses.manglesAsResult(property.getType()))) {
-            noteDropped(uses.getter(), "getter", property, owner);
+            noteDropped(uses.getter(), "getter", property, owner, MANGLED);
             return;
         }
         String name = context.names.accessor(getter, "get", property.getSimpleName().asString());
@@ -132,13 +139,15 @@ final class PropertyStubs {
 
     private void setter(KSPropertyDeclaration property, StubOwner owner, StubOwner.Spelling spelling, Uses uses) {
         KSPropertySetter setter = property.getSetter();
-        if (!property.isMutable() || setter == null
-                || setter.getModifiers().contains(com.google.devtools.ksp.symbol.Modifier.PRIVATE)) {
+        if (!property.isMutable() || setter == null) {
+            return;
+        }
+        if (setter.getModifiers().contains(com.google.devtools.ksp.symbol.Modifier.PRIVATE)) {
+            noteSetterDropped(uses, property, owner, NO_ACCESSOR);
             return;
         }
         if (mangled(property, owner, spelling, ValueClasses.isValueClass(property.getType()))) {
-            noteDropped(uses.setter(), "setter", property, owner);
-            noteDropped(uses.setterParameter(), "setter parameter", property, owner);
+            noteSetterDropped(uses, property, owner, MANGLED);
             return;
         }
         String name = context.names.accessor(setter, "set", property.getSimpleName().asString());
@@ -152,10 +161,15 @@ final class PropertyStubs {
             || ValueClasses.isValueClass(property.getExtensionReceiver()));
     }
 
+    private void noteSetterDropped(Uses uses, KSPropertyDeclaration property, StubOwner owner, String reason) {
+        noteDropped(uses.setter(), "setter", property, owner, reason);
+        noteDropped(uses.setterParameter(), "setter parameter", property, owner, reason);
+    }
+
     private void noteDropped(List<AnnotationReader.Use> uses, String what, KSPropertyDeclaration property,
-                             StubOwner owner) {
+                             StubOwner owner, String reason) {
         annotations.noteDropped(uses, "the " + what + " of property " + property.getSimpleName().asString() + " in "
-            + owner.type().getQualifiedName(), "a value class in its signature mangles its JVM name, which has no Java stub");
+            + owner.type().getQualifiedName(), reason);
     }
 
     /** A getter (when {@code value} is null) or a setter taking {@code value} as {@code p0}. */
