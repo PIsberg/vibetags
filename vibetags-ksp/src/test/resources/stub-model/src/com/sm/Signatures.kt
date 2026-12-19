@@ -1,5 +1,7 @@
 package com.sm
 
+import se.deversity.vibetags.annotations.AILocked
+
 typealias Pair2<A, B> = Two<A, B>
 typealias Swapped<A, B> = Pair2<B, A>
 typealias Row<T> = Array<T>
@@ -61,3 +63,13 @@ abstract class Accessors {
     var onType: @JvmSuppressWildcards Out<Animal>? = null
     @JvmSuppressWildcards val Out<Animal>.onReceiver: Int get() = 1
 }
+
+abstract class Results {
+    @AILocked(reason = "member returns Result") abstract fun load(): Result<Animal>
+    @AILocked(reason = "suspend member") abstract suspend fun loadLater(): Result<Animal>
+    abstract fun loadNullable(): Result<Animal>?
+    @get:AILocked(reason = "getter") @set:AILocked(reason = "setter") abstract var last: Result<Animal>
+    @JvmName("named") @AILocked(reason = "named") fun renamed(): Result<Animal> = TODO()
+}
+@AILocked(reason = "top level returns Result") fun topLevelResult(): Result<Animal> = TODO()
+@AILocked(reason = "top level suspend") suspend fun topLevelResultLater(): Result<Animal> = TODO()

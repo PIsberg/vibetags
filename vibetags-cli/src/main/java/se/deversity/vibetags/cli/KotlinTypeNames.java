@@ -12,11 +12,26 @@ import java.util.stream.Stream;
  */
 record KotlinTypeNames(Set<String> valueClasses, Set<String> declaredTypes) {
 
+    /** A value class that mangles the name of a member returning it, but not of a function taking it. */
+    static final String RESULT = "kotlin.Result";
+
     private static final Pattern TYPE_HEAD = Pattern.compile("^[\\w.]+");
 
     /** The value class a written type names in {@code file}, or empty when it names none known. */
     Optional<String> valueClassIn(KotlinFile file, String type) {
-        return typeHead(type).flatMap(head -> resolve(file, head));
+        return typeHead(type).flatMap(head -> resolve(file, head)).filter(valueClasses::contains);
+    }
+
+    /**
+     * As {@link #valueClassIn}, for the type a function or getter returns, where {@code kotlin.Result}
+     * counts too (#1335). A bare {@code Result} in a file with a star import may be another library's,
+     * so it is not reported.
+     */
+    Optional<String> returnedIn(KotlinFile file, String type) {
+        return typeHead(type).flatMap(head -> resolve(file, head)
+            .filter(name -> valueClasses.contains(name) || (RESULT.equals(name)
+                && (!"Result".equals(head) || file.explicitImports().containsKey(head)
+                    || file.starImports().stream().allMatch("kotlin"::equals)))));
     }
 
     /**
@@ -34,35 +49,34 @@ record KotlinTypeNames(Set<String> valueClasses, Set<String> declaredTypes) {
     }
 
     /**
-     * Resolves a written type name to a known value class, in Kotlin's order: an explicit import of
+     * Resolves a written type name to a qualified one, in Kotlin's order: an explicit import of
      * its first segment, the file's own package, then, for a dotted name, the name as written or
      * completed by the package or a star import, and for a simple name a star import or the default
-     * {@code kotlin.*} import. {@code Outer.Id} resolves through {@code Outer} (#714). A name that
-     * resolves to anything else, or does not resolve, is empty.
+     * {@code kotlin.*} import. {@code Outer.Id} resolves through {@code Outer} (#714). A dotted name
+     * that is no known value class is empty.
      */
     private Optional<String> resolve(KotlinFile file, String head) {
-        Optional<String> resolved;
         int dot = head.indexOf('.');
         String first = dot < 0 ? head : head.substring(0, dot);
         String imported = file.explicitImports().get(first);
         String samePackage = file.qualify(head);
         if (imported != null) {
-            resolved = Optional.of(imported + head.substring(first.length()));
-        } else if (declaredTypes.contains(file.qualify(first))) {
-            resolved = Optional.of(samePackage);
-        } else if (dot >= 0) {
+            return Optional.of(imported + head.substring(first.length()));
+        }
+        if (declaredTypes.contains(file.qualify(first))) {
+            return Optional.of(samePackage);
+        }
+        if (dot >= 0) {
             // As written (com.acme.Outer.Id), or an outer class the sources do not declare: one read
             // from --classpath in the same package or under a star import.
-            resolved = Stream.concat(Stream.of(head, samePackage), file.starImports().stream().map(star -> star + "." + head))
-                .filter(valueClasses::contains)
+            return Stream.concat(Stream.of(head, samePackage), file.starImports().stream().map(star -> star + "." + head))
+                .filter(name -> valueClasses.contains(name) || RESULT.equals(name))
                 .findFirst();
-        } else {
-            resolved = file.starImports().stream()
-                .map(star -> star + "." + head)
-                .filter(c -> declaredTypes.contains(c) || KotlinValueClassScan.STDLIB_VALUE_CLASSES.contains(c))
-                .findFirst()
-                .or(() -> Optional.of("kotlin." + head));
         }
-        return resolved.filter(valueClasses::contains);
+        return file.starImports().stream()
+            .map(star -> star + "." + head)
+            .filter(c -> declaredTypes.contains(c) || KotlinValueClassScan.STDLIB_VALUE_CLASSES.contains(c))
+            .findFirst()
+            .or(() -> Optional.of("kotlin." + head));
     }
 }

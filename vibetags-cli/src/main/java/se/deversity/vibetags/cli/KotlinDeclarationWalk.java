@@ -37,7 +37,7 @@ final class KotlinDeclarationWalk {
     private static final Set<String> VISIBILITY = Set.of("public", "private", "protected", "internal");
     /** How far past a {@code :} the written type is looked for. */
     private static final int TYPE_WINDOW = 512;
-    /** What can follow a delegate's trailing lambda, {@code by c { 1 } {}, and never a class body. */
+    /** What can follow the lambda of {@code class A : B by c { 1 }}, and never a class body. */
     private static final String AFTER_LAMBDA = "{,.([?!";
     private static final Scope OTHER_SCOPE = new Scope(Body.OTHER, "", false, false);
     private static final Scope ENUM_ENTRY_SCOPE = new Scope(Body.LOCAL, "", false, false);
@@ -375,7 +375,7 @@ final class KotlinDeclarationWalk {
             // A value class's underlying property keeps its @get: guardrail (#692).
             KotlinDecl property =
                 new KotlinDecl(file, ctor.scope(), p.annotations(), p.modifiers(), p.keywordOffset());
-            accessors(property, p.name(), type, List.of());
+            accessors(property, p.name(), names.returnedIn(file, p.type()), List.of());
         }
     }
 
@@ -434,13 +434,13 @@ final class KotlinDeclarationWalk {
         return dot < 0 ? List.of() : names.valueClassIn(file, header.substring(0, dot)).stream().toList();
     }
 
-    /** The value class the type written after a {@code :} at {@code from} names, whitespace skipped. */
+    /** The value class the return type written after a {@code :} at {@code from} names, whitespace skipped. */
     private Optional<String> typeAfter(int from) {
         int colon = KotlinText.skipWhitespace(code, from);
         if (!KotlinText.startsWith(code, colon, ':')) {
             return Optional.empty();
         }
-        return names.valueClassIn(file,
+        return names.returnedIn(file,
             code.substring(colon + 1, Math.min(code.length(), colon + 1 + TYPE_WINDOW)));
     }
 

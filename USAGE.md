@@ -117,7 +117,7 @@ rather than the Kotlin sources:
   the locks report.
 - **A function with a value class in its JVM signature loses its guardrails.** kapt leaves out of
   the stub every function that takes a `@JvmInline value class` (your own, `UInt`, `ULong`,
-  `kotlin.time.Duration`) and every member function that returns one, so an `@AI*` annotation on
+  `kotlin.time.Duration`) and every member function that returns one, or a `kotlin.Result`, so an `@AI*` annotation on
   it or its parameters generates nothing and logs nothing. Constructors taking one, member property
   accessors (`@get:`, `@set:`) and everything declared inside a value class go the same way.
   `kotlin.Result` parameters, `List<SomeValueClass>`, a top-level function's return type and a bare

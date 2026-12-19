@@ -80,6 +80,10 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 - **doctor reads a class whose header contains a brace (#1317).** A `{` in the supertype's arguments or
   in a delegate (`class A : B({ 1 })`, `class A : B by c { 1 }`) was taken for the class body, so a
   guardrail that kapt drops inside the real body was not reported.
+- **A guardrail on a member that returns `kotlin.Result` is reported as dropped (#1335).** The compiler
+  mangles the name of such a member (`load-d1pmJ48`), so it has no Java stub. doctor did not say so for
+  a kapt build, and the KSP front end wrote a path kapt never would; it now leaves the member out with
+  the same warning as for any other value class. Put the guardrail on the class or add `@JvmName`.
 
 ## [1.5.0] - 2026-12-01
 

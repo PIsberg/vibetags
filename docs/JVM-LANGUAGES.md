@@ -206,6 +206,7 @@ left every #692 result unchanged.
 | `vararg ids: AccountId` | does not compile: "Prohibited vararg parameter type" | | |
 | Member taking or returning one: class, object, `@JvmStatic`, companion, enum, data class, nested, private, internal, override, member extension | lost | kept | reports |
 | Member `suspend` function taking or returning one | lost | lost | reports |
+| Member returning `kotlin.Result`, function or getter (`load-d1pmJ48`; names read from kotlinc 2.5.0, #1335); a top-level one is kept | lost | kept, `suspend` lost | reports |
 | Interface member (abstract or default), `open` or `abstract` member | lost | lost | reports |
 | Property, bare or `@field:` (top-level, member, private, nullable `var`, constructor `val`) | kept | kept | silent |
 | Top-level `@get:`, with or without a backing field | kept | kept | silent |
@@ -284,7 +285,7 @@ something that is not lost:
   kotlinc 2.4.10 writes it for the deprecated `inline class` form too, although the source has no
   `@JvmInline` (`javap -v`, #714). A nested value class, `Outer$Id` on disk, is named `Outer.Id`
   through the class file's `InnerClasses` attribute, which is how Kotlin source refers to it; a
-  local or anonymous class has no such name and is not counted. `kotlin.Result` is skipped, and a name the sources declare as an ordinary class wins over a stale
+  local or anonymous class has no such name and is not counted. `kotlin.Result` is skipped here, it counts only where a member returns it, and a name the sources declare as an ordinary class wins over a stale
   class file. A missing entry or an unreadable class file is a finding, not a silent pass. Pass the
   compile classpath: `mvn -q dependency:build-classpath -Dmdep.outputFile=cp.txt` for Maven, or, for
   Gradle, a task such as the one below (both used in #691), then `--classpath "$(cat cp.txt)"`. On

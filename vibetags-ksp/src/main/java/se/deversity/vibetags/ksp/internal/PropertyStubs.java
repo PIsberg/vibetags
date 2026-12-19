@@ -121,7 +121,8 @@ final class PropertyStubs {
             return;
         }
         // Only a member's name is mangled for what it returns, a top-level getter's is not.
-        if (mangled(property, owner, spelling, owner.kind() != StubOwner.Kind.FACADE)) {
+        if (mangled(property, owner, spelling,
+                owner.kind() != StubOwner.Kind.FACADE && ValueClasses.manglesAsResult(property.getType()))) {
             noteDropped(uses.getter(), "getter", property, owner);
             return;
         }
@@ -135,7 +136,7 @@ final class PropertyStubs {
                 || setter.getModifiers().contains(com.google.devtools.ksp.symbol.Modifier.PRIVATE)) {
             return;
         }
-        if (mangled(property, owner, spelling, true)) {
+        if (mangled(property, owner, spelling, ValueClasses.isValueClass(property.getType()))) {
             noteDropped(uses.setter(), "setter", property, owner);
             noteDropped(uses.setterParameter(), "setter parameter", property, owner);
             return;
@@ -146,9 +147,9 @@ final class PropertyStubs {
     }
 
     private static boolean mangled(KSPropertyDeclaration property, StubOwner owner, StubOwner.Spelling spelling,
-                                   boolean forItsType) {
-        return !spelling.boxed() && (owner.valueClass() || ValueClasses.isValueClass(property.getExtensionReceiver())
-            || (forItsType && ValueClasses.isValueClass(property.getType())));
+                                   boolean byItsType) {
+        return !spelling.boxed() && (owner.valueClass() || byItsType
+            || ValueClasses.isValueClass(property.getExtensionReceiver()));
     }
 
     private void noteDropped(List<AnnotationReader.Use> uses, String what, KSPropertyDeclaration property,

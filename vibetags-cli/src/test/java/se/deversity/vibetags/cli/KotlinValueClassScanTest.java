@@ -459,4 +459,28 @@ class KotlinValueClassScanTest {
         assertEquals(List.of("3 @AILocked on fun f"), lost("class X { class A : B({ 1 })", "@AILocked fun f(): Id = x }"));
         assertEquals(List.of("3 @AILocked on fun f"), lost("class X { class A }", "class Y { @AILocked fun f(): Id = x }"));
     }
+
+    @Test
+    void aMemberThatReturnsKotlinsResultIsLost_aFunctionThatTakesItIsNot() {
+        for (String type : new String[]{"Result<Int>", "Result<Int>?", "kotlin.Result<Int>"}) {
+            assertEquals(List.of("2 @AILocked on fun f"), lost("class A { @AILocked fun f(): " + type + " = x }"), type);
+        }
+        assertEquals(List.of("2 @get:AILocked on property r"),
+            lost("class A { @get:AILocked @set:AILocked var r: Result<Int> = x }"));
+        assertEquals(List.of("2 @get:AILocked on property r"), lost("class A(@get:AILocked val r: Result<Int>)"));
+        assertEquals(List.of(), lost("@AILocked fun f(): Result<Int> = x"));
+        assertEquals(List.of(), lost("class A { @AILocked fun f(r: Result<Int>) {} }"));
+        assertEquals(List.of(), lost("class A @AILocked constructor(val r: Result<Int>)"));
+        assertEquals(List.of(), lost("class A { @AILocked fun f(): List<Result<Int>> = x }"));
+    }
+
+    @Test
+    void anotherLibrarysResultIsNotKotlins() {
+        String member = "class A { @AILocked fun f(): Result<Int> = x }";
+        assertEquals(List.of(), lostAcross(Set.of(), "package p", "import lib.Result", member));
+        assertEquals(List.of(), lostAcross(Set.of(), "package p", "import lib.*", member));
+        assertEquals(List.of(), lostAcross(Set.of(), "package p", "class Result<T>", member));
+        assertEquals(List.of("3 @AILocked on fun f"), lostAcross(Set.of(), "package p", "import kotlin.Result", member));
+        assertEquals(List.of("3 @AILocked on fun f"), lostAcross(Set.of(), "package p", "import kotlin.*", member));
+    }
 }
