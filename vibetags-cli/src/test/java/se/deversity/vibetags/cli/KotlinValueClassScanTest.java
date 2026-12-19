@@ -428,4 +428,35 @@ class KotlinValueClassScanTest {
                 "6 @AILocked on property x"),
             brief(KotlinValueClassScan.scan(List.of(file("A.kt", source)), Set.of()).findings()));
     }
+
+    @Test
+    void aBraceInTheSupertypesArgumentsIsNotTheClassBody() {
+        for (String header : new String[]{
+                "class A : B({ 1 })", "class A : B(1, { x -> { x } }, { })", "class A : B(object : D {})",
+                "class A : B(object : D { class L { val v = 1 } })", "class A : B(object : D)",
+                "class A : B({ class L })", "class A : B({ val v = 1; fun g() {} })",
+                "class A(val n: Int) : B({ n }), C"}) {
+            assertEquals(List.of("2 @AILocked on fun f"), lost(header + " { @AILocked fun f(id: Id) {} }"), header);
+        }
+    }
+
+    @Test
+    void aDelegatesLambdaOrObjectIsNotTheClassBody() {
+        for (String header : new String[]{
+                "class A : B by c { 1 }", "class A : B by c { val v = 1; v }", "class A : B by c { 1 }, D",
+                "class A : B by c { 1 }, D by e { 2 }", "class A : B by c { 1 }.d", "class A : B by c(1)",
+                "class A : B by object : B {}", "class A : B by object : B { fun g() {} }, D"}) {
+            assertEquals(List.of("2 @AILocked on fun f"), lost(header + " { @AILocked fun f(id: Id) {} }"), header);
+        }
+    }
+
+    @Test
+    void whatFollowsAClassWithBracesInItsHeaderIsOutsideIt() {
+        // A member's return type counts, a top-level function's does not: it tells where f is.
+        assertEquals(List.of(), lost("class A : B({ 1 })", "@AILocked fun f(): Id = x"));
+        assertEquals(List.of(), lost("class A : B({ 1 }) { }", "@AILocked fun f(): Id = x"));
+        assertEquals(List.of(), lost("class A : B(object : D {})", "@AILocked fun f(): Id = x"));
+        assertEquals(List.of("3 @AILocked on fun f"), lost("class X { class A : B({ 1 })", "@AILocked fun f(): Id = x }"));
+        assertEquals(List.of("3 @AILocked on fun f"), lost("class X { class A }", "class Y { @AILocked fun f(): Id = x }"));
+    }
 }

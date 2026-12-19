@@ -77,6 +77,9 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   between it and the root was reported as unwired, with exit code 1. doctor now reads the `<parent>`
   chain the way Maven resolves it: through `relativePath`, and only when the pom there has the
   parent's `artifactId`.
+- **doctor reads a class whose header contains a brace (#1317).** A `{` in the supertype's arguments or
+  in a delegate (`class A : B({ 1 })`, `class A : B by c { 1 }`) was taken for the class body, so a
+  guardrail that kapt drops inside the real body was not reported.
 
 ## [1.5.0] - 2026-12-01
 
