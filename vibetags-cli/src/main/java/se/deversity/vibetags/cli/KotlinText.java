@@ -62,13 +62,16 @@ final class KotlinText {
         return i;
     }
 
-    /** A raw string; an unterminated one runs to the end of the text. */
+    /** A raw string, which ends at the last three quotes of a run; an unterminated one runs to the end of the text. */
     private static int blankRawString(String text, int start, StringBuilder sb) {
         int from = start + RAW_QUOTE.length();
         int end = text.indexOf(RAW_QUOTE, from);
         sb.append(RAW_QUOTE);
         if (end < 0) {
             return blank(text, from, text.length(), sb);
+        }
+        while (startsWith(text, end + RAW_QUOTE.length(), '"')) {
+            end++; // the string ends with a quote of its own
         }
         blank(text, from, end, sb);
         sb.append(RAW_QUOTE);
@@ -195,20 +198,28 @@ final class KotlinText {
         return code.length();
     }
 
-    /** Splits {@code [from, to)} of {@code code} at the commas that are not inside brackets. */
+    /**
+     * Splits {@code [from, to)} of {@code code}, a parameter list, at the commas that are not inside
+     * brackets. After a parameter's {@code =} an angle bracket counts as a comparison: splitting type
+     * arguments there yields a part that is no parameter, where not splitting would hide the next one.
+     */
     static List<int[]> splitTopLevel(String code, int from, int to) {
         List<int[]> parts = new ArrayList<>();
         int depth = 0;
         int start = from;
+        boolean inDefault = false;
         for (int i = from; i < to; i++) {
             char c = code.charAt(i);
-            if ("(<[{".indexOf(c) >= 0) {
+            if ((inDefault ? "([{" : "(<[{").indexOf(c) >= 0) {
                 depth++;
-            } else if (")>]}".indexOf(c) >= 0 && !isArrowHead(code, i)) {
-                depth--;
+            } else if ((inDefault ? ")]}" : ")>]}").indexOf(c) >= 0 && !isArrowHead(code, i)) {
+                depth = Math.max(0, depth - 1); // the > of type arguments split in a default value
+            } else if (c == '=' && depth == 0) {
+                inDefault = true;
             } else if (c == ',' && depth == 0) {
                 parts.add(new int[]{start, i});
                 start = i + 1;
+                inDefault = false;
             }
         }
         parts.add(new int[]{start, to});

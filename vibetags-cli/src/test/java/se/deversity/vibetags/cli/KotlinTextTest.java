@@ -34,6 +34,9 @@ class KotlinTextTest {
         blanked("\"    \"x", "\"a\\\"b\"x");
         blanked("\"\"\"   \n \"\"\"x", "\"\"\"a\"b\n}\"\"\"x");
         blanked("\"\" x", "\"\" x");
+        blanked("\"\"\"  \"\"\"y", "\"\"\"x\"\"\"\"y");   // a raw string ends at the last three quotes
+        blanked("\"\"\"   \"\"\"y", "\"\"\"x\"\"\"\"\"y");
+        blanked("\"\"\"\"\"\"y", "\"\"\"\"\"\"y");
     }
 
     @Test
@@ -99,6 +102,14 @@ class KotlinTextTest {
             .map(span -> code.substring(span[0], span[1])).toList();
         assertEquals(List.of("a: M<K, V>", " b: (X, Y) -> Z", " c: T = f[1, 2] { 3, 4 }", " d"), parts);
         assertEquals(1, KotlinText.splitTopLevel("()", 1, 1).size());
+    }
+
+    @Test
+    void splitTopLevelReadsAnAngleBracketInADefaultAsAComparison() {
+        String code = "a: B = 1 < 2, b: M<K, V> = x >= (y > z), c: C";
+        List<String> parts = KotlinText.splitTopLevel(code, 0, code.length()).stream()
+            .map(span -> code.substring(span[0], span[1])).toList();
+        assertEquals(List.of("a: B = 1 < 2", " b: M<K, V> = x >= (y > z)", " c: C"), parts);
     }
 
     @Test

@@ -202,7 +202,7 @@ class KotlinExtentTest {
     void commentsAreSkippedWithEverythingInThem() {
         assertEquals(3, endOfFirst(false, "fun f() { // }", "  /* } /* } */ } */", "}", "val b = 2"));
         assertEquals(4, endOfFirst(false, "fun f() { /*", " } */ g() /**/", " /", "}", "val b = 2"));
-        assertEquals(2, endOfFirst(false, "fun f() { /* never closed", "}"));
+        assertEquals(1, endOfFirst(false, "fun f() { /* never closed", "}"));
         assertEquals(2, endOfFirst(false, "fun f() { // at the end of the text", "} // }"));
     }
 
@@ -249,5 +249,83 @@ class KotlinExtentTest {
         for (String line : new String[]{"   ", "@", "@ A", "@A(", "@A(\")", "@A(1) x", "@A)", "@A ()", "a@A", "@A(1))"}) {
             assertFalse(KotlinExtent.isAnnotationOnly(line), line);
         }
+    }
+
+    @Test
+    void aCommentIsNeverAnOperator() {
+        assertEquals(1, endOfFirst(false, "val a: Int = 1", "", "/** Doc. */", "fun other() {", "  x()", "}"));
+        assertEquals(1, endOfFirst(false, "abstract fun a(): Int", "", "/**", " * Doc.", " */", "abstract fun b(): Int"));
+        assertEquals(1, endOfFirst(false, "val a = 1", "/* note */", "val b = 2"));
+        assertEquals(1, endOfFirst(false, "val a = 1 /* note */", "val b = 2"));
+        assertEquals(1, endOfFirst(false, "val a = 1 /* two", "lines = */", "val b = 2"));
+        assertEquals(1, endOfFirst(true, "RED(1) /* last */", "// the end", "}"));
+        assertEquals(2, endOfFirst(false, "val a = b /", "    c", "val d = 1"), "a division still is one");
+    }
+
+    @Test
+    void aCommentDoesNotHideWhatContinues() {
+        assertEquals(2, endOfFirst(false, "val a = /* the value */", "    1", "val b = 2"));
+        assertEquals(3, endOfFirst(false, "val a: Int /* why */", "    /** Doc. */", "    get() = 1", "val b = 2"));
+        assertEquals(1, new KotlinExtent("@A /* why */\nfun f()").start(2));
+    }
+
+    @Test
+    void aBacktickedNameHidesItsQuotesAndBraces() {
+        assertEquals(3, endOfFirst(false, "fun `it's a { test`() {", "  g()", "}", "val b = 2"));
+        assertEquals(1, endOfFirst(false, "val `a \" b` = 1", "/** it's */", "val c = \"x\""));
+    }
+
+    @Test
+    void anAnnotatedAccessorBelongsToItsProperty() {
+        assertEquals(3, endOfFirst(false, "var a: Int", "    @AILocked(reason = \"r\") get() = 1",
+            "    @A @b.C(1) set(value) {}", "val b = 2"));
+        assertEquals(3, endOfFirst(false, "var a: Int = 1", "    @Inject", "    set", "val b = 2"));
+        assertEquals(2, endOfFirst(false, "var a: Int = 1", "    @Inject internal set", "val b = 2"));
+        assertEquals(4, endOfFirst(false, "val a: Int", "    @AILocked(", "        reason = \"a ) paren\",",
+            "    ) get() = 1", "val b = 2"));
+        assertEquals(2, endOfFirst(false, "val a: Int", "    inline get() = 1", "val b = 2"));
+    }
+
+    @Test
+    void anAccessorAfterABlockBodyStillBelongsToItsProperty() {
+        assertEquals(8, endOfFirst(false, "var a: Int", "    get() {", "        return 1", "    }", "",
+            "    @A", "    private set(value) {", "    }", "val b = 2"));
+        assertEquals(4, endOfFirst(false, "var a: Int = run {", "    1", "}", "    private set", "val b = 2"));
+    }
+
+    @Test
+    void whatOnlyLooksLikeAnAccessorIsTheNextDeclaration() {
+        assertEquals(1, endOfFirst(false, "val a = 1", "@AILocked val b = 2"));
+        assertEquals(1, endOfFirst(false, "val a = 1", "@AILocked", "fun get() = 1"));
+        assertEquals(1, endOfFirst(false, "val a = 1", "val set = 2"));
+        assertEquals(3, endOfFirst(false, "val a by lazy {", "    1", "}", "fun get() = 1"));
+        assertEquals(1, endOfFirst(false, "val a = 1", "@Unclosed(", "get() = 1"));
+    }
+
+    @Test
+    void aSupertypeListMayBreakOnEitherSideOfItsCommas() {
+        assertEquals(5, endOfFirst(false, "class L", "    : A", "    , B {", "  val x = 1", "}", "val b = 2"));
+        assertEquals(3, endOfFirst(false, "class L : A,", "    B {", "}", "val b = 2"));
+        assertEquals(1, endOfFirst(true, "val a: Int", ", val b: Int", ")"), "the comma ends a list item");
+    }
+
+    @Test
+    void typeArgumentsMayWrap() {
+        assertEquals(2, endOfFirst(true, "val g: Map<String,", "    Int>,", "val b: Int)"));
+        assertEquals(4, endOfFirst(true, "val g: Map<", "    String,", "    Int", ">,", "val b: Int)"));
+        assertEquals(3, endOfFirst(true, "val g: Map<String", "    , Int", "    >,", "val b: Int)"));
+        assertEquals(2, endOfFirst(true, "val f: Map<(A) -> B,", "    C>,", "val b: Int)"));
+        assertEquals(2, endOfFirst(false, "val g: Map<String,", "    Int> = x", "val b = 2"));
+        assertEquals(1, endOfFirst(true, "val a: Boolean = 1 < 2,", "val b: Int,", ")"), "a comparison opens nothing");
+    }
+
+    @Test
+    void aBracketedAnnotationListIsAnAnnotation() {
+        assertTrue(KotlinExtent.isAnnotationOnly("@[AILocked(reason = \"a ] b\") AIAudit]"));
+        assertTrue(KotlinExtent.isAnnotationOnly("@get:[A B] @C"));
+        assertFalse(KotlinExtent.isAnnotationOnly("@[A B"));
+        assertFalse(KotlinExtent.isAnnotationOnly("@[A] fun f()"));
+        assertEquals(1, new KotlinExtent("@[A B]\nfun f()").start(2));
+        assertEquals(2, endOfFirst(false, "var a: Int", "    @[A B] get() = 1", "val b = 2"));
     }
 }

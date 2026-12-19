@@ -104,7 +104,7 @@ final class StubBuilder {
         StubOwner facade = null;
         for (KSDeclaration declaration : KspGuardrailProcessor.list(file.getDeclarations().iterator())) {
             if (declaration instanceof KSClassDeclaration cls) {
-                roots.add(buildClass(cls, pkg, source, JvmTypes.Scope.empty(), false));
+                roots.add(buildClass(cls, pkg, source, JvmTypes.Scope.empty(), null));
             } else if (declaration instanceof KSFunctionDeclaration || declaration instanceof KSPropertyDeclaration) {
                 if (facade == null) {
                     facade = StubOwner.facade(facade(declaration, pkg, file, source));
@@ -131,7 +131,7 @@ final class StubBuilder {
     }
 
     private KTypeElement buildClass(KSClassDeclaration cls, KElement parent, Path source, JvmTypes.Scope outerScope,
-                                    boolean outerSuppressWildcards) {
+                                    @Nullable Boolean outerSuppressWildcards) {
         KTypeElement type = declare(cls, parent, source);
         // TYPE covers annotation types too, which is how Java reads it.
         context.annotations.place(cls, type, ElementType.TYPE);
@@ -189,10 +189,9 @@ final class StubBuilder {
         List<KSDeclaration> members = KspGuardrailProcessor.list(cls.getDeclarations().iterator());
         Set<String> constructorProperties = constructorProperties(primary);
 
-        KExecutableElement primaryElement = null;
         ElementKind kind = owner.type().getKind();
         if (primary != null && kind != ElementKind.INTERFACE && kind != ElementKind.ANNOTATION_TYPE) {
-            primaryElement = functions.constructor(primary, owner, propertyUses(members, constructorProperties));
+            functions.constructor(primary, owner, propertyUses(members, constructorProperties));
         }
         for (KSDeclaration member : members) {
             if (member instanceof KSClassDeclaration nested) {
@@ -202,9 +201,6 @@ final class StubBuilder {
             } else if (member instanceof KSPropertyDeclaration property) {
                 properties.property(property, owner, constructorProperties.contains(property.getSimpleName().asString()));
             }
-        }
-        if (primaryElement != null && cls.getModifiers().contains(com.google.devtools.ksp.symbol.Modifier.DATA)) {
-            functions.copyMethod(primaryElement, owner);
         }
     }
 

@@ -2,10 +2,14 @@ package se.deversity.vibetags.ksp.internal;
 
 import com.google.devtools.ksp.UtilsKt;
 import com.google.devtools.ksp.symbol.AnnotationUseSiteTarget;
+import com.google.devtools.ksp.symbol.KSName;
+import com.google.devtools.ksp.symbol.KSPropertyAccessor;
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration;
 import com.google.devtools.ksp.symbol.KSPropertyGetter;
 import com.google.devtools.ksp.symbol.KSPropertySetter;
+import com.google.devtools.ksp.symbol.Origin;
 import org.jspecify.annotations.Nullable;
+import se.deversity.vibetags.processor.model.SourceLocation;
 
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.Modifier;
@@ -21,6 +25,11 @@ final class PropertyStubs {
 
     private static final String JVM_FIELD = "kotlin.jvm.JvmField";
     private static final String JVM_STATIC = "kotlin.jvm.JvmStatic";
+    private static final String MANGLED =
+        "a value class in its signature mangles its JVM name, which has no Java stub";
+    private static final String NO_ACCESSOR =
+        "the compiler writes no such accessor, the property is read and written directly; move the guardrail to the"
+            + " property";
 
     private final StubContext context;
     private final AnnotationPlacer annotations;
@@ -33,8 +42,8 @@ final class PropertyStubs {
         this.paramProperty = paramProperty;
     }
 
-    /** A property's annotations, by the stub element they land on. */
-    private record Uses(List<AnnotationReader.Use> field, List<AnnotationReader.Use> getter,
+    /** Where a property is, and its annotations by the stub element they land on. */
+    private record Uses(@Nullable SourceLocation where, List<AnnotationReader.Use> field, List<AnnotationReader.Use> getter,
                         List<AnnotationReader.Use> setter, List<AnnotationReader.Use> setterParameter) {
     }
 
@@ -44,14 +53,16 @@ final class PropertyStubs {
         boolean isPublicField = isConst || annotations.has(property, JVM_FIELD);
         if ((property.getHasBackingField() || property.isDelegated()) && owner.kind() != StubOwner.Kind.INTERFACE) {
             KVariableElement field = field(property, owner, isConst, isPublicField);
-            field.locate(context.lines.locate(property, constructorProperty));
+            field.locate(uses.where());
             uses.field().forEach(use -> field.annotate(use.data()));
         }
-        if (isPublicField || has(property, com.google.devtools.ksp.symbol.Modifier.PRIVATE)) {
-            return; // no accessors: a const, a @JvmField, or a private property read directly
+        if (isPublicField) {
+            noteDropped(uses.getter(), "getter", property, owner, NO_ACCESSOR);
+            noteSetterDropped(uses, property, owner, NO_ACCESSOR);
+            return;
         }
         boolean exposed = owner.exposeBoxed() || annotations.has(property, JvmNames.EXPOSE_BOXED);
-        StubOwner.Spelling spelling = owner.spelling(property, exposed);
+        StubOwner.Spelling spelling = owner.accessorSpelling(exposed);
         getter(property, owner, spelling, uses);
         setter(property, owner, spelling, uses);
     }
@@ -61,7 +72,7 @@ final class PropertyStubs {
     }
 
     private Uses uses(KSPropertyDeclaration property, boolean constructorProperty) {
-        Uses uses = new Uses(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        Uses uses = new Uses(context.lines.locate(property, constructorProperty), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         for (AnnotationReader.Use use : annotations.read(property)) {
             AnnotationUseSiteTarget target = use.target();
             if (target == null) {
@@ -71,7 +82,7 @@ final class PropertyStubs {
                 continue;
             }
             switch (target) {
-                case FIELD -> uses.field().add(use);
+                case FIELD, DELEGATE -> uses.field().add(use); // a delegated property's field is its delegate
                 case GET -> uses.getter().add(use);
                 case SET -> uses.setter().add(use);
                 case SETPARAM -> uses.setterParameter().add(use);
@@ -120,62 +131,102 @@ final class PropertyStubs {
         if (getter == null) {
             return;
         }
+        if (!hasMethod(property, getter, isWritten(getter.getOrigin()))) {
+            noteDropped(uses.getter(), "getter", property, owner, NO_ACCESSOR);
+            return;
+        }
         // Only a member's name is mangled for what it returns, a top-level getter's is not.
-        if (mangled(property, owner, spelling, owner.kind() != StubOwner.Kind.FACADE)) {
-            noteDropped(uses.getter(), "getter", property, owner);
+        if (mangled(property, owner, spelling,
+                owner.kind() != StubOwner.Kind.FACADE && ValueClasses.manglesAsResult(property.getType()))) {
+            noteDropped(uses.getter(), "getter", property, owner, MANGLED);
             return;
         }
         String name = context.names.accessor(getter, "get", property.getSimpleName().asString());
-        accessor(new Accessor(property, name, null, spelling, uses.getter(), List.of()), owner);
+        accessor(new Accessor(property, uses.where(), name, isPrivate(property, getter), null, spelling,
+            uses.getter()), owner);
     }
 
     private void setter(KSPropertyDeclaration property, StubOwner owner, StubOwner.Spelling spelling, Uses uses) {
         KSPropertySetter setter = property.getSetter();
-        if (!property.isMutable() || setter == null
-                || setter.getModifiers().contains(com.google.devtools.ksp.symbol.Modifier.PRIVATE)) {
+        if (!property.isMutable() || setter == null) {
             return;
         }
-        if (mangled(property, owner, spelling, true)) {
-            noteDropped(uses.setter(), "setter", property, owner);
-            noteDropped(uses.setterParameter(), "setter parameter", property, owner);
+        // A bare "private set" is written but has no body; only one with a body writes its parameter.
+        if (!hasMethod(property, setter, isWritten(setter.getParameter().getOrigin()))) {
+            noteSetterDropped(uses, property, owner, NO_ACCESSOR);
+            return;
+        }
+        if (mangled(property, owner, spelling, ValueClasses.isValueClass(property.getType()))) {
+            noteSetterDropped(uses, property, owner, MANGLED);
             return;
         }
         String name = context.names.accessor(setter, "set", property.getSimpleName().asString());
-        TypeMirror value = context.parameterType(property.getType(), owner.scope(), spelling);
-        accessor(new Accessor(property, name, value, spelling, uses.setter(), uses.setterParameter()), owner);
+        KSName written = isWritten(setter.getParameter().getOrigin()) ? setter.getParameter().getName() : null;
+        Value value = new Value(written == null ? "p0" : written.asString(),
+            context.parameterType(property.getType(), owner.scope(), spelling), uses.setterParameter());
+        accessor(new Accessor(property, uses.where(), name, isPrivate(property, setter), value, spelling,
+            uses.setter()), owner);
+    }
+
+    /**
+     * Whether the compiler writes a method for {@code accessor}: a private one only when the source has
+     * its body, which {@code written} tells, or when a delegate is behind it (#1337).
+     */
+    private static boolean hasMethod(KSPropertyDeclaration property, KSPropertyAccessor accessor, boolean written) {
+        return !isPrivate(property, accessor) || property.isDelegated() || written;
+    }
+
+    /** KSP gives what the source does not contain, a default accessor or its parameter, a synthetic origin. */
+    private static boolean isWritten(Origin origin) {
+        return origin != Origin.SYNTHETIC;
+    }
+
+    private static boolean isPrivate(KSPropertyDeclaration property, KSPropertyAccessor accessor) {
+        return has(property, com.google.devtools.ksp.symbol.Modifier.PRIVATE)
+            || accessor.getModifiers().contains(com.google.devtools.ksp.symbol.Modifier.PRIVATE);
     }
 
     private static boolean mangled(KSPropertyDeclaration property, StubOwner owner, StubOwner.Spelling spelling,
-                                   boolean forItsType) {
-        return !spelling.boxed() && (owner.valueClass() || ValueClasses.isValueClass(property.getExtensionReceiver())
-            || (forItsType && ValueClasses.isValueClass(property.getType())));
+                                   boolean byItsType) {
+        return !spelling.boxed() && (owner.valueClass() || byItsType
+            || ValueClasses.isValueClass(property.getExtensionReceiver()));
+    }
+
+    private void noteSetterDropped(Uses uses, KSPropertyDeclaration property, StubOwner owner, String reason) {
+        noteDropped(uses.setter(), "setter", property, owner, reason);
+        noteDropped(uses.setterParameter(), "setter parameter", property, owner, reason);
     }
 
     private void noteDropped(List<AnnotationReader.Use> uses, String what, KSPropertyDeclaration property,
-                             StubOwner owner) {
+                             StubOwner owner, String reason) {
         annotations.noteDropped(uses, "the " + what + " of property " + property.getSimpleName().asString() + " in "
-            + owner.type().getQualifiedName(), "a value class in its signature mangles its JVM name, which has no Java stub");
+            + owner.type().getQualifiedName(), reason);
     }
 
-    /** A getter (when {@code value} is null) or a setter taking {@code value} as {@code p0}. */
-    private record Accessor(KSPropertyDeclaration property, String name, @Nullable TypeMirror value,
-                            StubOwner.Spelling spelling, List<AnnotationReader.Use> uses,
-                            List<AnnotationReader.Use> parameterUses) {
+    /** What a setter takes: named as in the source, or {@code p0} when the source does not write the setter. */
+    private record Value(String name, TypeMirror type, List<AnnotationReader.Use> uses) {
+    }
+
+    /** A getter (when {@code value} is null) or a setter taking {@code value}. */
+    private record Accessor(KSPropertyDeclaration property, @Nullable SourceLocation where, String name,
+                            boolean isPrivate, @Nullable Value value, StubOwner.Spelling spelling,
+                            List<AnnotationReader.Use> uses) {
     }
 
     /** Adds the accessor to the property's owner, plus its {@code @JvmStatic} and {@code DefaultImpls} copies. */
     private void accessor(Accessor accessor, StubOwner owner) {
         boolean isAbstract = UtilsKt.isAbstract(accessor.property());
-        Set<Modifier> modifiers = EnumSet.of(Modifier.PUBLIC);
+        Modifier visibility = accessor.isPrivate() ? Modifier.PRIVATE : Modifier.PUBLIC;
+        Set<Modifier> modifiers = EnumSet.of(visibility);
         if (owner.kind() == StubOwner.Kind.FACADE) {
             modifiers.add(Modifier.STATIC);
         }
         if (isAbstract) {
             modifiers.add(Modifier.ABSTRACT);
         }
-        boolean isDefault = owner.kind() == StubOwner.Kind.INTERFACE && !isAbstract;
+        boolean isDefault = owner.kind() == StubOwner.Kind.INTERFACE && !isAbstract && !accessor.isPrivate();
         accessorOn(owner.type(), accessor, modifiers, isDefault, null, owner.scope());
-        Set<Modifier> statics = EnumSet.of(Modifier.PUBLIC, Modifier.STATIC);
+        Set<Modifier> statics = EnumSet.of(visibility, Modifier.STATIC);
         KTypeElement outer = owner.companionOuter();
         if (outer != null && annotations.has(accessor.property(), JVM_STATIC)) {
             accessorOn(outer, accessor, statics, false, null, owner.scope());
@@ -191,8 +242,8 @@ final class PropertyStubs {
         KSPropertyDeclaration property = accessor.property();
         KExecutableElement method = target.adopt(new KExecutableElement(ElementKind.METHOD, accessor.name(),
             modifiers, false, isDefault));
-        method.locate(context.lines.locate(property, false));
-        TypeMirror value = accessor.value();
+        method.locate(accessor.where());
+        Value value = accessor.value();
         method.setReturnType(value == null
             ? context.types.render(property.getType(), JvmTypes.Position.RETURN, scope)
             : KTypeMirror.NoneType.VOID);
@@ -200,8 +251,8 @@ final class PropertyStubs {
             scope, accessor.spelling());
         if (value != null) {
             KVariableElement parameter = method.addParameter(
-                new KVariableElement(ElementKind.PARAMETER, "p0", Set.of(), value));
-            accessor.parameterUses().forEach(use -> parameter.annotate(use.data()));
+                new KVariableElement(ElementKind.PARAMETER, value.name(), Set.of(), value.type()));
+            value.uses().forEach(use -> parameter.annotate(use.data()));
         }
         accessor.uses().forEach(use -> method.annotate(use.data()));
     }

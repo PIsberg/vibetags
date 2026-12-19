@@ -7,12 +7,14 @@ import com.google.devtools.ksp.symbol.KSAnnotated;
 import com.google.devtools.ksp.symbol.KSFile;
 import se.deversity.vibetags.processor.model.SourceLocation;
 
+import javax.lang.model.element.ElementKind;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -31,6 +33,19 @@ final class StubModelDump {
 
     /** Runs KSP over {@code sources} and renders the model; {@code root} takes KSP's own output. */
     static String of(Path sources, Path root, boolean defaultImpls, boolean paramProperty) {
+        return run(sources, root, defaultImpls, paramProperty, StubModelDump::render);
+    }
+
+    /** Every method of the model, sorted, as {@code pkg.Type.name(type,type)}. */
+    static List<String> signatures(Path sources, Path root) {
+        return run(sources, root, true, true, dump -> dump.model.all().stream()
+            .filter(element -> element.getKind() == ElementKind.METHOD)
+            .map(method -> method.getEnclosingElement() + "." + method).sorted()
+            .collect(Collectors.joining("\n"))).lines().toList();
+    }
+
+    private static String run(Path sources, Path root, boolean defaultImpls, boolean paramProperty,
+                              Function<StubModelDump, String> read) {
         List<String> dumps = new ArrayList<>();
         SymbolProcessorProvider provider = env -> new SymbolProcessor() {
             @Override
@@ -38,8 +53,8 @@ final class StubModelDump {
                 List<KSFile> files = new ArrayList<>(KspGuardrailProcessor.list(resolver.getAllFiles().iterator()));
                 files.sort(Comparator.comparing(KSFile::getFilePath));
                 AnnotationReader reader = new AnnotationReader(StubModelDump.class.getClassLoader());
-                dumps.add(new StubModelDump(new StubBuilder(resolver, reader, defaultImpls, paramProperty).build(files))
-                    .render());
+                dumps.add(read.apply(
+                    new StubModelDump(new StubBuilder(resolver, reader, defaultImpls, paramProperty).build(files))));
                 return List.of();
             }
 

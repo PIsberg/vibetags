@@ -84,6 +84,26 @@ class BuildWiringTest {
     }
 
     @Test
+    void aDependencyOnTheLineOfItsBlockCounts_aCommentedOneDoesNot() throws Exception {
+        String processor = "\"se.deversity.vibetags:vibetags-processor:1\"";
+        String transitive = "annotations dep: yes (through the vibetags-processor dependency)";
+        for (String build : new String[]{
+                "dependencies { compileOnly(" + processor + ") }",
+                "plugins { java }; dependencies { \"implementation\"(" + processor + ") }",
+                "dependencies { api(\"a:b:1\"); compileOnlyApi " + processor + " }"}) {
+            write("build.gradle.kts", build);
+            assertEquals(List.of("processor wired: yes", transitive), wiring(), build);
+        }
+        for (String build : new String[]{
+                "// dependencies { compileOnly(" + processor + ") }",
+                "dependencies { testImplementation(" + processor + ") }",
+                "dependencies { implementation(\"a:b:1\"); annotationProcessor(" + processor + ") }"}) {
+            write("build.gradle.kts", build);
+            assertEquals("annotations dep: NO — not found in build.gradle.kts", wiring().get(1), build);
+        }
+    }
+
+    @Test
     void anUnreadableBuildFileIsOneFinding() throws Exception {
         Files.write(dir.resolve("pom.xml"), new byte[]{(byte) 0xC3, (byte) 0x28});
         assertEquals(List.of("processor wired: unknown — could not read pom.xml",
@@ -155,6 +175,59 @@ class BuildWiringTest {
         // core, tools, tools/cli, tools/../core and extra; not the commented-out one, nor core twice.
         assertEquals(List.of("reactor: 5 module(s) listed in pom.xml", "modules: 2 use the annotations, all wired"),
             wiring());
+    }
+
+    private static String artifact(String name) {
+        return "<artifactId>" + name + "</artifactId>";
+    }
+
+    private static String parent(String name, String... location) {
+        return "<parent>" + artifact(name) + String.join("", location) + "</parent>";
+    }
+
+    @Test
+    void aModuleInheritsWhatTheParentsBelowTheRootWire() throws Exception {
+        write("pom.xml", pom(modules("tools", "lib")));
+        write("tools/pom.xml", pom(artifact("tools"), modules("cli", "deep/er"), PROCESSOR));
+        write("tools/cli/pom.xml", pom(parent("tools"), artifact("cli")));
+        write("tools/deep/er/pom.xml", pom(parent("cli", "<relativePath> ../../cli </relativePath>")));
+        write("lib/pom.xml", pom(parent("tools", "<relativePath>../tools/pom.xml</relativePath>")));
+        for (String module : new String[]{"tools/cli", "tools/deep/er", "lib"}) {
+            usesAnnotations(module);
+        }
+        assertEquals(List.of("reactor: 4 module(s) listed in pom.xml", "modules: 3 use the annotations, all wired"),
+            wiring());
+    }
+
+    @Test
+    void aPomThatIsNotTheNamedParentWiresNothing() throws Exception {
+        write("pom.xml", pom(modules("tools")));
+        write("tools/pom.xml", pom(parent("root"), artifact("tools"), modules("cli"), PROCESSOR));
+        usesAnnotations("tools/cli");
+        String unwired = "modules: 1 use the annotations, 1 not wired";
+        for (String written : new String[]{
+                "",                                                         // no parent: an aggregator alone
+                parent("spring-boot-starter-parent"),                       // the pom above is another one
+                parent("tools", "<relativePath/>"), parent("tools", "<relativePath></relativePath>"),
+                "<!-- " + parent("tools") + " -->",
+                parent("tools", "<relativePath>../gone/pom.xml</relativePath>"),
+                parent("tools", "<relativePath>a|b</relativePath>")}) {     // not a path at all on Windows
+            write("tools/cli/pom.xml", pom(written, artifact("cli")));
+            assertEquals(unwired, wiring().get(1), written);
+        }
+    }
+
+    @Test
+    void aParentThatOnlyManagesTheArtifacts_orNamesItself_wiresNothing() throws Exception {
+        write("pom.xml", pom(modules("tools")));
+        write("tools/pom.xml", pom(artifact("tools"), modules("cli"),
+            "<dependencyManagement>" + PROCESSOR + ANNOTATIONS + "</dependencyManagement>"));
+        write("tools/cli/pom.xml", pom(parent("tools")));
+        usesAnnotations("tools/cli");
+        assertEquals("modules: 1 use the annotations, 1 not wired", wiring().get(1));
+
+        write("tools/cli/pom.xml", pom(parent("cli", "<relativePath>pom.xml</relativePath>"), artifact("cli")));
+        assertEquals("modules: 1 use the annotations, 1 not wired", wiring().get(1));
     }
 
     @Test

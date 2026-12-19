@@ -3,6 +3,7 @@ package se.deversity.vibetags.cli;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -24,6 +25,9 @@ final class BuildWiring {
     private static final String ANNOTATIONS = "vibetags-annotations";
     private static final String POM = "pom.xml";
 
+    /** Poms followed down into modules or up into parents; a cycle between them ends here. */
+    private static final int MAX_POM_DEPTH = 8;
+
     private static final Pattern XML_COMMENT = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
 
     /** Sections whose {@code <dependency>} entries never reach the compile classpath. */
@@ -34,10 +38,18 @@ final class BuildWiring {
         "<dependency>(.*?)</dependency>", Pattern.DOTALL);
 
     private static final Pattern GRADLE_COMPILE_PROCESSOR = Pattern.compile(
-        "^\\s*\"?(compileOnly|compileOnlyApi|implementation|api)\"?[\\s(].*vibetags-processor",
+        "(?:^|[{;])\\s*\"?(compileOnly|compileOnlyApi|implementation|api)\"?[\\s(][^\\n;]*vibetags-processor",
         Pattern.MULTILINE);
 
     private static final Pattern MAVEN_MODULE = Pattern.compile("<module>\\s*([^<]+?)\\s*</module>");
+
+    private static final Pattern MAVEN_PARENT = Pattern.compile("<parent>(.*?)</parent>", Pattern.DOTALL);
+
+    private static final Pattern MAVEN_ARTIFACT_ID = Pattern.compile("<artifactId>\\s*([^<]+?)\\s*</artifactId>");
+
+    /** Group 1 is absent or empty when the parent comes from a repository instead of a directory. */
+    private static final Pattern MAVEN_RELATIVE_PATH = Pattern.compile(
+        "<relativePath>\\s*([^<]*?)\\s*</relativePath>|<relativePath\\s*/>");
 
     private static final Pattern DEPENDENCY_MANAGEMENT = Pattern.compile(
         "<dependencyManagement>.*?</dependencyManagement>", Pattern.DOTALL);
@@ -117,10 +129,10 @@ final class BuildWiring {
 
     /** Maven {@code <modules>}, profile-scoped ones included, followed into nested aggregators. */
     private void collectMavenModules(String base, String pom, List<String> found, int depth) {
-        if (depth > 8) {
+        if (depth > MAX_POM_DEPTH) {
             return;
         }
-        Matcher module = MAVEN_MODULE.matcher(XML_COMMENT.matcher(pom).replaceAll(""));
+        Matcher module = MAVEN_MODULE.matcher(withoutComments(pom));
         while (module.find()) {
             String path = (base.isEmpty() ? "" : base + "/") + module.group(1).replace('\\', '/')
                 .replaceFirst("/pom\\.xml$", "");
@@ -168,8 +180,8 @@ final class BuildWiring {
     /**
      * A reactor is wired module by module (#929): the root pom often only manages the processor,
      * and its modules declare it. Each module whose sources import the annotations needs the
-     * processor wired, in its own build file or inherited from the root, and the annotations on its
-     * compile classpath. A module that imports none needs neither, and a processor that is only
+     * processor wired, in its own build file or inherited from the root or a parent pom, and the
+     * annotations on its compile classpath. A module that imports none needs neither, and a processor that is only
      * managed wires nothing.
      */
     private void checkReactor(String rootFile, String rootText, List<String> modules) {
@@ -186,7 +198,8 @@ final class BuildWiring {
             return;
         }
         int unwired = 0;
-        for (Module own : using) {
+        for (Module module : using) {
+            Module own = withParents(module);
             Module inherited = new Module(own.name(), own.file(), own.processor() || rootProcessor,
                 own.annotations() || rootAnnotations);
             if (!reportModule(inherited, rootFile)) {
@@ -195,6 +208,59 @@ final class BuildWiring {
         }
         out.println("modules:         " + using.size() + " use the annotations, "
             + (unwired == 0 ? "all wired" : unwired + " not wired"));
+    }
+
+    /** {@code module} with what its Maven parents wire, an aggregator below the root included (#1322). */
+    private Module withParents(Module module) {
+        boolean processor = module.processor();
+        boolean annotations = module.annotations();
+        Optional<Path> parent = parentPom(dir.resolve(module.file()));
+        for (int depth = 0; depth < MAX_POM_DEPTH && parent.isPresent(); depth++) {
+            String text = DoctorCommand.tryRead(parent.get()).orElse("");
+            processor |= mentionsProcessor(effectiveMaven(text));
+            annotations |= annotationsReachModules(POM, text);
+            parent = parentPom(parent.get());
+        }
+        return new Module(module.name(), module.file(), processor, annotations);
+    }
+
+    /**
+     * The pom that {@code pom} names as its parent, when it is the one at its {@code relativePath}.
+     * Maven compares the two the same way: a framework's parent without a {@code relativePath} points
+     * at the aggregator above by default, and nothing is inherited from that one.
+     */
+    private static Optional<Path> parentPom(Path pom) {
+        Matcher parent = MAVEN_PARENT.matcher(withoutComments(DoctorCommand.tryRead(pom).orElse("")));
+        if (!parent.find()) {
+            return Optional.empty();
+        }
+        Matcher written = MAVEN_RELATIVE_PATH.matcher(parent.group(1));
+        String relative = "../" + POM;
+        if (written.find()) {
+            relative = written.group(1) == null ? "" : written.group(1);
+        }
+        if (relative.isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            Path named = pom.resolveSibling(relative).normalize();
+            Path file = Files.isDirectory(named) ? named.resolve(POM) : named;
+            String text = withoutComments(DoctorCommand.tryRead(file).orElse(""));
+            Optional<String> artifact = artifactId(MAVEN_PARENT.matcher(text).replaceAll(""));
+            return artifact.isPresent() && artifact.equals(artifactId(parent.group(1)))
+                ? Optional.of(file) : Optional.empty();
+        } catch (InvalidPathException unreadable) {
+            return Optional.empty();
+        }
+    }
+
+    private static Optional<String> artifactId(String pom) {
+        Matcher artifact = MAVEN_ARTIFACT_ID.matcher(pom);
+        return artifact.find() ? Optional.of(artifact.group(1)) : Optional.empty();
+    }
+
+    private static String withoutComments(String pom) {
+        return XML_COMMENT.matcher(pom).replaceAll("");
     }
 
     /** A reactor whose modules use no annotations needs only a processor somewhere. */
@@ -245,7 +311,7 @@ final class BuildWiring {
 
     /** A Maven build file with comments and managed dependencies removed: what actually wires. */
     private static String effectiveMaven(String pom) {
-        return DEPENDENCY_MANAGEMENT.matcher(XML_COMMENT.matcher(pom).replaceAll("")).replaceAll("");
+        return DEPENDENCY_MANAGEMENT.matcher(withoutComments(pom)).replaceAll("");
     }
 
     private static boolean mentionsProcessor(String effective) {
@@ -279,9 +345,9 @@ final class BuildWiring {
      */
     private static boolean processorOnCompileClasspath(String buildFile, String text) {
         if (!buildFile.equals(POM)) {
-            return GRADLE_COMPILE_PROCESSOR.matcher(text).find();
+            return GRADLE_COMPILE_PROCESSOR.matcher(stripLineComments(text)).find();
         }
-        String scanned = NOT_ON_CLASSPATH.matcher(XML_COMMENT.matcher(text).replaceAll("")).replaceAll("");
+        String scanned = NOT_ON_CLASSPATH.matcher(withoutComments(text)).replaceAll("");
         Matcher dependency = MAVEN_DEPENDENCY.matcher(scanned);
         while (dependency.find()) {
             String body = dependency.group(1);

@@ -5,6 +5,7 @@ import com.google.devtools.ksp.symbol.KSFunctionDeclaration;
 import com.google.devtools.ksp.symbol.KSName;
 import com.google.devtools.ksp.symbol.KSTypeParameter;
 import com.google.devtools.ksp.symbol.KSValueParameter;
+import com.google.devtools.ksp.symbol.Origin;
 import org.jspecify.annotations.Nullable;
 
 import javax.lang.model.element.ElementKind;
@@ -36,19 +37,19 @@ final class FunctionStubs {
     }
 
     /**
-     * The constructor {@code function} declares, or null when it has no stub.
+     * Adds the constructor {@code function} declares, unless it has no stub.
      *
      * @param propertyUses for a primary constructor, the annotations of each property it declares
      */
-    @Nullable KExecutableElement constructor(KSFunctionDeclaration function, StubOwner owner,
-                                             Map<String, List<AnnotationReader.Use>> propertyUses) {
+    void constructor(KSFunctionDeclaration function, StubOwner owner,
+                     Map<String, List<AnnotationReader.Use>> propertyUses) {
         List<KSValueParameter> parameters = function.getParameters();
         boolean exposed = owner.exposeBoxed() || annotations.has(function, JvmNames.EXPOSE_BOXED);
         if ((owner.valueClass() || ValueClasses.takesValueClass(parameters, null)) && !exposed) {
             annotations.noteDropped(annotations.read(function), "constructor of " + owner.type().getQualifiedName(),
                 "a value class compiles its constructors to a synthetic pair, which has no Java stub;"
                     + " @JvmExposeBoxed gives it one");
-            return null;
+            return;
         }
         KExecutableElement constructor = owner.type().adopt(new KExecutableElement(ElementKind.CONSTRUCTOR,
             "<init>", context.modifiers.of(function), endsInVararg(parameters), false));
@@ -60,16 +61,6 @@ final class FunctionStubs {
             annotations.placeParameter(propertyUses.getOrDefault(name, List.of()), parameter);
         }
         overloads(function, constructor, owner.type(), 0);
-        return constructor;
-    }
-
-    /** A data class's {@code copy}, whose parameters carry the constructor parameters' annotations. */
-    void copyMethod(KExecutableElement primary, StubOwner owner) {
-        KExecutableElement copy = owner.type().adopt(new KExecutableElement(ElementKind.METHOD, "copy",
-            EnumSet.of(Modifier.PUBLIC, Modifier.FINAL), false, false));
-        copy.setReturnType(owner.type().asType());
-        copy.locate(primary.location());
-        primary.parameters().forEach(parameter -> copyParameter(parameter, copy));
     }
 
     void function(KSFunctionDeclaration function, StubOwner owner) {
@@ -93,7 +84,9 @@ final class FunctionStubs {
         if (owner.kind() == StubOwner.Kind.FACADE) {
             modifiers.add(Modifier.STATIC);
         }
-        boolean isDefault = owner.kind() == StubOwner.Kind.INTERFACE && !function.isAbstract();
+        // A private member of an interface is neither a default method nor copied to DefaultImpls.
+        boolean isDefault = owner.kind() == StubOwner.Kind.INTERFACE && !function.isAbstract()
+            && !modifiers.contains(Modifier.PRIVATE);
         KExecutableElement method = method(function, owner, spelling,
             new Shape(owner.type(), name, modifiers, isDefault, null));
         methods.computeIfAbsent(function, key -> new ArrayList<>()).add(method);
@@ -124,7 +117,8 @@ final class FunctionStubs {
         boolean suspend = function.getModifiers().contains(com.google.devtools.ksp.symbol.Modifier.SUSPEND);
         KExecutableElement method = shape.target().adopt(new KExecutableElement(ElementKind.METHOD, shape.name(),
             shape.modifiers(), !suspend && endsInVararg(function.getParameters()), shape.isDefault()));
-        method.locate(context.lines.locate(function, false));
+        // A data class's componentN is located at the constructor property it returns, an item of a list.
+        method.locate(context.lines.locate(function, function.getOrigin() == Origin.SYNTHETIC));
         Map<String, KTypeParameterElement> typeParameters =
             StubContext.typeParameters(function.getTypeParameters(), method);
         typeParameters.values().forEach(method::addTypeParameter);
@@ -137,10 +131,8 @@ final class FunctionStubs {
             function.getSimpleName().asString(), scope, spelling);
         addParameters(method, function.getParameters(), scope, spelling);
         if (suspend) {
-            TypeMirror result = context.types.render(function.getReturnType(), JvmTypes.Position.ARGUMENT, scope);
             method.addParameter(new KVariableElement(ElementKind.PARAMETER, "$completion", Set.of(),
-                context.types.declared("kotlin.coroutines.Continuation",
-                    List.of(new KTypeMirror.Wildcard(null, result)))));
+                context.types.completion(function.getReturnType(), scope, spelling.suppressWildcards())));
         }
         annotations.place(function, method, ElementType.METHOD);
         return method;

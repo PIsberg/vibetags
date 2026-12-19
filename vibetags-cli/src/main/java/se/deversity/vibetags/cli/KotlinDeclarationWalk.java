@@ -37,6 +37,8 @@ final class KotlinDeclarationWalk {
     private static final Set<String> VISIBILITY = Set.of("public", "private", "protected", "internal");
     /** How far past a {@code :} the written type is looked for. */
     private static final int TYPE_WINDOW = 512;
+    /** What can follow the lambda of {@code class A : B by c { 1 }}, and never a class body. */
+    private static final String AFTER_LAMBDA = "{,.([?!";
     private static final Scope OTHER_SCOPE = new Scope(Body.OTHER, "", false, false);
     private static final Scope ENUM_ENTRY_SCOPE = new Scope(Body.LOCAL, "", false, false);
 
@@ -54,11 +56,16 @@ final class KotlinDeclarationWalk {
     private final Set<String> modifiers = new HashSet<>();
     private int parens;
 
-    /** The scope the last class header's body opens, while {@link #bodyArmed}. */
-    private Scope armed = OTHER_SCOPE;
-    private boolean bodyArmed;
-    /** The parenthesis depth that header was written at. */
-    private int armedAt;
+    /** The class headers whose body has not opened yet, innermost first. */
+    private final Deque<Header> headers = new ArrayDeque<>();
+
+    /**
+     * A class header on its way to its body: the scope that body opens, the parentheses and the bodies
+     * open around the header, and whether a {@code by} was read in it. A brace in its supertype's
+     * arguments is deeper than the header, so it neither opens the body nor ends the header (#1317).
+     */
+    private record Header(Scope opens, int parens, int bodies, boolean delegated) {
+    }
 
     private KotlinDeclarationWalk(KotlinFile file, KotlinTypeNames names, List<String> findings, Nested nested) {
         this.file = file;
@@ -85,12 +92,11 @@ final class KotlinDeclarationWalk {
         while (i < code.length()) {
             char c = code.charAt(i);
             if (c == '@') {
-                pending.add(Ann.at(code, i));
-                i = KotlinText.annotationEnd(code, i + 1);
+                i = Ann.read(code, i, pending);
             } else if (Character.isJavaIdentifierStart(c)) {
                 i = word(i);
             } else {
-                punctuation(c);
+                punctuation(c, i);
                 i++;
             }
         }
@@ -111,6 +117,10 @@ final class KotlinDeclarationWalk {
         if (!qualified && !funInterface && isDeclarationKeyword(word)) {
             return declaration(word, start, end);
         }
+        if ("by".equals(word) && inHeader()) {
+            Header header = headers.pop();
+            headers.push(new Header(header.opens(), header.parens(), header.bodies(), true));
+        }
         if (funInterface || KotlinDecl.MODIFIERS.contains(word)) {
             modifiers.add(word);
         } else {
@@ -127,8 +137,8 @@ final class KotlinDeclarationWalk {
     }
 
     private int declaration(String keyword, int start, int end) {
-        if (parens == armedAt) {
-            bodyArmed = false;   // the last class header had no body
+        if (!isDelegateObject(keyword, start)) {
+            endHeaders(parens);   // the last class header had no body
         }
         KotlinDecl decl =
             new KotlinDecl(file, scopes.element(), List.copyOf(pending), Set.copyOf(modifiers), start);
@@ -141,16 +151,39 @@ final class KotlinDeclarationWalk {
         };
     }
 
-    private void punctuation(char c) {
+    /** Whether the next brace at this depth belongs to a class header. */
+    private boolean inHeader() {
+        return !headers.isEmpty() && headers.element().bodies() == scopes.size()
+            && headers.element().parens() == parens;
+    }
+
+    /** Whether {@code keyword} is the object of {@code class A : B by object : B { } { }}. */
+    private boolean isDelegateObject(String keyword, int start) {
+        return "object".equals(keyword) && inHeader() && headers.element().delegated()
+            && code.substring(0, start).stripTrailing().endsWith("by");
+    }
+
+    /** Drops the headers of the current body that were written inside {@code depth} or more parentheses. */
+    private void endHeaders(int depth) {
+        while (!headers.isEmpty() && headers.element().bodies() == scopes.size()
+                && headers.element().parens() >= depth) {
+            headers.pop();
+        }
+    }
+
+    private void punctuation(char c, int at) {
         switch (c) {
-            case '{' -> openBody();
+            case '{' -> openBody(at);
             case '}' -> closeBody();
             case ';' -> {
                 entryLists.pop();   // an enum's entries end here; any other body has none to end
                 entryLists.push(false);
             }
             case '(' -> parens++;
-            case ')' -> parens--;
+            case ')' -> {
+                parens--;
+                endHeaders(parens + 1);
+            }
             default -> { }
         }
         if (!Character.isWhitespace(c)) {
@@ -158,10 +191,10 @@ final class KotlinDeclarationWalk {
         }
     }
 
-    private void openBody() {
+    private void openBody(int at) {
         Scope opened;
-        if (bodyArmed && parens == armedAt) {
-            opened = armed;
+        if (inHeader() && !isDelegateLambda(at)) {
+            opened = headers.pop().opens();
         } else if (scopes.element().enumClass() && entryLists.element()) {
             opened = ENUM_ENTRY_SCOPE;   // FIRST { ... }: an anonymous class
         } else {
@@ -169,15 +202,23 @@ final class KotlinDeclarationWalk {
         }
         scopes.push(opened);
         entryLists.push(opened.enumClass());
-        bodyArmed = false;
+    }
+
+    /** Whether the brace at {@code at} opens the lambda of a delegate, so the class body is still to come. */
+    private boolean isDelegateLambda(int at) {
+        if (!headers.element().delegated()) {
+            return false;
+        }
+        int next = KotlinText.skipWhitespace(code, KotlinText.closing(code, at, '{', '}') + 1);
+        return next < code.length() && AFTER_LAMBDA.indexOf(code.charAt(next)) >= 0;
     }
 
     private void closeBody() {
+        endHeaders(Integer.MIN_VALUE);
         if (scopes.size() > 1) {
             scopes.pop();
             entryLists.pop();
         }
-        bodyArmed = false;
     }
 
     /**
@@ -189,9 +230,9 @@ final class KotlinDeclarationWalk {
         int nameAt = KotlinText.skipWhitespace(code, from);
         String name = KotlinText.wordAt(code, nameAt);
         Body body = bodyOf(decl, keyword, name);
-        armed = new Scope(body, name, decl.annotated(KotlinDecl.EXPOSE_BOXED, ""), decl.modifiers().contains("enum"));
-        bodyArmed = true;
-        armedAt = parens;
+        Scope opens =
+            new Scope(body, name, decl.annotated(KotlinDecl.EXPOSE_BOXED, ""), decl.modifiers().contains("enum"));
+        headers.push(new Header(opens, parens, scopes.size(), false));
         if (name.isEmpty()) {
             return from;
         }
@@ -204,7 +245,7 @@ final class KotlinDeclarationWalk {
                 findings.add(decl.finding(lost, keyword + " " + name, KaptLoss.LOCAL));
             }
         }
-        return primaryConstructor(armed, "class".equals(keyword), nameAt);
+        return primaryConstructor(opens, "class".equals(keyword), nameAt);
     }
 
     /** The kind of body a type declared as {@code decl} opens; {@code name} is empty for an anonymous object. */
@@ -255,8 +296,7 @@ final class KotlinDeclarationWalk {
         int p = resume;
         while (p < code.length()) {
             if (code.charAt(p) == '@') {
-                annotations.add(Ann.at(code, p));
-                p = KotlinText.skipWhitespace(code, KotlinText.annotationEnd(code, p + 1));
+                p = KotlinText.skipWhitespace(code, Ann.read(code, p, annotations));
                 continue;
             }
             String word = KotlinText.wordAt(code, p);
@@ -333,7 +373,7 @@ final class KotlinDeclarationWalk {
             // A value class's underlying property keeps its @get: guardrail (#692).
             KotlinDecl property =
                 new KotlinDecl(file, ctor.scope(), p.annotations(), p.modifiers(), p.keywordOffset());
-            accessors(property, p.name(), type, List.of());
+            accessors(property, p.name(), names.returnedIn(file, p.type()), List.of());
         }
     }
 
@@ -392,13 +432,13 @@ final class KotlinDeclarationWalk {
         return dot < 0 ? List.of() : names.valueClassIn(file, header.substring(0, dot)).stream().toList();
     }
 
-    /** The value class the type written after a {@code :} at {@code from} names, whitespace skipped. */
+    /** The value class the return type written after a {@code :} at {@code from} names, whitespace skipped. */
     private Optional<String> typeAfter(int from) {
         int colon = KotlinText.skipWhitespace(code, from);
         if (!KotlinText.startsWith(code, colon, ':')) {
             return Optional.empty();
         }
-        return names.valueClassIn(file,
+        return names.returnedIn(file,
             code.substring(colon + 1, Math.min(code.length(), colon + 1 + TYPE_WINDOW)));
     }
 

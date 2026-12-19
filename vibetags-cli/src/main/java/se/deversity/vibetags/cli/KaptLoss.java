@@ -130,7 +130,7 @@ final class KaptLoss {
     /**
      * Why an accessor guardrail is lost, or empty when it is kept. {@code accessor} is {@code get} or
      * {@code set}; {@code type} and {@code receiver} are the value classes the property's type and
-     * extension receiver name, if any.
+     * extension receiver name, if any; a {@code kotlin.Result} mangles the getter only.
      */
     static Optional<String> ofAccessor(KotlinDecl decl, String accessor, String capitalized,
                                        Optional<String> type, List<String> receiver) {
@@ -140,7 +140,7 @@ final class KaptLoss {
         // A top-level getter's return type does not mangle it (getTopIdGet() in #692,
         // getAsId(String) in #713); a receiver does, and every setter is mangled by its value.
         if (body != Body.TOP || !getter) {
-            type.ifPresent(mangledBy::add);
+            type.filter(name -> getter || !KotlinTypeNames.RESULT.equals(name)).ifPresent(mangledBy::add);
         }
         return switch (body) {
             case VALUE_CLASS -> getter ? valueClassGetterLoss(decl, capitalized, mangledBy) : Optional.empty();

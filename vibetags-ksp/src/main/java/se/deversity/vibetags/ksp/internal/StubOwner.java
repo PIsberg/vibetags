@@ -3,15 +3,20 @@ package se.deversity.vibetags.ksp.internal;
 import com.google.devtools.ksp.symbol.KSDeclaration;
 import org.jspecify.annotations.Nullable;
 
-/** The type whose members are being built, and where the members kapt relocates end up. */
+/**
+ * The type whose members are being built, and where the members kapt relocates end up.
+ *
+ * @param suppressWildcards the value of the nearest enclosing class's {@code @JvmSuppressWildcards}, or
+ *                          null without one; false is not the same, it asks for every wildcard
+ */
 record StubOwner(KTypeElement type, JvmTypes.Scope scope, Kind kind, @Nullable KTypeElement outer,
-                 boolean valueClass, boolean suppressWildcards, boolean exposeBoxed) {
+                 boolean valueClass, @Nullable Boolean suppressWildcards, boolean exposeBoxed) {
 
     enum Kind { FACADE, CLASS, INTERFACE, OBJECT, COMPANION }
 
     /** A file facade, whose members all belong to no class and so have nothing in force. */
     static StubOwner facade(KTypeElement type) {
-        return new StubOwner(type, JvmTypes.Scope.empty(), Kind.FACADE, null, false, false, false);
+        return new StubOwner(type, JvmTypes.Scope.empty(), Kind.FACADE, null, false, null, false);
     }
 
     boolean isStaticContext() {
@@ -29,11 +34,16 @@ record StubOwner(KTypeElement type, JvmTypes.Scope scope, Kind kind, @Nullable K
         return new Spelling(own != null ? own : suppressWildcards, boxed);
     }
 
+    /** How the parameter types of a property's accessors are spelled: the property's own annotation is not read. */
+    Spelling accessorSpelling(boolean boxed) {
+        return new Spelling(suppressWildcards, boxed);
+    }
+
     /**
-     * What decides how a declaration's parameter types are spelled: whether
-     * {@code @JvmSuppressWildcards} is in force (its own, or the nearest enclosing class's), and
-     * whether it is the boxed variant {@code @JvmExposeBoxed} exposes.
+     * What decides how a declaration's parameter types are spelled: the {@code @JvmSuppressWildcards}
+     * in force (its own, or the nearest enclosing class's; null for neither), and whether it is the
+     * boxed variant {@code @JvmExposeBoxed} exposes.
      */
-    record Spelling(boolean suppressWildcards, boolean boxed) {
+    record Spelling(@Nullable Boolean suppressWildcards, boolean boxed) {
     }
 }

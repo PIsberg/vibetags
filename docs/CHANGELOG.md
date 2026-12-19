@@ -58,6 +58,56 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   bundle check runs is downloaded into the cached repository instead of on every run. A restored
   older build of this repository's own artifacts is now deleted; the exclusion meant to keep it out
   of the cache never worked.
+- **A KSP lock range no longer runs into the next declaration (#1326).** A declaration without a body
+  that was followed by a KDoc or a block comment got the next declaration's lines too, because the
+  `/` of the comment was read as a division. `action/locked-files` then reported an edit of the
+  neighbour as a change to the locked element. Comments are now removed before a line is judged, and
+  a quote or brace in a backticked name no longer counts as one.
+- **A KSP lock range includes annotated and block-bodied accessors (#1332).** `@AILocked get() = ...`
+  on the line after its property was left out of the property's range, so the line the lock is
+  written on was not protected; so was a setter after a getter with a `{ }` body. The range of a
+  property, and of a locked accessor in it, now runs to the last accessor.
+- **The KSP front end spells parameter types as the Kotlin compiler does (#1330).** An element's path
+  includes its parameter types, so a function with one of these shapes had another path under KSP
+  than under kapt: a generic type alias (the path named the alias's own type variable), a nullable or
+  generic value class, `Array<in T>`, nested generics, an enum or `Any` as a type argument, `Nothing`,
+  and `@JvmSuppressWildcards` on a property or with `false`. **Migration:** such a path changes in the
+  generated files on the next build. A test now compares 70 signatures with those kotlinc writes.
+- **doctor follows a Maven module's parents (#1322).** A module that inherits the processor from a pom
+  between it and the root was reported as unwired, with exit code 1. doctor now reads the `<parent>`
+  chain the way Maven resolves it: through `relativePath`, and only when the pom there has the
+  parent's `artifactId`.
+- **doctor reads a class whose header contains a brace (#1317).** A `{` in the supertype's arguments or
+  in a delegate (`class A : B({ 1 })`, `class A : B by c { 1 }`) was taken for the class body, so a
+  guardrail that kapt drops inside the real body was not reported.
+- **A guardrail on a member that returns `kotlin.Result` is reported as dropped (#1335).** The compiler
+  mangles the name of such a member (`load-d1pmJ48`), so it has no Java stub. doctor did not say so for
+  a kapt build, and the KSP front end wrote a path kapt never would; it now leaves the member out with
+  the same warning as for any other value class. Put the guardrail on the class or add `@JvmName`.
+- **A KSP lock range covers wrapped lists (#1327, #1328).** The range of a class ended at a line break
+  around a comma in its supertypes, before the class body, and the range of a constructor property
+  ended at the first line of type arguments that wrap.
+- **The KSP front end places a guardrail on a delegate, and reports the accessor ones it drops (#1331).**
+  `@delegate:AILocked` went nowhere; it is now on the delegate's field. A guardrail on a private
+  setter, or on an accessor of a private, `const` or `@JvmField` property, is still dropped, but with
+  the warning every other dropped guardrail gets.
+- **doctor reads a one-line Gradle `dependencies` block (#1323).** `dependencies { compileOnly("...") }`
+  was reported as a build without the annotations, with exit code 1.
+- **Kotlin's bracketed annotation list is read (#1318).** doctor did not see the guardrails in
+  `@[AILocked AIAudit]` or `@get:[...]`, and a KSP lock range did not start at such a line.
+- **doctor reads the parameters after a comparison in a default value (#1320).** In
+  `f(a: Boolean = 1 < 2, id: Id)` the `<` hid `id`, so a guardrail kapt drops was not reported.
+- **doctor reads on after a raw string that ends in a quote (#1319).** The fourth quote of
+  `"""x""""` was taken for the start of a new string, which hid the rest of the line.
+- **`vibetags init` reports what it created when a later key fails (#1324).** A file that could not be
+  written ended the command, so files it had already created were never named. The key now counts as
+  refused, the remaining keys are still handled, and the exit code stays 1.
+- **The KSP front end keeps a guardrail on a private accessor (#1337).** kapt has a method for a private
+  getter or setter that is written with a body or belongs to a delegated property. The KSP front end
+  now has it too; only an accessor the compiler does not write is reported as dropped.
+- **The KSP front end names a written setter's parameter as the source does.** A guardrail on `v` in
+  `set(v) { ... }` had the path `setX(int)#p0`; kapt's is `setX(int)#v`. A private member of an interface
+  no longer gets a copy on `DefaultImpls`, which kapt does not write either.
 
 ## [1.5.0] - 2026-12-01
 

@@ -428,4 +428,86 @@ class KotlinValueClassScanTest {
                 "6 @AILocked on property x"),
             brief(KotlinValueClassScan.scan(List.of(file("A.kt", source)), Set.of()).findings()));
     }
+
+    @Test
+    void aBraceInTheSupertypesArgumentsIsNotTheClassBody() {
+        for (String header : new String[]{
+                "class A : B({ 1 })", "class A : B(1, { x -> { x } }, { })", "class A : B(object : D {})",
+                "class A : B(object : D { class L { val v = 1 } })", "class A : B(object : D)",
+                "class A : B({ class L })", "class A : B({ val v = 1; fun g() {} })",
+                "class A(val n: Int) : B({ n }), C"}) {
+            assertEquals(List.of("2 @AILocked on fun f"), lost(header + " { @AILocked fun f(id: Id) {} }"), header);
+        }
+    }
+
+    @Test
+    void aDelegatesLambdaOrObjectIsNotTheClassBody() {
+        for (String header : new String[]{
+                "class A : B by c { 1 }", "class A : B by c { val v = 1; v }", "class A : B by c { 1 }, D",
+                "class A : B by c { 1 }, D by e { 2 }", "class A : B by c { 1 }.d", "class A : B by c(1)",
+                "class A : B by object : B {}", "class A : B by object : B { fun g() {} }, D"}) {
+            assertEquals(List.of("2 @AILocked on fun f"), lost(header + " { @AILocked fun f(id: Id) {} }"), header);
+        }
+    }
+
+    @Test
+    void whatFollowsAClassWithBracesInItsHeaderIsOutsideIt() {
+        // A member's return type counts, a top-level function's does not: it tells where f is.
+        assertEquals(List.of(), lost("class A : B({ 1 })", "@AILocked fun f(): Id = x"));
+        assertEquals(List.of(), lost("class A : B({ 1 }) { }", "@AILocked fun f(): Id = x"));
+        assertEquals(List.of(), lost("class A : B(object : D {})", "@AILocked fun f(): Id = x"));
+        assertEquals(List.of("3 @AILocked on fun f"), lost("class X { class A : B({ 1 })", "@AILocked fun f(): Id = x }"));
+        assertEquals(List.of("3 @AILocked on fun f"), lost("class X { class A }", "class Y { @AILocked fun f(): Id = x }"));
+    }
+
+    @Test
+    void aMemberThatReturnsKotlinsResultIsLost_aFunctionThatTakesItIsNot() {
+        for (String type : new String[]{"Result<Int>", "Result<Int>?", "kotlin.Result<Int>"}) {
+            assertEquals(List.of("2 @AILocked on fun f"), lost("class A { @AILocked fun f(): " + type + " = x }"), type);
+        }
+        assertEquals(List.of("2 @get:AILocked on property r"),
+            lost("class A { @get:AILocked @set:AILocked var r: Result<Int> = x }"));
+        assertEquals(List.of("2 @get:AILocked on property r"), lost("class A(@get:AILocked val r: Result<Int>)"));
+        assertEquals(List.of(), lost("@AILocked fun f(): Result<Int> = x"));
+        assertEquals(List.of(), lost("class A { @AILocked fun f(r: Result<Int>) {} }"));
+        assertEquals(List.of(), lost("class A @AILocked constructor(val r: Result<Int>)"));
+        assertEquals(List.of(), lost("class A { @AILocked fun f(): List<Result<Int>> = x }"));
+    }
+
+    @Test
+    void anotherLibrarysResultIsNotKotlins() {
+        String member = "class A { @AILocked fun f(): Result<Int> = x }";
+        assertEquals(List.of(), lostAcross(Set.of(), "package p", "import lib.Result", member));
+        assertEquals(List.of(), lostAcross(Set.of(), "package p", "import lib.*", member));
+        assertEquals(List.of(), lostAcross(Set.of(), "package p", "class Result<T>", member));
+        assertEquals(List.of("3 @AILocked on fun f"), lostAcross(Set.of(), "package p", "import kotlin.Result", member));
+        assertEquals(List.of("3 @AILocked on fun f"), lostAcross(Set.of(), "package p", "import kotlin.*", member));
+    }
+
+    @Test
+    void aBracketedListIsOneAnnotationPerEntry() {
+        assertEquals(List.of("2 @AILocked, @AIAudit on fun f"), lost("@[AILocked AIAudit] fun f(id: Id) {}"));
+        assertEquals(List.of("2 @AILocked, @AIAudit on fun f"),
+            lost("@[ AILocked(reason = \"a ] b\")", "Other(x[1]) AIAudit ] private fun f(id: Id) {}").stream()
+                .map(f -> f.replaceFirst("^3", "2")).toList());
+        assertEquals(List.of("2 @get:AILocked, @get:AIAudit on property id"),
+            lost("class A { @get:[AILocked AIAudit] val id: Id = x }"));
+        assertEquals(List.of("2 @AILoadBearing (parameter id) on fun f"), lost("fun f(@[AILoadBearing] id: Id) {}"));
+        assertEquals(List.of("2 @AILocked on constructor A"), lost("class A @[AILocked] constructor(id: Id)"));
+        assertEquals(List.of(), lost("@[JvmName(\"f\") AILocked] fun f(id: Id) {}"));
+        assertEquals(List.of(), lost("@[AILocked"));
+    }
+
+    @Test
+    void aComparisonInADefaultValueDoesNotHideTheNextParameter() {
+        assertEquals(List.of("2 @AILocked on fun f"), lost("@AILocked fun f(a: Boolean = 1 < 2, id: Id) {}"));
+        assertEquals(List.of("2 @AILocked on fun f"), lost("@AILocked fun f(a: Any = g<A, B>(1), id: Id) {}"));
+        assertEquals(List.of(), lost("@AILocked fun f(a: Any = g<A, Id>(1), b: Boolean = 2 > 1) {}"));
+    }
+
+    @Test
+    void aRawStringThatEndsInAQuoteHidesNothingAfterIt() {
+        assertEquals(List.of("2 @AILocked on fun f"),
+            lost("@AILocked fun f(s: String = \"\"\"x\"\"\"\", id: Id) {}"));
+    }
 }
