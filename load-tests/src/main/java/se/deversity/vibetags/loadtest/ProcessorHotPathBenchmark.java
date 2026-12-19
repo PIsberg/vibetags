@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -142,14 +143,7 @@ public class ProcessorHotPathBenchmark {
      * is pointed at, including the ones whose jars have no such method.
      */
     private static void createEveryServiceEntry(Map<String, Path> serviceFiles) throws IOException {
-        Set<Path> directories = new HashSet<>();
-        for (Path candidate : serviceFiles.values()) {
-            for (Path other : serviceFiles.values()) {
-                if (!other.equals(candidate) && other.startsWith(candidate)) {
-                    directories.add(candidate);
-                }
-            }
-        }
+        Set<Path> directories = ancestorsAmong(serviceFiles.values());
         for (Path directory : directories) {
             Files.createDirectories(directory);
         }
@@ -170,6 +164,17 @@ public class ProcessorHotPathBenchmark {
                 Files.createFile(p);
             }
         }
+    }
+
+    /** The paths in {@code paths} that another one of them lies in. */
+    private static Set<Path> ancestorsAmong(Collection<Path> paths) {
+        Set<Path> ancestors = new HashSet<>();
+        for (Path candidate : paths) {
+            if (paths.stream().anyMatch(other -> !other.equals(candidate) && other.startsWith(candidate))) {
+                ancestors.add(candidate);
+            }
+        }
+        return ancestors;
     }
 
     @TearDown(Level.Trial)
