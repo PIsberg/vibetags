@@ -58,6 +58,11 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   bundle check runs is downloaded into the cached repository instead of on every run. A restored
   older build of this repository's own artifacts is now deleted; the exclusion meant to keep it out
   of the cache never worked.
+- **A KSP lock range no longer runs into the next declaration (#1326).** A declaration without a body
+  that was followed by a KDoc or a block comment got the next declaration's lines too, because the
+  `/` of the comment was read as a division. `action/locked-files` then reported an edit of the
+  neighbour as a change to the locked element. Comments are now removed before a line is judged, and
+  a quote or brace in a backticked name no longer counts as one.
 
 ## [1.5.0] - 2026-12-01
 

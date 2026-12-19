@@ -23,6 +23,11 @@ final class KotlinCursor {
         return line;
     }
 
+    /** The offset in the source, which an unclosed literal can leave past its end. */
+    int position() {
+        return pos;
+    }
+
     boolean atEnd() {
         return pos >= source.length();
     }
@@ -39,20 +44,34 @@ final class KotlinCursor {
         pos++;
     }
 
-    /** Skips a comment, string or character literal at the cursor; false when there is none. */
+    /** Skips a comment, literal or backticked name at the cursor; false when there is none. */
     boolean skipNonCode() {
+        return skipComment() || skipLiteral();
+    }
+
+    boolean skipComment() {
         if (at("//")) {
             while (!atEnd() && current() != '\n') {
                 pos++;
             }
         } else if (at("/*")) {
             skipBlockComment();
-        } else if (at(RAW_QUOTE)) {
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    /** Skips a string, a character literal or a backticked name, which may hold any of the others' quotes. */
+    boolean skipLiteral() {
+        if (at(RAW_QUOTE)) {
             skipRawString();
         } else if (at("\"")) {
             skipString();
         } else if (at("'")) {
             skipCharacter();
+        } else if (at("`")) {
+            skipBacktickedName();
         } else {
             return false;
         }
@@ -88,6 +107,16 @@ final class KotlinCursor {
             pos += current() == '\\' ? 2 : 1;
         }
         pos++;
+    }
+
+    private void skipBacktickedName() {
+        pos++;
+        while (!atEnd() && current() != '`' && current() != '\n') {
+            pos++;
+        }
+        if (at("`")) {
+            pos++;
+        }
     }
 
     /** A plain string, with {@code ${...}} templates, whose braces may nest strings again. */

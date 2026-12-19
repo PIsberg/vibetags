@@ -202,7 +202,7 @@ class KotlinExtentTest {
     void commentsAreSkippedWithEverythingInThem() {
         assertEquals(3, endOfFirst(false, "fun f() { // }", "  /* } /* } */ } */", "}", "val b = 2"));
         assertEquals(4, endOfFirst(false, "fun f() { /*", " } */ g() /**/", " /", "}", "val b = 2"));
-        assertEquals(2, endOfFirst(false, "fun f() { /* never closed", "}"));
+        assertEquals(1, endOfFirst(false, "fun f() { /* never closed", "}"));
         assertEquals(2, endOfFirst(false, "fun f() { // at the end of the text", "} // }"));
     }
 
@@ -249,5 +249,29 @@ class KotlinExtentTest {
         for (String line : new String[]{"   ", "@", "@ A", "@A(", "@A(\")", "@A(1) x", "@A)", "@A ()", "a@A", "@A(1))"}) {
             assertFalse(KotlinExtent.isAnnotationOnly(line), line);
         }
+    }
+
+    @Test
+    void aCommentIsNeverAnOperator() {
+        assertEquals(1, endOfFirst(false, "val a: Int = 1", "", "/** Doc. */", "fun other() {", "  x()", "}"));
+        assertEquals(1, endOfFirst(false, "abstract fun a(): Int", "", "/**", " * Doc.", " */", "abstract fun b(): Int"));
+        assertEquals(1, endOfFirst(false, "val a = 1", "/* note */", "val b = 2"));
+        assertEquals(1, endOfFirst(false, "val a = 1 /* note */", "val b = 2"));
+        assertEquals(1, endOfFirst(false, "val a = 1 /* two", "lines = */", "val b = 2"));
+        assertEquals(1, endOfFirst(true, "RED(1) /* last */", "// the end", "}"));
+        assertEquals(2, endOfFirst(false, "val a = b /", "    c", "val d = 1"), "a division still is one");
+    }
+
+    @Test
+    void aCommentDoesNotHideWhatContinues() {
+        assertEquals(2, endOfFirst(false, "val a = /* the value */", "    1", "val b = 2"));
+        assertEquals(3, endOfFirst(false, "val a: Int /* why */", "    /** Doc. */", "    get() = 1", "val b = 2"));
+        assertEquals(1, new KotlinExtent("@A /* why */\nfun f()").start(2));
+    }
+
+    @Test
+    void aBacktickedNameHidesItsQuotesAndBraces() {
+        assertEquals(3, endOfFirst(false, "fun `it's a { test`() {", "  g()", "}", "val b = 2"));
+        assertEquals(1, endOfFirst(false, "val `a \" b` = 1", "/** it's */", "val c = \"x\""));
     }
 }

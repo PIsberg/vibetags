@@ -10,8 +10,8 @@ import java.util.List;
  * both: {@code action/locked-files} maps a pull request's changed lines onto locked elements by range.
  *
  * <p>This reads the text the way the Kotlin grammar nests it, not the way it parses it: brackets are
- * matched, and strings (templates included), character literals and nested block comments are
- * skipped so a brace inside them does not count. A declaration ends
+ * matched, and comments, strings (templates included), character literals and backticked names are
+ * skipped so a brace or an operator inside them does not count. A declaration ends
  * <ul>
  *   <li>where the body it opened closes ({@code class ... { }}, {@code fun ... { }}, {@code by lazy { }});</li>
  *   <li>otherwise at the end of the first line that does not continue onto the next: a line that is
@@ -35,17 +35,37 @@ final class KotlinExtent {
         "get(", "get()", "set(", "private set", "internal set", "protected set", "public set",
     };
 
-    private final String source;
+    /** The source with its comments blanked, so that whatever is left on a line is code. */
+    private final String code;
     private final List<Integer> lineStarts = new ArrayList<>();
 
     KotlinExtent(String source) {
-        this.source = source;
+        this.code = withoutComments(source);
         lineStarts.add(0);
         for (int i = 0; i < source.length(); i++) {
             if (source.charAt(i) == '\n') {
                 lineStarts.add(i + 1);
             }
         }
+    }
+
+    /** {@code source} with a space for every character of a comment, so offsets and lines stay the same. */
+    private static String withoutComments(String source) {
+        StringBuilder blanked = new StringBuilder(source);
+        KotlinCursor cursor = new KotlinCursor(source, 0, 1);
+        while (!cursor.atEnd()) {
+            int from = cursor.position();
+            if (cursor.skipComment()) {
+                for (int i = from; i < Math.min(cursor.position(), source.length()); i++) {
+                    if (source.charAt(i) != '\n') {
+                        blanked.setCharAt(i, ' ');
+                    }
+                }
+            } else if (!cursor.skipLiteral()) {
+                cursor.advance();
+            }
+        }
+        return blanked.toString();
     }
 
     int lineCount() {
@@ -85,7 +105,7 @@ final class KotlinExtent {
         private int lastCode;
 
         EndScan(int line, boolean listItem) {
-            this.cursor = new KotlinCursor(source, lineStarts.get(line - 1), line);
+            this.cursor = new KotlinCursor(code, lineStarts.get(line - 1), line);
             this.listItem = listItem;
             this.lastCode = line;
         }
@@ -159,22 +179,11 @@ final class KotlinExtent {
             && Arrays.stream(CONTINUES_AT_END).anyMatch(code::endsWith);
     }
 
-    /** The trimmed text of {@code line} with a trailing {@code //} comment removed. */
+    /** The trimmed text of {@code line} without its comments. */
     private String code(int line) {
         int start = lineStarts.get(line - 1);
-        int end = line < lineCount() ? lineStarts.get(line) - 1 : source.length();
-        String text = source.substring(start, Math.max(start, end));
-        int quotes = 0;
-        for (int i = 0; i + 1 < text.length(); i++) {
-            char ch = text.charAt(i);
-            if (ch == '"') {
-                quotes++;
-            } else if (ch == '/' && text.charAt(i + 1) == '/' && quotes % 2 == 0) {
-                text = text.substring(0, i);
-                break;
-            }
-        }
-        return text.strip();
+        int end = line < lineCount() ? lineStarts.get(line) - 1 : code.length();
+        return code.substring(start, Math.max(start, end)).strip();
     }
 
     /**
