@@ -91,6 +91,8 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   `@delegate:AILocked` went nowhere; it is now on the delegate's field. A guardrail on a private
   setter, or on an accessor of a private, `const` or `@JvmField` property, is still dropped, but with
   the warning every other dropped guardrail gets.
+- **doctor reads a one-line Gradle `dependencies` block (#1323).** `dependencies { compileOnly("...") }`
+  was reported as a build without the annotations, with exit code 1.
 
 ## [1.5.0] - 2026-12-01
 

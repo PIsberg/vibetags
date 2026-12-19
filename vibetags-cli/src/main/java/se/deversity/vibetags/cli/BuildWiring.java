@@ -38,7 +38,7 @@ final class BuildWiring {
         "<dependency>(.*?)</dependency>", Pattern.DOTALL);
 
     private static final Pattern GRADLE_COMPILE_PROCESSOR = Pattern.compile(
-        "^\\s*\"?(compileOnly|compileOnlyApi|implementation|api)\"?[\\s(].*vibetags-processor",
+        "(?:^|[{;])\\s*\"?(compileOnly|compileOnlyApi|implementation|api)\"?[\\s(][^\\n;]*vibetags-processor",
         Pattern.MULTILINE);
 
     private static final Pattern MAVEN_MODULE = Pattern.compile("<module>\\s*([^<]+?)\\s*</module>");
@@ -345,7 +345,7 @@ final class BuildWiring {
      */
     private static boolean processorOnCompileClasspath(String buildFile, String text) {
         if (!buildFile.equals(POM)) {
-            return GRADLE_COMPILE_PROCESSOR.matcher(text).find();
+            return GRADLE_COMPILE_PROCESSOR.matcher(stripLineComments(text)).find();
         }
         String scanned = NOT_ON_CLASSPATH.matcher(withoutComments(text)).replaceAll("");
         Matcher dependency = MAVEN_DEPENDENCY.matcher(scanned);

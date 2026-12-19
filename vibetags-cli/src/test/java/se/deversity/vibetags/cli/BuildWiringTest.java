@@ -84,6 +84,26 @@ class BuildWiringTest {
     }
 
     @Test
+    void aDependencyOnTheLineOfItsBlockCounts_aCommentedOneDoesNot() throws Exception {
+        String processor = "\"se.deversity.vibetags:vibetags-processor:1\"";
+        String transitive = "annotations dep: yes (through the vibetags-processor dependency)";
+        for (String build : new String[]{
+                "dependencies { compileOnly(" + processor + ") }",
+                "plugins { java }; dependencies { \"implementation\"(" + processor + ") }",
+                "dependencies { api(\"a:b:1\"); compileOnlyApi " + processor + " }"}) {
+            write("build.gradle.kts", build);
+            assertEquals(List.of("processor wired: yes", transitive), wiring(), build);
+        }
+        for (String build : new String[]{
+                "// dependencies { compileOnly(" + processor + ") }",
+                "dependencies { testImplementation(" + processor + ") }",
+                "dependencies { implementation(\"a:b:1\"); annotationProcessor(" + processor + ") }"}) {
+            write("build.gradle.kts", build);
+            assertEquals("annotations dep: NO — not found in build.gradle.kts", wiring().get(1), build);
+        }
+    }
+
+    @Test
     void anUnreadableBuildFileIsOneFinding() throws Exception {
         Files.write(dir.resolve("pom.xml"), new byte[]{(byte) 0xC3, (byte) 0x28});
         assertEquals(List.of("processor wired: unknown — could not read pom.xml",
