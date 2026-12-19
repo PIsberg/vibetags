@@ -611,6 +611,18 @@ class KotlinValueClassScanTest {
         assertEquals(List.of(), lost("context(c: Ctx) @get:AILocked val n: Int get() = 1"));
     }
 
+    /** kotlinc 2.5.0 writes an unmangled variant of these under the option, except where it says it cannot. */
+    @Test
+    void theOptionExposesContextParametersLikeAnyOther() {
+        assertEquals(List.of(), findings(true, "context(c: Id) @AILocked fun g() {}"));
+        assertEquals(List.of(), findings(true, "class C { context(c: Id) @AILocked fun g() {} }"));
+        assertEquals(List.of(), findings(true, "class C { context(c: Id) @get:AILocked val n: Int get() = 1 }"));
+        assertEquals(List.of("2 @AILocked on fun g"),
+            brief(findings(true, "context(c: Id) @AILocked suspend fun g() {}")));
+        assertEquals(List.of("2 @AILocked on fun g"),
+            brief(findings(true, "open class C { context(c: Id) @AILocked open fun g() {} }")));
+    }
+
     @Test
     void contextParametersReachOneDeclaration_andACallNamedContextIsNone() {
         assertEquals(List.of(), lost("context(c: Id) fun f() {}", "@AILocked fun g() {}"));
