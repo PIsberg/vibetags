@@ -49,6 +49,10 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   also decoded the class-file format. It keeps the walk; `ValueClassFile` reads one class file and
   `ConstantPool` its names. The old and new reader agree on 100,000 mutated kotlinc class files, names
   and messages alike, and `JvmInlineClassesTest` now covers the format on its own.
+- **doctor's build reading is split by what it reads.** `BuildWiring` asked whether the file was a
+  `pom.xml` in six places. `MavenPom` and `GradleBuild` now each read their own kind behind `BuildFile`,
+  `BuildModules` finds the modules, and `BuildWiring` keeps the verdict. The report is identical on
+  20,000 generated Maven and Gradle builds.
 
 ### Fixed
 
