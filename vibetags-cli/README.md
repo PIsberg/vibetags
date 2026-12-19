@@ -384,6 +384,7 @@ java -cp target/classes:../vibetags/target/classes:../vibetags-annotations/targe
 | `Main` | Argument parsing, `--dir`, dispatch, exit codes, usage text. |
 | `InitCommand` | `init --list` and `init --platforms`. |
 | `DoctorCommand` | All `doctor` checks. |
+| `BuildWiring` | The wiring check: the processor and the annotations in one build file, or module by module in a reactor. |
 | `ContextWeight` | The `doctor --context` report. |
 | `KotlinValueClassScan` | Finds guardrails on declarations a value class mangles; decides which names are value classes. |
 | `KotlinDeclarationWalk` | Walks one Kotlin file for that scan: which declarations carry a guardrail, and which body each sits in. |
@@ -394,7 +395,8 @@ java -cp target/classes:../vibetags/target/classes:../vibetags-annotations/targe
 
 Tests live in `src/test/java`: `InitCommandTest`, `DoctorCommandTest` (which also covers
 `--context` and the Kotlin scan as doctor prints it), `KotlinValueClassScanTest` and
-`KotlinTextTest` for that scan on its own, `MainTest` for argument parsing and usage errors, and
+`KotlinTextTest` for that scan on its own, `BuildWiringTest`, `ContextWeightTest` and
+`InitCommandOutputTest` for the exact lines each prints, `MainTest` for argument parsing and usage errors, and
 `OnboardingLifecycleTest`, which runs init, a real compile through the processor, then doctor.
 
 More context: [USAGE.md](../USAGE.md#the-companion-cli-vibetags-init-and-vibetags-doctor) covers

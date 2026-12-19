@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
  * {@code vibetags doctor} — reports the project's VibeTags health without compiling anything.
  *
  * <p>Checks, in order: which build tool the directory uses, whether the processor and the
- * annotations artifact are wired into it, which platforms are active (same file-existence
+ * annotations artifact are wired into it ({@link BuildWiring}), which platforms are active (same file-existence
  * resolution the processor runs, via {@link ServiceRegistry}), and whether every active
  * marker file still carries a balanced {@code VIBETAGS-START} / {@code VIBETAGS-END} pair.
  * Exit code 0 means healthy; 1 means at least one finding needs action.
@@ -45,19 +45,6 @@ final class DoctorCommand {
 
     private boolean projectWalked;
 
-    private static final Pattern XML_COMMENT = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
-
-    /** Sections whose {@code <dependency>} entries never reach the compile classpath. */
-    private static final Pattern NOT_ON_CLASSPATH = Pattern.compile(
-        "<(build|dependencyManagement)>.*?</\\1>", Pattern.DOTALL);
-
-    private static final Pattern MAVEN_DEPENDENCY = Pattern.compile(
-        "<dependency>(.*?)</dependency>", Pattern.DOTALL);
-
-    private static final Pattern GRADLE_COMPILE_PROCESSOR = Pattern.compile(
-        "^\\s*\"?(compileOnly|compileOnlyApi|implementation|api)\"?[\\s(].*vibetags-processor",
-        Pattern.MULTILINE);
-
     /**
      * @param classpath jars and class directories to read Kotlin value classes from, for value
      *                  classes declared in a dependency or a module outside {@code dir}; may be empty
@@ -71,7 +58,7 @@ final class DoctorCommand {
     int run() {
         out.println("vibetags doctor — " + dir);
 
-        checkWiring(detectBuildFile());
+        detectBuildFile().ifPresent(buildFile -> problems.addAll(new BuildWiring(out, dir).check(buildFile)));
         Set<String> active = checkActivePlatforms();
         checkMarkers(active);
         checkGroovyFieldGuardrails();
@@ -100,229 +87,6 @@ final class DoctorCommand {
         out.println("build tool:      none recognised (no pom.xml or build.gradle[.kts])");
         problems.add("no build file found — doctor can only check opt-in files here");
         return Optional.empty();
-    }
-
-    private void checkWiring(Optional<String> detected) {
-        if (detected.isEmpty()) {
-            return;
-        }
-        String buildFile = detected.get();
-        Optional<String> read = tryRead(dir.resolve(buildFile));
-        if (read.isEmpty()) {
-            out.println("processor wired: unknown — could not read " + buildFile);
-            out.println("annotations dep: unknown — could not read " + buildFile);
-            problems.add("could not read " + buildFile + " (permissions? not UTF-8?) — "
-                + "doctor cannot verify the build wiring");
-            return;
-        }
-        String text = read.get();
-        List<String> modules = modulesOf(buildFile, text);
-        if (!modules.isEmpty()) {
-            checkReactorWiring(buildFile, text, modules);
-            return;
-        }
-        // A KSP build wires vibetags-ksp in the processor's place: it runs the same processor
-        // behind a KSP front end, since KSP cannot load a JSR 269 processor (#496).
-        boolean ksp = text.contains("vibetags-ksp");
-        boolean processor = ksp || text.contains("vibetags-processor");
-        boolean declared = text.contains("vibetags-annotations");
-        boolean transitive = !declared && processorOnCompileClasspath(buildFile, text);
-        boolean annotations = declared || transitive;
-        out.println("processor wired: " + (processor ? (ksp ? "yes (vibetags-ksp)" : "yes")
-            : "NO — not found in " + buildFile));
-        out.println("annotations dep: " + (declared ? "yes"
-            : transitive ? "yes (through the vibetags-processor dependency)"
-            : "NO — not found in " + buildFile));
-        if (!processor) {
-            problems.add("neither vibetags-processor nor vibetags-ksp is in " + buildFile
-                + " — nothing regenerates the guardrail files (see the README install snippet)");
-        }
-        if (!annotations) {
-            problems.add("vibetags-annotations is not in " + buildFile
-                + " — the @AI* annotations will not compile");
-        }
-    }
-
-    private static final Pattern MAVEN_MODULE = Pattern.compile("<module>\\s*([^<]+?)\\s*</module>");
-
-    private static final Pattern DEPENDENCY_MANAGEMENT = Pattern.compile(
-        "<dependencyManagement>.*?</dependencyManagement>", Pattern.DOTALL);
-
-    /**
-     * An {@code include} and its arguments, which may span lines: everything up to the closing
-     * parenthesis, or in the Groovy form without one, every line that ends in a comma and the line
-     * after it.
-     */
-    private static final Pattern GRADLE_INCLUDE = Pattern.compile(
-        "^\\s*include\\b\\s*(\\([^)]*\\)|(?:[^\\n]*,[ \\t]*\\r?\\n)*[^\\n]*)", Pattern.MULTILINE);
-
-    private static final Pattern QUOTED = Pattern.compile("[\"']([^\"']+)[\"']");
-
-    /** Directories a reactor's build file lists, relative to {@code dir}, nested aggregators included. */
-    private List<String> modulesOf(String buildFile, String text) {
-        List<String> found = new ArrayList<>();
-        if (buildFile.equals("pom.xml")) {
-            collectMavenModules("", text, found, 0);
-            return found;
-        }
-        for (String settings : new String[]{"settings.gradle.kts", "settings.gradle"}) {
-            Optional<String> read = tryRead(dir.resolve(settings));
-            if (read.isPresent()) {
-                Matcher include = GRADLE_INCLUDE.matcher(stripLineComments(read.get()));
-                while (include.find()) {
-                    Matcher name = QUOTED.matcher(include.group(1));
-                    while (name.find()) {
-                        // ":tools:cli" is the directory tools/cli
-                        String path = String.join("/", java.util.Arrays.stream(name.group(1).split(":"))
-                            .filter(segment -> !segment.isBlank()).toList());
-                        if (!path.isBlank() && !found.contains(path)) {
-                            found.add(path);
-                        }
-                    }
-                }
-                break;
-            }
-        }
-        return found;
-    }
-
-    /** Maven {@code <modules>}, profile-scoped ones included, followed into nested aggregators. */
-    private void collectMavenModules(String base, String pom, List<String> found, int depth) {
-        if (depth > 8) {
-            return;
-        }
-        Matcher module = MAVEN_MODULE.matcher(XML_COMMENT.matcher(pom).replaceAll(""));
-        while (module.find()) {
-            String path = (base.isEmpty() ? "" : base + "/") + module.group(1).replace('\\', '/')
-                .replaceFirst("/pom\\.xml$", "");
-            if (found.contains(path)) {
-                continue;
-            }
-            found.add(path);
-            tryRead(dir.resolve(path).resolve("pom.xml"))
-                .ifPresent(child -> collectMavenModules(path, child, found, depth + 1));
-        }
-    }
-
-    private static String stripLineComments(String gradle) {
-        return gradle.replaceAll("(?m)//.*$", "");
-    }
-
-    /**
-     * A reactor is wired module by module (#929): the root pom often only manages the processor,
-     * and its modules declare it. Each module whose sources import the annotations needs the
-     * processor wired, in its own build file or inherited from the root, and the annotations on its
-     * compile classpath. A module that imports none needs neither, and a processor that is only
-     * managed wires nothing.
-     */
-    private void checkReactorWiring(String rootFile, String rootText, List<String> modules) {
-        boolean maven = rootFile.equals("pom.xml");
-        String rootEffective = maven ? effectiveMaven(rootText) : stripLineComments(rootText);
-        boolean rootProcessor = mentionsProcessor(rootEffective);
-        boolean rootAnnotations = maven
-            ? NOT_ON_CLASSPATH.matcher(rootEffective).replaceAll("").contains("vibetags-annotations")
-                || processorOnCompileClasspath(rootFile, rootText)
-            : rootEffective.contains("vibetags-annotations") || processorOnCompileClasspath(rootFile, rootEffective);
-        out.println("reactor:         " + modules.size() + " module(s) listed in "
-            + (maven ? rootFile : "the Gradle settings file"));
-
-        int using = 0;
-        int unwired = 0;
-        boolean anyProcessor = rootProcessor;
-        for (String module : modules) {
-            Path moduleDir = dir.resolve(module);
-            Optional<String> moduleFile = Optional.empty();
-            for (String candidate : new String[]{"pom.xml", "build.gradle.kts", "build.gradle"}) {
-                if (Files.isRegularFile(moduleDir.resolve(candidate))) {
-                    moduleFile = Optional.of(candidate);
-                    break;
-                }
-            }
-            String moduleText = moduleFile.flatMap(f -> tryRead(moduleDir.resolve(f))).orElse("");
-            String effective = moduleFile.map(f -> f.equals("pom.xml")
-                ? effectiveMaven(moduleText) : stripLineComments(moduleText)).orElse("");
-            boolean processor = mentionsProcessor(effective);
-            anyProcessor |= processor;
-            if (!importsAnnotations(moduleDir)) {
-                continue;
-            }
-            using++;
-            String shown = module + "/" + moduleFile.orElse(maven ? "pom.xml" : "build.gradle");
-            boolean annotations = rootAnnotations || effective.contains("vibetags-annotations")
-                || moduleFile.map(f -> processorOnCompileClasspath(f, moduleText)).orElse(false);
-            if (!processor && !rootProcessor) {
-                problems.add("module " + module + ": neither vibetags-processor nor vibetags-ksp is in " + shown
-                    + " or the root " + rootFile + " — nothing regenerates its guardrails");
-            }
-            if (!annotations) {
-                problems.add("module " + module + ": vibetags-annotations is not in " + shown
-                    + " — its @AI* annotations will not compile");
-            }
-            if ((!processor && !rootProcessor) || !annotations) {
-                unwired++;
-            }
-        }
-        if (using == 0) {
-            out.println("modules:         none imports the annotations");
-            if (!anyProcessor) {
-                problems.add("neither vibetags-processor nor vibetags-ksp is wired in " + rootFile
-                    + " or any module — nothing regenerates the guardrail files (see the README install snippet)");
-            }
-            return;
-        }
-        out.println("modules:         " + using + " use the annotations, "
-            + (unwired == 0 ? "all wired" : unwired + " not wired"));
-    }
-
-    /** A Maven build file with comments and managed dependencies removed: what actually wires. */
-    private static String effectiveMaven(String pom) {
-        return DEPENDENCY_MANAGEMENT.matcher(XML_COMMENT.matcher(pom).replaceAll("")).replaceAll("");
-    }
-
-    private static boolean mentionsProcessor(String effective) {
-        return effective.contains("vibetags-processor") || effective.contains("vibetags-ksp");
-    }
-
-    /** Whether any Java, Kotlin or Groovy source under the module's {@code src} imports the annotations. */
-    private static boolean importsAnnotations(Path moduleDir) {
-        Path src = moduleDir.resolve("src");
-        if (!Files.isDirectory(src)) {
-            return false;
-        }
-        try (java.util.stream.Stream<Path> files = Files.walk(src)) {
-            return files.filter(Files::isRegularFile)
-                .filter(f -> {
-                    String name = String.valueOf(f.getFileName());
-                    return name.endsWith(".java") || name.endsWith(".kt") || name.endsWith(".groovy");
-                })
-                .anyMatch(f -> tryRead(f).map(t -> t.contains("se.deversity.vibetags.annotations")).orElse(false));
-        } catch (IOException | java.io.UncheckedIOException e) {
-            return true;
-        }
-    }
-
-    /**
-     * Whether the build puts vibetags-processor on the main compile classpath, which brings
-     * vibetags-annotations along: the processor's pom declares it as a compile dependency, kept for
-     * builds wired before the two were split. A processor reached only through
-     * {@code annotationProcessorPaths} or Gradle's {@code annotationProcessor} brings nothing to
-     * compile against, nor does a {@code test} or {@code runtime} scope.
-     */
-    private static boolean processorOnCompileClasspath(String buildFile, String text) {
-        if (!buildFile.equals("pom.xml")) {
-            return GRADLE_COMPILE_PROCESSOR.matcher(text).find();
-        }
-        String scanned = NOT_ON_CLASSPATH.matcher(XML_COMMENT.matcher(text).replaceAll("")).replaceAll("");
-        Matcher dependency = MAVEN_DEPENDENCY.matcher(scanned);
-        while (dependency.find()) {
-            String body = dependency.group(1);
-            if (body.contains("<artifactId>vibetags-processor</artifactId>")
-                    && !body.contains("<scope>test</scope>")
-                    && !body.contains("<scope>runtime</scope>")) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private Set<String> checkActivePlatforms() {
@@ -657,7 +421,8 @@ final class DoctorCommand {
         return words[words.length - 1];
     }
 
-    private static Optional<String> tryRead(Path path) {
+    /** The file's text, or empty when it cannot be read as UTF-8. */
+    static Optional<String> tryRead(Path path) {
         try {
             return Optional.of(Files.readString(path));
         } catch (IOException e) {

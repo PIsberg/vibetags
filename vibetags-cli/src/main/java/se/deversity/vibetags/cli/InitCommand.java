@@ -40,18 +40,10 @@ final class InitCommand {
     }
 
     int run(List<String> args) {
-        List<String> unknownArgs = new ArrayList<>(args);
-        unknownArgs.remove("--list");
-        int platformsAt = unknownArgs.indexOf("--platforms");
-        if (platformsAt >= 0) {
-            unknownArgs.remove(platformsAt);
-            if (platformsAt < unknownArgs.size()) {
-                unknownArgs.remove(platformsAt);
-            }
-        }
-        if (!unknownArgs.isEmpty()) {
+        List<String> notUnderstood = notUnderstood(args);
+        if (!notUnderstood.isEmpty()) {
             /* A misspelt flag used to be ignored and the command went ahead without it. */
-            err.println("error: init does not understand: " + String.join(" ", unknownArgs));
+            err.println("error: init does not understand: " + String.join(" ", notUnderstood));
             return 2;
         }
         Map<String, Path> serviceFiles = ServiceRegistry.buildServiceFileMap(dir);
@@ -61,15 +53,7 @@ final class InitCommand {
             list(serviceFiles, optIn);
             return 0;
         }
-        int at = args.indexOf("--platforms");
-        // Blank entries are typos in the list (",claude", "claude,,cursor"), not keys, and a key
-        // named twice is one request; each used to fail or report twice (#920).
-        List<String> requested = at < 0 || at + 1 >= args.size() ? List.of()
-            : Arrays.stream(args.get(at + 1).split(","))
-                .map(String::trim)
-                .filter(key -> !key.isEmpty())
-                .distinct()
-                .toList();
+        List<String> requested = requestedKeys(args);
         if (requested.isEmpty()) {
             out.println("Nothing created. Pick platforms first:");
             out.println();
@@ -87,64 +71,60 @@ final class InitCommand {
             err.println("valid keys come from `vibetags init --list`");
             return 2;
         }
+        return activate(requested, serviceFiles);
+    }
 
+    /** What is left of {@code args} without {@code --list} and {@code --platforms <value>}. */
+    private static List<String> notUnderstood(List<String> args) {
+        List<String> rest = new ArrayList<>(args);
+        rest.remove("--list");
+        int platformsAt = rest.indexOf("--platforms");
+        if (platformsAt >= 0) {
+            rest.remove(platformsAt);
+            if (platformsAt < rest.size()) {
+                rest.remove(platformsAt);
+            }
+        }
+        return rest;
+    }
+
+    /**
+     * The keys named after {@code --platforms}. Blank entries are typos in the list (",claude",
+     * "claude,,cursor"), not keys, and a key named twice is one request; each used to fail or report
+     * twice (#920).
+     */
+    private static List<String> requestedKeys(List<String> args) {
+        int at = args.indexOf("--platforms");
+        if (at < 0 || at + 1 >= args.size()) {
+            return List.of();
+        }
+        return Arrays.stream(args.get(at + 1).split(","))
+            .map(String::trim)
+            .filter(key -> !key.isEmpty())
+            .distinct()
+            .toList();
+    }
+
+    /** What became of one requested key. */
+    private enum Outcome { CREATED, ALREADY_ACTIVE, REFUSED }
+
+    /** Opts in each of {@code requested}, reports them, and returns the exit code. */
+    private int activate(List<String> requested, Map<String, Path> serviceFiles) {
         List<String> created = new ArrayList<>();
         List<String> alreadyActive = new ArrayList<>();
         int refused = 0;
         for (String key : requested) {
-            // Every key reaching here passed the optInKeys() filter above, and every opt-in key has
-            // an entry in this map — pinned by ServiceRegistryKeyParityTest, because the two lists
-            // are maintained by hand and a drift between them would surface here as a bare NPE on
-            // an otherwise valid command line.
+            // Every key reaching here passed run()'s optInKeys() filter, and every opt-in key has an
+            // entry in this map — pinned by ServiceRegistryKeyParityTest, because the two lists are
+            // maintained by hand and a drift between them would surface here as a bare NPE on an
+            // otherwise valid command line.
             Path path = Objects.requireNonNull(serviceFiles.get(key),
                 "opt-in key " + key + " has no path in buildServiceFileMap");
-            if (ServiceRegistry.isOptedIn(key, path)) {
-                alreadyActive.add(key + " (" + dir.relativize(path) + ")");
-                continue;
-            }
-            if (Files.exists(path)) {
-                // The entry is there as the other kind: a .clinerules file where cline_granular writes a
-                // directory, left over from the single-file service #645 removed. Reporting it
-                // active would tell the user they got the form they asked for.
-                err.println("error: refusing " + key + " — " + dir.relativize(path) + " already exists as a "
-                    + (Files.isDirectory(path) ? "directory" : "file") + ", but " + key + " writes a "
-                    + (ServiceRegistry.writesDirectory(key) ? "directory" : "file") + "; nothing was changed");
-                refused++;
-                continue;
-            }
-            if (escapesRoot(path)) {
-                err.println("error: refusing " + key + " — " + dir.relativize(path)
-                    + " resolves outside the project root (symlinked parent?); nothing was created");
-                refused++;
-                continue;
-            }
-            try {
-                // Granular services opt in with a directory, everything else with a file.
-                if (ServiceRegistry.writesDirectory(key)) {
-                    Files.createDirectories(path);
-                } else {
-                    // One getParent() call, not two: the guard has to test the same reference the
-                    // createDirectories call dereferences, or it is not a guard.
-                    Path parent = path.getParent();
-                    if (parent != null) {
-                        Files.createDirectories(parent);
-                    }
-                    try {
-                        Files.createFile(path);
-                    } catch (FileAlreadyExistsException e) {
-                        // Appeared between the exists() check and the create: someone else's
-                        // opt-in, which is the same thing as already active.
-                        alreadyActive.add(key + " (" + dir.relativize(path) + ")");
-                        continue;
-                    }
-                }
-            } catch (IOException e) {
-                throw new UncheckedIOException("could not create " + path, e);
-            }
-            created.add(key + " (" + dir.relativize(path) + ")");
-            if (!deprecation(key).isEmpty()) {
-                err.println("warning: " + key + " is deprecated: VibeTags stops writing " + dir.relativize(path)
-                    + " in the next major version" + deprecation(key) + "; see docs/PLATFORMS.md");
+            String line = key + " (" + dir.relativize(path) + ")";
+            switch (optIn(key, path)) {
+                case CREATED -> created.add(line);
+                case ALREADY_ACTIVE -> alreadyActive.add(line);
+                case REFUSED -> refused++;
             }
         }
 
@@ -156,6 +136,71 @@ final class InitCommand {
             out.println("Processor not wired into the build yet? `vibetags doctor` will tell you.");
         }
         return refused > 0 ? 1 : 0;
+    }
+
+    /** Creates the opt-in entry for one key unless it is there already or must not be created. */
+    private Outcome optIn(String key, Path path) {
+        if (ServiceRegistry.isOptedIn(key, path)) {
+            return Outcome.ALREADY_ACTIVE;
+        }
+        String refusal = refusal(key, path);
+        if (!refusal.isEmpty()) {
+            err.println("error: refusing " + key + " — " + dir.relativize(path) + refusal);
+            return Outcome.REFUSED;
+        }
+        if (!create(key, path)) {
+            return Outcome.ALREADY_ACTIVE;
+        }
+        if (!deprecation(key).isEmpty()) {
+            err.println("warning: " + key + " is deprecated: VibeTags stops writing " + dir.relativize(path)
+                + " in the next major version" + deprecation(key) + "; see docs/PLATFORMS.md");
+        }
+        return Outcome.CREATED;
+    }
+
+    /** Why {@code path} must not be created, as the rest of the error after its name; empty when it may be. */
+    private String refusal(String key, Path path) {
+        if (Files.exists(path)) {
+            // The entry is there as the other kind: a .clinerules file where cline_granular writes a
+            // directory, left over from the single-file service #645 removed. Reporting it
+            // active would tell the user they got the form they asked for.
+            return " already exists as a " + (Files.isDirectory(path) ? "directory" : "file") + ", but " + key
+                + " writes a " + (ServiceRegistry.writesDirectory(key) ? "directory" : "file")
+                + "; nothing was changed";
+        }
+        return escapesRoot(path)
+            ? " resolves outside the project root (symlinked parent?); nothing was created" : "";
+    }
+
+    /**
+     * Creates the directory or empty file {@code key} opts in with. False when a file appeared since
+     * the caller looked: someone else's opt-in, which is the same thing as already active.
+     */
+    private static boolean create(String key, Path path) {
+        try {
+            if (ServiceRegistry.writesDirectory(key)) {
+                Files.createDirectories(path);
+                return true;
+            }
+            // One getParent() call, not two: the guard has to test the same reference the
+            // createDirectories call dereferences, or it is not a guard.
+            Path parent = path.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            return createFile(path);
+        } catch (IOException e) {
+            throw new UncheckedIOException("could not create " + path, e);
+        }
+    }
+
+    private static boolean createFile(Path path) throws IOException {
+        try {
+            Files.createFile(path);
+            return true;
+        } catch (FileAlreadyExistsException e) {
+            return false;
+        }
     }
 
     /**

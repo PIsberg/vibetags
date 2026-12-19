@@ -34,6 +34,9 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   changed: the old and new scan agree on 266,039 sources mutated from this repository's Kotlin. The
   measurement that found it, the first one of the CLI and KSP modules, is in
   `docs/analysis/2026-12-19-complexity-cli-ksp.md`.
+- **The CLI has no method over the complexity threshold left.** `init`, `doctor --context` and the
+  argument dispatch are split into the steps they already had, and doctor's reading of the build files
+  is its own class, `BuildWiring`. What each prints is pinned line by line and did not change.
 
 ### Fixed
 

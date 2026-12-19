@@ -49,21 +49,9 @@ public final class Main {
      */
     static int run(String[] args, PrintStream out, PrintStream err, Path defaultDir) {
         List<String> rest = new ArrayList<>(Arrays.asList(args));
-        Path dir = defaultDir;
-        int dirAt = rest.indexOf("--dir");
-        if (dirAt >= 0) {
-            if (dirAt + 1 >= rest.size()) {
-                err.println("error: --dir needs a path");
-                return 2;
-            }
-            try {
-                dir = Path.of(rest.get(dirAt + 1)).toAbsolutePath();
-            } catch (InvalidPathException e) {
-                err.println("error: --dir is not a valid path: " + e.getMessage());
-                return 2;
-            }
-            rest.remove(dirAt + 1);
-            rest.remove(dirAt);
+        Optional<Path> dir = dirOption(rest, defaultDir, err);
+        if (dir.isEmpty()) {
+            return 2;
         }
         // Anywhere, not only first: "doctor --help" is how most people ask a command what it takes,
         // and it used to fail as a stray argument (#920).
@@ -71,34 +59,15 @@ public final class Main {
             usage(out);
             return rest.isEmpty() ? 2 : 0;
         }
-        if (!Files.isDirectory(dir)) {
-            err.println("error: not a directory: " + dir);
+        if (!Files.isDirectory(dir.get())) {
+            err.println("error: not a directory: " + dir.get());
             return 2;
         }
         String command = rest.remove(0);
         try {
             return switch (command) {
-                case "init" -> new InitCommand(out, err, dir).run(rest);
-                case "doctor" -> {
-                    boolean context = rest.remove("--context");
-                    Optional<List<Path>> classpath = doctorClasspath(rest, err);
-                    if (classpath.isEmpty()) {
-                        yield 2;
-                    }
-                    if (!rest.isEmpty()) {
-                        /* A stray argument used to be ignored, so "doctor /other/project" quietly
-                           reported on the current directory instead. */
-                        err.println("error: doctor takes no arguments (use --dir <path>, "
-                            + "--classpath <entries>, --context): " + String.join(" ", rest));
-                        yield 2;
-                    }
-                    int health = new DoctorCommand(out, dir, classpath.get()).run();
-                    if (context) {
-                        // Informational: a heavy file is not a finding, so the exit code stays health's.
-                        new ContextWeight(out, dir).run();
-                    }
-                    yield health;
-                }
+                case "init" -> new InitCommand(out, err, dir.get()).run(rest);
+                case "doctor" -> doctor(rest, out, err, dir.get());
                 case "--version", "version" -> {
                     out.println("vibetags-cli " + version());
                     yield 0;
@@ -114,6 +83,51 @@ public final class Main {
                 + (e.getCause() != null ? ": " + e.getCause().getMessage() : ""));
             return 1;
         }
+    }
+
+    /**
+     * Removes {@code --dir <path>} from {@code rest} and returns its path, {@code defaultDir} when the
+     * option is absent, or empty after printing why the value is unusable.
+     */
+    private static Optional<Path> dirOption(List<String> rest, Path defaultDir, PrintStream err) {
+        int at = rest.indexOf("--dir");
+        if (at < 0) {
+            return Optional.of(defaultDir);
+        }
+        if (at + 1 >= rest.size()) {
+            err.println("error: --dir needs a path");
+            return Optional.empty();
+        }
+        try {
+            Path dir = Path.of(rest.get(at + 1)).toAbsolutePath();
+            rest.remove(at + 1);
+            rest.remove(at);
+            return Optional.of(dir);
+        } catch (InvalidPathException e) {
+            err.println("error: --dir is not a valid path: " + e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    private static int doctor(List<String> rest, PrintStream out, PrintStream err, Path dir) {
+        boolean context = rest.remove("--context");
+        Optional<List<Path>> classpath = doctorClasspath(rest, err);
+        if (classpath.isEmpty()) {
+            return 2;
+        }
+        if (!rest.isEmpty()) {
+            /* A stray argument used to be ignored, so "doctor /other/project" quietly
+               reported on the current directory instead. */
+            err.println("error: doctor takes no arguments (use --dir <path>, "
+                + "--classpath <entries>, --context): " + String.join(" ", rest));
+            return 2;
+        }
+        int health = new DoctorCommand(out, dir, classpath.get()).run();
+        if (context) {
+            // Informational: a heavy file is not a finding, so the exit code stays health's.
+            new ContextWeight(out, dir).run();
+        }
+        return health;
     }
 
     /**

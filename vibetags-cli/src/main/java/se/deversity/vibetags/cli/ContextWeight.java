@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -56,10 +55,9 @@ final class ContextWeight {
     /** Prints the report. Unreadable files are named, never counted as empty. */
     void run() {
         Map<String, Path> serviceFiles = ServiceRegistry.buildServiceFileMap(dir);
-        Set<String> active = ServiceRegistry.resolveActiveServices(serviceFiles);
         List<Path> files = new ArrayList<>();
         List<Path> directories = new ArrayList<>();
-        for (String key : active) {
+        for (String key : ServiceRegistry.resolveActiveServices(serviceFiles)) {
             Path path = serviceFiles.get(key);
             if (path == null || ServiceRegistry.isIgnoreService(key)) {
                 continue;
@@ -79,6 +77,15 @@ final class ContextWeight {
             out.println("  no active guardrail files");
             return;
         }
+        reportFiles(files).forEach(this::reportSections);
+        if (!directories.isEmpty()) {
+            out.println("  scoped rule directories (a tool loads a file here when a matching source is opened):");
+            directories.forEach(this::reportDirectory);
+        }
+    }
+
+    /** Prints a row per file and the total, and returns the sections of each file that has any. */
+    private Map<Path, List<Section>> reportFiles(List<Path> files) {
         Map<Path, List<Section>> breakdowns = new LinkedHashMap<>();
         long totalBytes = 0;
         long totalGenerated = 0;
@@ -88,42 +95,36 @@ final class ContextWeight {
                 out.println("  " + name(file) + ": could not read (permissions? not UTF-8?), not counted");
                 continue;
             }
-            String text = read.get();
-            long bytes = bytes(text);
-            Optional<String> generated = generatedRegion(text);
+            long bytes = bytes(read.get());
+            Optional<String> generated = generatedRegion(read.get());
             long generatedBytes = generated.map(ContextWeight::bytes).orElse(0L);
             totalBytes += bytes;
             totalGenerated += generatedBytes;
             out.println(String.format(Locale.ROOT, "  %-44s %,9d B  ~%,7d tokens  generated %s",
-                name(file), bytes, bytes / 4,
-                generated.isEmpty() ? "n/a (no markers)" : String.format(Locale.ROOT, "%,d B (%d%%)",
-                    generatedBytes, bytes == 0 ? 0 : generatedBytes * 100 / bytes)));
-            if (generated.isPresent()) {
-                List<Section> sections = sections(generated.get());
-                if (!sections.isEmpty()) {
-                    breakdowns.put(file, sections);
-                }
+                name(file), bytes, bytes / 4, generated.isEmpty() ? "n/a (no markers)" : share(generatedBytes, bytes)));
+            List<Section> sections = generated.map(ContextWeight::sections).orElse(List.of());
+            if (!sections.isEmpty()) {
+                breakdowns.put(file, sections);
             }
         }
         out.println(String.format(Locale.ROOT, "  %-44s %,9d B  ~%,7d tokens  generated %,d B",
             "total (" + files.size() + " file" + (files.size() == 1 ? "" : "s") + ")",
             totalBytes, totalBytes / 4, totalGenerated));
+        return breakdowns;
+    }
 
-        for (Map.Entry<Path, List<Section>> breakdown : breakdowns.entrySet()) {
-            out.println("  generated sections in " + name(breakdown.getKey()) + ", largest first:");
-            for (Section s : breakdown.getValue()) {
-                // The name goes last: headings carry emoji, whose display width no padding can predict.
-                out.println(String.format(Locale.ROOT, "    %,9d B  %4d entr%s  %s%s",
-                    s.bytes, s.entries, s.entries == 1 ? "y  " : "ies", s.name,
-                    s.occurrences > 1 ? "  (appears " + s.occurrences + " times)" : ""));
-            }
-        }
+    /** The generated part of a file that holds a generated block, so {@code bytes} is never zero. */
+    private static String share(long generatedBytes, long bytes) {
+        return String.format(Locale.ROOT, "%,d B (%d%%)", generatedBytes, generatedBytes * 100 / bytes);
+    }
 
-        if (!directories.isEmpty()) {
-            out.println("  scoped rule directories (a tool loads a file here when a matching source is opened):");
-            for (Path directory : directories) {
-                reportDirectory(directory);
-            }
+    private void reportSections(Path file, List<Section> sections) {
+        out.println("  generated sections in " + name(file) + ", largest first:");
+        for (Section s : sections) {
+            // The name goes last: headings carry emoji, whose display width no padding can predict.
+            out.println(String.format(Locale.ROOT, "    %,9d B  %4d entr%s  %s%s",
+                s.bytes, s.entries, s.entries == 1 ? "y  " : "ies", s.name,
+                s.occurrences > 1 ? "  (appears " + s.occurrences + " times)" : ""));
         }
     }
 
@@ -176,33 +177,22 @@ final class ContextWeight {
      */
     static List<Section> sections(String generated) {
         Map<String, Section> byName = new LinkedHashMap<>();
-        String[] lines = generated.split("\n", -1);
-        String current = null;
+        Section current = null;
         long covered = 0;
-        for (String raw : lines) {
+        for (String raw : generated.split("\n", -1)) {
             String line = raw.endsWith("\r") ? raw.substring(0, raw.length() - 1) : raw;
-            Matcher xml = XML_SECTION.matcher(line);
-            String opened = null;
-            if (xml.matches()) {
-                opened = "<" + xml.group(1) + ">";
-            } else if (line.startsWith(MD_SECTION)) {
-                opened = line.substring(MD_SECTION.length()).strip();
-            } else if (line.equals(XML_CLOSE) || line.startsWith("<!-- #") || line.equals("<project_guardrails>")) {
+            Optional<String> opened = sectionOpenedBy(line);
+            if (opened.isPresent()) {
+                current = byName.computeIfAbsent(opened.get(), Section::new);
+                current.occurrences++;
+            } else if (isOutsideSections(line)) {
                 current = null;
             }
-            if (opened != null) {
-                current = opened;
-                byName.computeIfAbsent(current, Section::new).occurrences++;
-            }
-            if (current == null) {
-                continue;
-            }
-            Section section = byName.computeIfAbsent(current, Section::new);
-            long lineBytes = bytes(raw) + 1;
-            section.bytes += lineBytes;
-            covered += lineBytes;
-            if (isEntry(line)) {
-                section.entries++;
+            if (current != null) {
+                long lineBytes = bytes(raw) + 1;
+                current.bytes += lineBytes;
+                covered += lineBytes;
+                current.entries += isEntry(line) ? 1 : 0;
             }
         }
         List<Section> result = new ArrayList<>(byName.values());
@@ -213,6 +203,21 @@ final class ContextWeight {
         }
         result.sort(Comparator.comparingLong((Section s) -> s.bytes).reversed());
         return result;
+    }
+
+    /** The name of the section that starts on {@code line}, or empty when none does. */
+    private static Optional<String> sectionOpenedBy(String line) {
+        Matcher xml = XML_SECTION.matcher(line);
+        if (xml.matches()) {
+            return Optional.of("<" + xml.group(1) + ">");
+        }
+        return line.startsWith(MD_SECTION)
+            ? Optional.of(line.substring(MD_SECTION.length()).strip()) : Optional.empty();
+    }
+
+    /** A line of the block's wrapper, which ends the section before it and belongs to none. */
+    private static boolean isOutsideSections(String line) {
+        return line.equals(XML_CLOSE) || line.startsWith("<!-- #") || line.equals("<project_guardrails>");
     }
 
     /** An element line of an XML section, or a bullet of a Markdown one. */
