@@ -92,8 +92,12 @@ final class GroovyFieldScan {
         if (KotlinText.startsWith(code, end, '(')) {
             return "";
         }
-        String[] words = code.substring(at, end).strip().split("\\s+");
-        return words[words.length - 1];
+        String header = code.substring(at, end).strip();
+        int name = header.length();
+        while (name > 0 && !Character.isWhitespace(header.charAt(name - 1))) {
+            name--;
+        }
+        return header.substring(name);
     }
 
     /** The end of the type and the name written at {@code from}; type arguments may span lines. */

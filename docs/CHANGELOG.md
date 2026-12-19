@@ -134,6 +134,18 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 - **doctor finds a Groovy field guardrail however it is written (#1353).** One with its arguments on
   several lines, or after a comment on the same line, was not reported. The finding also names the
   field alone now: `String a;` was reported as `a;`, and `String a, b` as `b`.
+- **doctor no longer calls a single build wired on the strength of a comment (#1341).** In a build with one
+  build file, the processor and the annotations counted when they were commented out, or only listed in
+  `<dependencyManagement>`, where they wire nothing. Both checks now read the file as the module-by-module
+  check does. A build like that gets exit code 1.
+- **doctor reads comments in a Gradle build as Gradle does (#1344).** A dependency or an `include` inside
+  `/* ... */` counted as written, and the `//` of a URL hid the rest of its line.
+- **doctor checks the sources of a Gradle root project that also includes modules (#1342).** Only the
+  included modules were read, so a root using the annotations without the processor went unreported.
+- **doctor follows a Gradle module to its `projectDir` (#1343).** It looked in the default directory, found
+  nothing and said no more. It now reads `project(':app').projectDir = file('apps/app')` and the
+  `File(settingsDir, ...)` form, and prints a note for each listed module that has no directory.
+- **doctor reports a module name that is not a path instead of ending with an exception (#1345).**
 
 ## [1.5.0] - 2026-12-01
 

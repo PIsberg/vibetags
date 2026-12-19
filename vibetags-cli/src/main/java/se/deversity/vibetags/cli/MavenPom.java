@@ -46,13 +46,8 @@ final class MavenPom implements BuildFile {
     }
 
     @Override
-    public boolean wiresProcessor() {
-        return BuildFile.namesProcessor(effective);
-    }
-
-    @Override
-    public boolean hasAnnotations() {
-        return effective.contains(ANNOTATIONS) || compilesAgainstProcessor();
+    public boolean names(String artifact) {
+        return effective.contains(artifact);
     }
 
     @Override

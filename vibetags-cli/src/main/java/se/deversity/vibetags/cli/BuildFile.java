@@ -17,11 +17,18 @@ sealed interface BuildFile permits MavenPom, GradleBuild {
         return name.equals(MavenPom.FILE_NAME) ? new MavenPom(text) : new GradleBuild(text);
     }
 
-    /** Whether it wires the processor, for itself or for the modules that inherit from it. */
-    boolean wiresProcessor();
+    /** Whether it declares {@code artifact}, one of the names above. */
+    boolean names(String artifact);
+
+    /** Whether it wires the processor or its KSP front end, for itself or for the modules that inherit from it. */
+    default boolean wiresProcessor() {
+        return names(PROCESSOR) || names(KSP);
+    }
 
     /** Whether the module it builds has the annotations to compile against. */
-    boolean hasAnnotations();
+    default boolean hasAnnotations() {
+        return names(ANNOTATIONS) || compilesAgainstProcessor();
+    }
 
     /** Whether it puts the annotations on the compile classpath its modules inherit. */
     boolean passesAnnotationsOn();
@@ -34,9 +41,4 @@ sealed interface BuildFile permits MavenPom, GradleBuild {
      * compile against, nor does a {@code test} or {@code runtime} scope.
      */
     boolean compilesAgainstProcessor();
-
-    /** Whether {@code effective}, a build file without its comments, names the processor or its KSP front end. */
-    static boolean namesProcessor(String effective) {
-        return effective.contains(PROCESSOR) || effective.contains(KSP);
-    }
 }

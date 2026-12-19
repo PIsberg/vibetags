@@ -24,7 +24,7 @@ final class BuildWiring {
     BuildWiring(PrintStream out, Path dir) {
         this.out = out;
         this.dir = dir;
-        this.modules = new BuildModules(dir);
+        this.modules = new BuildModules(dir, problems);
     }
 
     /** Prints what {@code buildFile}, and each module it lists, wires; returns what needs action. */
@@ -50,16 +50,13 @@ final class BuildWiring {
     private void checkSingleBuild(String buildFile, String text) {
         // A KSP build wires vibetags-ksp in the processor's place: it runs the same processor
         // behind a KSP front end, since KSP cannot load a JSR 269 processor (#496).
-        boolean ksp = text.contains(BuildFile.KSP);
-        boolean processor = ksp || text.contains(BuildFile.PROCESSOR);
-        boolean declared = text.contains(BuildFile.ANNOTATIONS);
-        boolean transitive = !declared && BuildFile.of(buildFile, text).compilesAgainstProcessor();
-        boolean annotations = declared || transitive;
-        out.println("processor wired: " + (processor ? (ksp ? "yes (vibetags-ksp)" : "yes")
-            : "NO — not found in " + buildFile));
-        out.println("annotations dep: " + (declared ? "yes"
-            : transitive ? "yes (through the vibetags-processor dependency)"
-            : "NO — not found in " + buildFile));
+        BuildFile build = BuildFile.of(buildFile, text);
+        boolean processor = build.wiresProcessor();
+        boolean annotations = build.hasAnnotations();
+        out.println("processor wired: " + (!processor ? "NO — not found in " + buildFile
+            : build.names(BuildFile.KSP) ? "yes (vibetags-ksp)" : "yes"));
+        out.println("annotations dep: " + (!annotations ? "NO — not found in " + buildFile
+            : build.names(BuildFile.ANNOTATIONS) ? "yes" : "yes (through the vibetags-processor dependency)"));
         if (!processor) {
             problems.add("neither vibetags-processor nor vibetags-ksp is in " + buildFile
                 + " — nothing regenerates the guardrail files (see the README install snippet)");
@@ -75,7 +72,8 @@ final class BuildWiring {
      * and its modules declare it. Each module whose sources import the annotations needs the
      * processor wired, in its own build file or inherited from the root or a parent pom, and the
      * annotations on its compile classpath. A module that imports none needs neither, and a processor
-     * that is only managed wires nothing.
+     * that is only managed wires nothing. A Gradle root can have sources of its own and is then one of
+     * the modules (#1342); a Maven root that lists modules has {@code pom} packaging and none.
      */
     private void checkReactor(String rootFile, String rootText, List<String> listed) {
         BuildFile root = BuildFile.of(rootFile, rootText);
@@ -83,8 +81,14 @@ final class BuildWiring {
         out.println("reactor:         " + listed.size() + " module(s) listed in "
             + (maven ? rootFile : "the Gradle settings file"));
 
-        List<Module> all =
-            listed.stream().map(name -> modules.read(name, maven ? MavenPom.FILE_NAME : "build.gradle")).toList();
+        listed.stream().filter(name -> !modules.exists(name)).forEach(name ->
+            out.println("note: module " + name + ": no such directory, so it was not checked"));
+
+        List<Module> all = new ArrayList<>();
+        if (!maven) {
+            all.add(new Module(BuildModules.ROOT, rootFile, root.wiresProcessor(), root.hasAnnotations()));
+        }
+        listed.forEach(name -> all.add(modules.read(name, maven ? MavenPom.FILE_NAME : "build.gradle")));
         List<Module> using = all.stream().filter(modules::usesAnnotations).toList();
         if (using.isEmpty()) {
             reportUnusedReactor(rootFile, root.wiresProcessor() || all.stream().anyMatch(Module::processor));
@@ -113,12 +117,14 @@ final class BuildWiring {
 
     /** Adds a finding for each artifact a module using the annotations lacks; true when it lacks none. */
     private boolean reportModule(Module module, String rootFile) {
+        boolean isRoot = module.name().equals(BuildModules.ROOT);
+        String name = isRoot ? "root project" : "module " + module.name();
         if (!module.processor()) {
-            problems.add("module " + module.name() + ": neither vibetags-processor nor vibetags-ksp is in "
-                + module.file() + " or the root " + rootFile + " — nothing regenerates its guardrails");
+            problems.add(name + ": neither vibetags-processor nor vibetags-ksp is in " + module.file()
+                + (isRoot ? "" : " or the root " + rootFile) + " — nothing regenerates its guardrails");
         }
         if (!module.annotations()) {
-            problems.add("module " + module.name() + ": vibetags-annotations is not in " + module.file()
+            problems.add(name + ": vibetags-annotations is not in " + module.file()
                 + " — its @AI* annotations will not compile");
         }
         return module.processor() && module.annotations();
