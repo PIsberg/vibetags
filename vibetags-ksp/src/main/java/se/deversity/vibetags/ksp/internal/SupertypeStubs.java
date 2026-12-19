@@ -22,7 +22,7 @@ final class SupertypeStubs {
         this.types = types;
     }
 
-    void record(KSClassDeclaration cls, KTypeElement type, JvmTypes.Scope scope) {
+    void record(KSClassDeclaration cls, KTypeElement type, TypeScope scope) {
         recordEverySupertype(cls, type);
         boolean isClass = type.getKind() == ElementKind.CLASS || type.getKind() == ElementKind.ENUM;
         boolean hasSuperclass = recordDeclared(cls, type, scope, isClass);
@@ -35,7 +35,7 @@ final class SupertypeStubs {
         try {
             Iterator<KSType> supertypes = UtilsKt.getAllSuperTypes(cls).iterator();
             while (supertypes.hasNext()) {
-                type.addSupertype(JvmTypes.javaName(JvmTypes.qualifiedName(supertypes.next().getDeclaration())));
+                type.addSupertype(KotlinNames.javaName(KotlinNames.qualifiedName(supertypes.next().getDeclaration())));
             }
         } catch (RuntimeException unresolved) {
             // A supertype that does not resolve leaves the set short; only the locked-override
@@ -44,7 +44,7 @@ final class SupertypeStubs {
     }
 
     /** Records the supertypes {@code cls} names; true when one of them is its superclass. */
-    private boolean recordDeclared(KSClassDeclaration cls, KTypeElement type, JvmTypes.Scope scope, boolean isClass) {
+    private boolean recordDeclared(KSClassDeclaration cls, KTypeElement type, TypeScope scope, boolean isClass) {
         boolean hasSuperclass = false;
         try {
             for (KSTypeReference supertype : KspGuardrailProcessor.list(cls.getSuperTypes().iterator())) {
@@ -57,7 +57,7 @@ final class SupertypeStubs {
     }
 
     /** Records one named supertype; true when it became the superclass, which {@code mayExtend} allows. */
-    private boolean recordDeclared(KSTypeReference supertype, KTypeElement type, JvmTypes.Scope scope,
+    private boolean recordDeclared(KSTypeReference supertype, KTypeElement type, TypeScope scope,
                                    boolean mayExtend) {
         try {
             if (supertype.resolve().getDeclaration() instanceof KSClassDeclaration declared) {

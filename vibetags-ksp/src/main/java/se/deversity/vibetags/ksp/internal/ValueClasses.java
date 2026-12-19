@@ -33,7 +33,7 @@ final class ValueClasses {
     /** Whether a member that returns {@code type} is mangled: for {@code kotlin.Result} as well (#1335). */
     static boolean manglesAsResult(@Nullable KSTypeReference type) {
         return isValueClass(type) || (type != null
-            && "kotlin.Result".equals(KotlinTypes.expand(type.resolve(), JvmTypes.Scope.empty()).name()));
+            && "kotlin.Result".equals(KotlinTypes.expand(type.resolve(), TypeScope.empty()).name()));
     }
 
     static boolean takesValueClass(List<KSValueParameter> parameters, @Nullable KSTypeReference receiver) {
@@ -49,13 +49,13 @@ final class ValueClasses {
     }
 
     static boolean isValueClass(@Nullable KSTypeReference reference) {
-        return reference != null && isValueClass(KotlinTypes.expand(reference.resolve(), JvmTypes.Scope.empty()).declaration());
+        return reference != null && isValueClass(KotlinTypes.expand(reference.resolve(), TypeScope.empty()).declaration());
     }
 
     /** A value class other than {@code kotlin.Result}, which the compiler does not mangle for as a parameter. */
     static boolean isValueClass(KSDeclaration declaration) {
         return declaration instanceof KSClassDeclaration cls
-            && !"kotlin.Result".equals(JvmTypes.qualifiedName(cls))
+            && !"kotlin.Result".equals(KotlinNames.qualifiedName(cls))
             && (cls.getModifiers().contains(Modifier.VALUE)
                 || cls.getModifiers().contains(Modifier.INLINE));
     }

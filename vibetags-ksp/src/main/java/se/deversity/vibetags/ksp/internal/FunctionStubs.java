@@ -122,7 +122,7 @@ final class FunctionStubs {
         Map<String, KTypeParameterElement> typeParameters =
             StubContext.typeParameters(function.getTypeParameters(), method);
         typeParameters.values().forEach(method::addTypeParameter);
-        JvmTypes.Scope scope = new JvmTypes.Scope(typeParameters, owner.scope());
+        TypeScope scope = new TypeScope(typeParameters, owner.scope());
         method.setReturnType(suspend
             ? context.types.declared("java.lang.Object", List.of())
             : context.types.render(function.getReturnType(), JvmTypes.Position.RETURN, scope));
@@ -142,7 +142,7 @@ final class FunctionStubs {
         return !parameters.isEmpty() && parameters.get(parameters.size() - 1).isVararg();
     }
 
-    private void addParameters(KExecutableElement method, List<KSValueParameter> parameters, JvmTypes.Scope scope,
+    private void addParameters(KExecutableElement method, List<KSValueParameter> parameters, TypeScope scope,
                                StubOwner.Spelling spelling) {
         for (int i = 0; i < parameters.size(); i++) {
             KSValueParameter parameter = parameters.get(i);

@@ -137,9 +137,9 @@ final class AnnotationReader {
     private static Object fromDeclaration(KSDeclaration declaration) {
         if (declaration instanceof KSClassDeclaration cls && cls.getClassKind() == ClassKind.ENUM_ENTRY) {
             KSDeclaration parent = cls.getParentDeclaration();
-            String enumType = parent == null ? "" : JvmTypes.qualifiedName(parent);
+            String enumType = parent == null ? "" : KotlinNames.qualifiedName(parent);
             return new AnnotationData.EnumValue(enumType, cls.getSimpleName().asString());
         }
-        return new AnnotationData.ClassValue(JvmTypes.javaName(JvmTypes.qualifiedName(declaration)));
+        return new AnnotationData.ClassValue(KotlinNames.javaName(KotlinNames.qualifiedName(declaration)));
     }
 }
