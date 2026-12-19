@@ -58,7 +58,8 @@ import java.util.regex.Pattern;
  * is not reported.
  *
  * <p>This class decides which names are value classes. {@link KotlinDeclarationWalk} finds the
- * declarations, {@link KaptLoss} holds the rules above, and {@link KotlinText} reads the source.
+ * declarations, {@link KotlinLosses} what each one loses, {@link KaptLoss} holds the rules above, and
+ * {@link KotlinText} reads the source.
  */
 final class KotlinValueClassScan {
 
