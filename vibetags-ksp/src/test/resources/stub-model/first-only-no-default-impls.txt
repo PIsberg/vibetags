@@ -177,6 +177,29 @@ CLASS public final com.sm.Quiet extends java.lang.Object implements [] at Classe
           @AILocked(reason=turned off)
             PARAMETER a of java.util.List<? extends com.sm.Animal>
             PARAMETER b of java.util.List<com.sm.Animal>
+CLASS public abstract com.sm.Projections extends java.lang.Object implements [] at Projections.kt:4-7
+    CONSTRUCTOR public final <init> returns void at Projections.kt:4-7
+    METHOD public abstract quiet returns void at Projections.kt:5-5
+      @JvmSuppressWildcards(suppress=true)
+        PARAMETER a of com.sm.Out<com.sm.Animal>
+        PARAMETER b of com.sm.In<com.sm.Dog>
+        PARAMETER c of com.sm.Inv<? extends com.sm.Animal>
+    METHOD public abstract result returns com.sm.Out<com.sm.Animal> at Projections.kt:6-6
+        PARAMETER a of com.sm.Inv<com.sm.Out<com.sm.Animal>>
+CLASS public final com.sm.OfIn<T> extends java.lang.Object implements [] at Projections.kt:9-9
+  @JvmInline()
+    FIELD private final n of com.sm.In<T> at Projections.kt:9-9
+CLASS public final com.sm.OfOut<T> extends java.lang.Object implements [] at Projections.kt:10-10
+  @JvmInline()
+    FIELD private final n of com.sm.Out<T> at Projections.kt:10-10
+CLASS public abstract com.sm.ConflictingProjections extends java.lang.Object implements [] at Projections.kt:13-15
+    CONSTRUCTOR public final <init> returns void at Projections.kt:13-15
+    METHOD public final projected returns void at Projections.kt:14-14
+      @JvmName(name=projected)
+        PARAMETER a of com.sm.In<? extends com.sm.Animal>
+        PARAMETER b of com.sm.Out<com.sm.Dog>
+        PARAMETER c of com.sm.In<? super com.sm.Dog>
+        PARAMETER d of com.sm.Out<? extends com.sm.Animal>
 CLASS public com.sm.Animal extends java.lang.Object implements [] at Properties.kt:7-7
     CONSTRUCTOR public final <init> returns void at Properties.kt:7-7
 CLASS public final com.sm.Dog extends com.sm.Animal implements [] at Properties.kt:8-8
