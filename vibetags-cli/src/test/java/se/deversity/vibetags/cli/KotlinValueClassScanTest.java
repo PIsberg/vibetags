@@ -218,6 +218,7 @@ class KotlinValueClassScanTest {
         assertEquals(List.of(), lost("@AILocked", "val n = 1", "fun f(id: Id) {}"));
         assertEquals(List.of(), lost("@AILocked", "typealias N = Int", "fun f(id: Id) {}"));
         assertEquals(List.of(), lost("@AILocked; fun f(id: Id) {}"));
+        assertEquals(List.of(), lost("@AILocked x fun f(id: Id) {}"));
         assertEquals(List.of(), lost("class A { @AILocked }", "fun f(id: Id) {}"));
         assertEquals(List.of(), lost("@AILocked open class A", "open fun f(id: Id) {}"));
     }
@@ -266,6 +267,8 @@ class KotlinValueClassScanTest {
         assertEquals(List.of("2 @AILocked on fun f"), lost("object O { @AILocked fun f()  :  Id = x }"));
         // The class body closed, so this is top level again.
         assertEquals(List.of(), lost("class A { fun g() { if (x) { } } }", "@AILocked fun f(): Id = x"));
+        // A supertype's arguments sit between the header and the body it opens.
+        assertEquals(List.of("2 @AILocked on fun f"), lost("class A : B(1, (2)) { @AILocked fun f(): Id = x }"));
         // A class without a body does not lend its scope to what follows.
         assertEquals(List.of(), lost("class A", "@AILocked fun f(): Id = x"));
     }
@@ -380,11 +383,16 @@ class KotlinValueClassScanTest {
         assertEquals(List.of("3 @AILocked on fun f"),
             lostAcross(Set.of(), "package p", "import kotlin.time.*", "@AILocked fun f(d: Duration) {}"));
         assertEquals(List.of(), lost("class UInt", "@AILocked fun f(n: UInt) {}"));
+        // A star import that does not declare the name leaves the default import to answer.
+        assertEquals(List.of("3 @AILocked on fun f"),
+            lostAcross(Set.of(), "package p", "import q.r.*", "@AILocked fun f(n: UInt) {}"));
     }
 
     @Test
     void aNameDeclaredBothWaysIsDroppedRatherThanGuessed() {
         assertEquals(List.of(), lost("class A { class Id }", "@AILocked fun f(id: Id) {}"));
+        assertEquals(List.of(), lostAcross(Set.of(), "package q.r; class Outer { class Key }", "",
+            "@AILocked fun f(id: Outer.Key) {}"));
     }
 
     @Test

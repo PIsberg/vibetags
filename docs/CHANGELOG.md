@@ -24,6 +24,17 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   documented as at least what KSP's API declares, which is how it has been bumped since 2.4.20; the
   comment said it matched.
 
+### Refactored
+
+- **doctor's Kotlin value-class scan is seven classes instead of one.** `KotlinValueClassScan` was the
+  most complex code outside the processor: 1,176 lines and seven methods over the quality gate's
+  cognitive-complexity threshold of 15, the worst at 64. Reading the text (`KotlinText`), walking the
+  declarations (`KotlinDeclarationWalk`), resolving a name (`KotlinTypeNames`) and saying why kapt
+  drops a declaration (`KaptLoss`) are now separate, and no method is over the threshold. No finding
+  changed: the old and new scan agree on 266,039 sources mutated from this repository's Kotlin. The
+  measurement that found it, the first one of the CLI and KSP modules, is in
+  `docs/analysis/2026-12-19-complexity-cli-ksp.md`.
+
 ### Fixed
 
 - **A CI cache hit no longer leaves a job short of artifacts (#1041).** The shared Maven cache had one

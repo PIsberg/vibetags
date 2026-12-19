@@ -385,11 +385,16 @@ java -cp target/classes:../vibetags/target/classes:../vibetags-annotations/targe
 | `InitCommand` | `init --list` and `init --platforms`. |
 | `DoctorCommand` | All `doctor` checks. |
 | `ContextWeight` | The `doctor --context` report. |
-| `KotlinValueClassScan` | Finds guardrails on declarations a value class mangles. |
+| `KotlinValueClassScan` | Finds guardrails on declarations a value class mangles; decides which names are value classes. |
+| `KotlinDeclarationWalk` | Walks one Kotlin file for that scan: which declarations carry a guardrail, and which body each sits in. |
+| `KaptLoss` | Why kapt leaves such a declaration out of its stubs, as the text doctor prints. |
+| `KotlinDecl`, `KotlinFile`, `KotlinTypeNames`, `KotlinGuardrails` | What the walk reads: a declaration, a file with its imports, the type names it can resolve, and which annotations count. |
+| `KotlinText` | Reads Kotlin as text: blanks comments and strings, matches brackets. |
 | `JvmInlineClasses` | Reads value classes from `--classpath` jars and class directories. |
 
 Tests live in `src/test/java`: `InitCommandTest`, `DoctorCommandTest` (which also covers
-`--context` and the Kotlin scan), `MainTest` for argument parsing and usage errors, and
+`--context` and the Kotlin scan as doctor prints it), `KotlinValueClassScanTest` and
+`KotlinTextTest` for that scan on its own, `MainTest` for argument parsing and usage errors, and
 `OnboardingLifecycleTest`, which runs init, a real compile through the processor, then doctor.
 
 More context: [USAGE.md](../USAGE.md#the-companion-cli-vibetags-init-and-vibetags-doctor) covers
