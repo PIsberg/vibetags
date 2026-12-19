@@ -26,12 +26,14 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ### Refactored
 
-- **doctor's Kotlin value-class scan is seven classes instead of one.** `KotlinValueClassScan` was the
+- **doctor's Kotlin value-class scan is nine classes instead of one.** `KotlinValueClassScan` was the
   most complex code outside the processor: 1,176 lines and seven methods over the quality gate's
   cognitive-complexity threshold of 15, the worst at 64. Reading the text (`KotlinText`), walking the
-  declarations (`KotlinDeclarationWalk`), resolving a name (`KotlinTypeNames`) and saying why kapt
-  drops a declaration (`KaptLoss`) are now separate, and no method is over the threshold. No finding
-  changed: the old and new scan agree on 266,039 sources mutated from this repository's Kotlin. The
+  declarations (`KotlinDeclarationWalk`), knowing which body they are in (`KotlinBodies`), weighing
+  what each one loses (`KotlinLosses`), resolving a name (`KotlinTypeNames`) and saying why kapt drops
+  a declaration (`KaptLoss`) are now separate, and no method is over the threshold. No finding
+  changed: the old and new scan agree on 266,039 sources mutated from this repository's Kotlin, and on
+  300,000 more after the walk itself was split. The
   measurement that found it, the first one of the CLI and KSP modules, is in
   `docs/analysis/2026-12-19-complexity-cli-ksp.md`.
 - **The CLI has no method over the complexity threshold left.** `init`, `doctor --context` and the

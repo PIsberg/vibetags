@@ -350,10 +350,11 @@ markers are broken.
 
 These come from how the checks work; the code is the authority.
 
-- **Wiring is a text search of the root build file.** Doctor looks for the strings
+- **Wiring is a text search of the build files.** Doctor looks for the strings
   `vibetags-processor`, `vibetags-ksp` and `vibetags-annotations` in the `pom.xml` or
-  `build.gradle[.kts]` at `--dir`. A dependency declared through a version-catalog alias, a parent
-  POM or a convention plugin is not seen, and is reported as `NO`.
+  `build.gradle[.kts]` at `--dir` and, in a reactor, in each module's and in the Maven parents found
+  through `<relativePath>`. A dependency declared through a version-catalog alias, a parent POM from
+  a repository or a convention plugin is not seen, and is reported as missing.
 - **The Kotlin check is a heuristic.** It reads sources, not compiled code. A value class reached
   through a `typealias`, or declared somewhere you did not pass with `--classpath`, is missed. A
   clean result is not proof that nothing is lost.
@@ -389,7 +390,9 @@ java -cp target/classes:../vibetags/target/classes:../vibetags-annotations/targe
 | `BuildFile`, `MavenPom`, `GradleBuild` | Read one build file as text. |
 | `ContextWeight` | The `doctor --context` report. |
 | `KotlinValueClassScan` | Finds guardrails on declarations a value class mangles; decides which names are value classes. |
-| `KotlinDeclarationWalk` | Walks one Kotlin file for that scan: which declarations carry a guardrail, and which body each sits in. |
+| `KotlinDeclarationWalk` | Walks one Kotlin file for that scan and parses each declaration with the annotations written on it. |
+| `KotlinBodies` | Which body that walk is in: a class, a local class, an enum entry, or a function. |
+| `KotlinLosses` | What a parsed declaration loses, as a finding. |
 | `KaptLoss` | Why kapt leaves such a declaration out of its stubs, as the text doctor prints. |
 | `KotlinDecl`, `KotlinFile`, `KotlinTypeNames`, `KotlinGuardrails` | What the walk reads: a declaration, a file with its imports, the type names it can resolve, and which annotations count. |
 | `KotlinText` | Reads Kotlin as text: blanks comments and strings, matches brackets. |
@@ -397,8 +400,8 @@ java -cp target/classes:../vibetags/target/classes:../vibetags-annotations/targe
 | `ValueClassFile`, `ConstantPool` | Read one class file: whether it is a value class, and what source code calls it. |
 
 Tests live in `src/test/java`: `InitCommandTest`, `DoctorCommandTest` (which also covers
-`--context` and the Kotlin scan as doctor prints it), `KotlinValueClassScanTest` and
-`KotlinTextTest` for that scan on its own, `JvmInlineClassesTest` for `--classpath`, `BuildWiringTest`, `BuildFileTest`, `ContextWeightTest` and
+`--context` and the Kotlin scan as doctor prints it), `KotlinValueClassScanTest`,
+`KotlinBodiesTest` and `KotlinTextTest` for that scan on its own, `JvmInlineClassesTest` for `--classpath`, `BuildWiringTest`, `BuildFileTest`, `ContextWeightTest` and
 `InitCommandOutputTest` for the exact lines each prints, `MainTest` for argument parsing and usage errors, and
 `OnboardingLifecycleTest`, which runs init, a real compile through the processor, then doctor.
 
