@@ -230,7 +230,6 @@ final class JvmTypes {
 
     private TypeMirror render(KSType original, Position position, Scope scope, Mode mode) {
         KSType type = expandAliases(original);
-        boolean nullable = original.isMarkedNullable() || type.isMarkedNullable();
         if (type.isError()) {
             return declared("error.NonExistentClass", List.of());
         }
@@ -239,29 +238,43 @@ final class JvmTypes {
             return scope.variable(parameter.getName().asString());
         }
         String name = qualifiedName(declaration);
+        TypeMirror special = null;
+        if (position != Position.ARGUMENT) {
+            boolean nullable = original.isMarkedNullable() || type.isMarkedNullable();
+            special = atTop(name, declaration, nullable, position, scope, mode);
+        }
+        if (special == null) {
+            special = arrayOrFunction(name, type, scope, mode);
+        }
+        return special != null ? special
+            : declaredWithArguments(javaName(name), declaration, type.getArguments(), scope, mode);
+    }
+
+    /** What only the top of a signature spells differently: void, a primitive, an unwrapped class. */
+    private @Nullable TypeMirror atTop(String name, KSDeclaration declaration, boolean nullable, Position position,
+                                       Scope scope, Mode mode) {
         if ("kotlin.Unit".equals(name) && position == Position.RETURN) {
             return KTypeMirror.NoneType.VOID;
         }
-        boolean top = position != Position.ARGUMENT;
         TypeKind primitive = PRIMITIVES.get(name);
-        if (primitive != null && top && !nullable) {
+        if (primitive != null && !nullable) {
             return new KTypeMirror.Primitive(primitive);
         }
+        if ("kotlin.Result".equals(name)) {
+            return declared(OBJECT, List.of());
+        }
+        return !mode.boxed() && isValueClass(declaration) && declaration instanceof KSClassDeclaration valueClass
+            ? underlyingOf(valueClass, position, scope) : null;
+    }
+
+    /** The types with a spelling of their own in any position, or null for an ordinary class. */
+    private @Nullable TypeMirror arrayOrFunction(String name, KSType type, Scope scope, Mode mode) {
         TypeKind primitiveArray = PRIMITIVE_ARRAYS.get(name);
         if (primitiveArray != null) {
             return new KTypeMirror.Arr(new KTypeMirror.Primitive(primitiveArray));
         }
         if ("kotlin.Array".equals(name)) {
             return new KTypeMirror.Arr(arrayComponent(type, scope, mode));
-        }
-        if ("kotlin.Result".equals(name) && top) {
-            return declared(OBJECT, List.of());
-        }
-        if (top && !mode.boxed() && isValueClass(declaration) && declaration instanceof KSClassDeclaration valueClass) {
-            TypeMirror underlying = underlyingOf(valueClass, position, scope);
-            if (underlying != null) {
-                return underlying;
-            }
         }
         Matcher function = FUNCTION.matcher(name);
         if (function.matches()) {
@@ -274,7 +287,7 @@ final class JvmTypes {
             return function("kotlin.jvm.functions.Function" + (arity + 1), type.getArguments(),
                 CONTINUATION, scope, mode);
         }
-        return declaredWithArguments(javaName(name), declaration, type.getArguments(), scope, mode);
+        return null;
     }
 
     /** {@code type} with every type alias expanded to what it names. */
@@ -382,25 +395,20 @@ final class JvmTypes {
         boolean forced = mode.parameter() && (forcesWildcard(reference) || forcesWildcard(argument));
         KSType type = reference.resolve();
         TypeMirror rendered = render(type, Position.ARGUMENT, scope, inner);
-        boolean contravariant = use == Variance.CONTRAVARIANT
-            || use == Variance.INVARIANT && declared == Variance.CONTRAVARIANT;
-        boolean covariant = !contravariant && (use == Variance.COVARIANT || declared == Variance.COVARIANT);
-        if (forced) {
-            if (contravariant) {
-                return new KTypeMirror.Wildcard(null, rendered);
-            }
-            return covariant ? new KTypeMirror.Wildcard(rendered, null) : rendered;
-        }
-        if (!inner.wildcards()) {
+        if (!forced && !inner.wildcards()) {
             return rendered;
         }
-        if (contravariant) {
-            return new KTypeMirror.Wildcard(null, rendered);
-        }
-        if (covariant && !isFinal(expandAliases(type))) {
-            return new KTypeMirror.Wildcard(rendered, null);
-        }
-        return rendered;
+        return switch (effective(use, declared)) {
+            case CONTRAVARIANT -> new KTypeMirror.Wildcard(null, rendered);
+            case COVARIANT -> forced || !isFinal(expandAliases(type))
+                ? new KTypeMirror.Wildcard(rendered, null) : rendered;
+            default -> rendered;
+        };
+    }
+
+    /** The variance written at the use when there is one, and otherwise the parameter's own. */
+    private static Variance effective(Variance use, Variance declared) {
+        return use == Variance.INVARIANT ? declared : use;
     }
 
     /**
