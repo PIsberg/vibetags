@@ -301,4 +301,21 @@ class KotlinExtentTest {
         assertEquals(3, endOfFirst(false, "val a by lazy {", "    1", "}", "fun get() = 1"));
         assertEquals(1, endOfFirst(false, "val a = 1", "@Unclosed(", "get() = 1"));
     }
+
+    @Test
+    void aSupertypeListMayBreakOnEitherSideOfItsCommas() {
+        assertEquals(5, endOfFirst(false, "class L", "    : A", "    , B {", "  val x = 1", "}", "val b = 2"));
+        assertEquals(3, endOfFirst(false, "class L : A,", "    B {", "}", "val b = 2"));
+        assertEquals(1, endOfFirst(true, "val a: Int", ", val b: Int", ")"), "the comma ends a list item");
+    }
+
+    @Test
+    void typeArgumentsMayWrap() {
+        assertEquals(2, endOfFirst(true, "val g: Map<String,", "    Int>,", "val b: Int)"));
+        assertEquals(4, endOfFirst(true, "val g: Map<", "    String,", "    Int", ">,", "val b: Int)"));
+        assertEquals(3, endOfFirst(true, "val g: Map<String", "    , Int", "    >,", "val b: Int)"));
+        assertEquals(2, endOfFirst(true, "val f: Map<(A) -> B,", "    C>,", "val b: Int)"));
+        assertEquals(2, endOfFirst(false, "val g: Map<String,", "    Int> = x", "val b = 2"));
+        assertEquals(1, endOfFirst(true, "val a: Boolean = 1 < 2,", "val b: Int,", ")"), "a comparison opens nothing");
+    }
 }

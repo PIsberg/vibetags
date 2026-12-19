@@ -30,7 +30,7 @@ final class KotlinExtent {
 
     private static final String[] CONTINUES_AT_END = {
         // Not "?" or "!": a line ending in a nullable type (Int?) or in !! is complete.
-        "=", "->", ".", "(", "[", ":", "&&", "||", "+", "-", "*", "/", "%", "?:",
+        "=", "->", ".", "(", "[", ":", "&&", "||", "+", "-", "*", "/", "%", "?:", ",", "<",
     };
     private static final String[] CONTINUES_AT_START = {
         ".", "?.", "?:", "&&", "||", "=", ":", "{", "->", "+", "-", "*", "/", "where ", "by ",
@@ -117,7 +117,7 @@ final class KotlinExtent {
         int end() {
             while (!cursor.atEnd()) {
                 char ch = cursor.current();
-                if (ch == '\n' && depth == 0 && !body && !continuesAfter(cursor.line())) {
+                if (ch == '\n' && depth == 0 && !body && !continuesAfter(cursor.line()) && !inList(cursor.line())) {
                     return lastCode;
                 }
                 if (cursor.skipNonCode()) {
@@ -137,6 +137,27 @@ final class KotlinExtent {
             return lastCode;
         }
 
+        /**
+         * Whether the line after {@code line} carries on a list this declaration has open: type
+         * arguments, or the supertypes of one that is no item of a list itself.
+         */
+        private boolean inList(int line) {
+            String following = codeAfter(line);
+            return (following.startsWith(",") && (angles > 0 || !listItem))
+                || (following.startsWith(">") && angles > 0);
+        }
+
+        /** Whether a {@code <} at the cursor follows a name, as type arguments do and a comparison should not. */
+        private boolean followsName() {
+            int before = cursor.position() - 1;
+            return before >= 0 && (Character.isJavaIdentifierPart(text.charAt(before)) || text.charAt(before) == '`');
+        }
+
+        /** Whether the {@code >} at the cursor is the head of a function type's arrow. */
+        private boolean isArrowHead() {
+            return cursor.position() > 0 && text.charAt(cursor.position() - 1) == '-';
+        }
+
         /** Counts a closing bracket; true when it matches none the declaration opened. */
         private boolean closesEnclosingScope(char ch) {
             return ")]}".indexOf(ch) >= 0 && --depth < 0;
@@ -150,9 +171,11 @@ final class KotlinExtent {
                     body |= depth == 0;
                     depth++;
                 }
-                case '<' -> angles++;
+                case '<' -> {
+                    angles += followsName() ? 1 : 0;
+                }
                 case '>' -> {
-                    angles = Math.max(0, angles - 1);
+                    angles = Math.max(0, angles - (isArrowHead() ? 0 : 1));
                 }
                 default -> { }
             }
@@ -175,13 +198,19 @@ final class KotlinExtent {
         if (accessorFollows(line)) {
             return true;
         }
+        String following = codeAfter(line);
+        return Arrays.stream(CONTINUES_AT_START).anyMatch(following::startsWith);
+    }
+
+    /** The first line after {@code line} that has code, or empty. */
+    private String codeAfter(int line) {
         for (int next = line + 1; next <= lineCount(); next++) {
             String following = code(next);
             if (!following.isEmpty()) {
-                return Arrays.stream(CONTINUES_AT_START).anyMatch(following::startsWith);
+                return following;
             }
         }
-        return false;
+        return "";
     }
 
     /** Whether the first code after {@code line} is a property accessor, annotated or not. */

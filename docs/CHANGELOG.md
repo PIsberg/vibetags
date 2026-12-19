@@ -84,6 +84,9 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   mangles the name of such a member (`load-d1pmJ48`), so it has no Java stub. doctor did not say so for
   a kapt build, and the KSP front end wrote a path kapt never would; it now leaves the member out with
   the same warning as for any other value class. Put the guardrail on the class or add `@JvmName`.
+- **A KSP lock range covers wrapped lists (#1327, #1328).** The range of a class ended at a line break
+  around a comma in its supertypes, before the class body, and the range of a constructor property
+  ended at the first line of type arguments that wrap.
 
 ## [1.5.0] - 2026-12-01
 
