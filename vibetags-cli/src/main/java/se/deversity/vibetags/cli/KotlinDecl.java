@@ -1,0 +1,167 @@
+package se.deversity.vibetags.cli;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/** A declaration: its file, the body it sits in, what was written before it, and where it starts. */
+record KotlinDecl(KotlinFile file, Scope scope, List<Ann> annotations, Set<String> modifiers, int offset) {
+
+    static final String EXPOSE_BOXED = "JvmExposeBoxed";
+    static final String JVM_NAME = "JvmName";
+
+    /** Words that may sit between a declaration's annotations and its keyword. */
+    static final Set<String> MODIFIERS = Set.of(
+        "public", "private", "protected", "internal", "override", "open", "final", "abstract",
+        "suspend", "inline", "operator", "infix", "tailrec", "external", "actual", "expect",
+        "value", "data", "enum", "sealed", "annotation", "companion", "inner", "const", "lateinit",
+        "noinline", "crossinline", "vararg");
+
+    private static final String DOCS = "docs/JVM-LANGUAGES.md, Kotlin";
+
+    /** An annotation as written: optional use-site target, optional qualifier, simple name. */
+    record Ann(String written) {
+
+        /** The annotation whose {@code @} is at {@code at}. */
+        static Ann at(String code, int at) {
+            return new Ann(code.substring(at + 1, KotlinText.nameEnd(code, at + 1)));
+        }
+
+        private String withoutTarget() {
+            return written.substring(written.indexOf(':') + 1);
+        }
+
+        String simpleName() {
+            String name = withoutTarget();
+            return name.substring(name.lastIndexOf('.') + 1);
+        }
+
+        String qualifier() {
+            String name = withoutTarget();
+            int dot = name.lastIndexOf('.');
+            return dot < 0 ? "" : name.substring(0, dot);
+        }
+
+        String useSiteTarget() {
+            int colon = written.indexOf(':');
+            return colon < 0 ? "" : written.substring(0, colon);
+        }
+    }
+
+    /**
+     * The kind of body a declaration sits directly in. {@code LOCAL} is an anonymous object, an enum
+     * entry's body or a local class; {@code OTHER} is a function body, a lambda or anything else whose
+     * declarations are not reported.
+     */
+    enum Body { TOP, CLASS, INTERFACE, VALUE_CLASS, LOCAL, OTHER }
+
+    /**
+     * One body on the scope stack: its kind, the name of the class that opened it, whether that
+     * class carries {@code @JvmExposeBoxed}, and whether it is an enum.
+     */
+    record Scope(Body body, String name, boolean exposed, boolean enumClass) {
+
+        /** Whether the body is a class that can declare constructors of its own. */
+        boolean constructs() {
+            return !enumClass && (body == Body.CLASS || body == Body.VALUE_CLASS || body == Body.LOCAL);
+        }
+    }
+
+    /** Whether an annotation with this simple name and use-site target ("" for none) is present. */
+    boolean annotated(String simpleName, String target) {
+        return annotations.stream()
+            .anyMatch(a -> simpleName.equals(a.simpleName()) && target.equals(a.useSiteTarget()));
+    }
+
+    /** {@code -Xjvm-expose-boxed} on the module, or {@code @JvmExposeBoxed} on the enclosing class. */
+    boolean exposedByContext() {
+        return file.source().exposeBoxedModule() || scope.exposed();
+    }
+
+    /**
+     * What keeps this member out of a boxed variant, or empty. The compiler: "'@JvmExposeBoxed'
+     * cannot expose functions which are open or abstract, or member of an interface"; suspend
+     * functions were measured unexposed too (#692).
+     */
+    String unexposable() {
+        if (modifiers.contains("suspend")) {
+            return "a suspend function";
+        }
+        if (scope.body() == Body.INTERFACE) {
+            return "an interface member";
+        }
+        if (modifiers.contains("open")) {
+            return "open";
+        }
+        return modifiers.contains("abstract") ? "abstract" : "";
+    }
+
+    /** Open, abstract, override and interface members cannot take {@code @JvmName}. */
+    boolean overridable() {
+        return scope.body() == Body.INTERFACE || modifiers.contains("open")
+            || modifiers.contains("abstract") || modifiers.contains("override");
+    }
+
+    /** {@code @JvmName} or {@code @JvmExposeBoxed} on the function itself, which keeps it in the stub. */
+    boolean keepsItsFunction() {
+        return annotated(EXPOSE_BOXED, "") || annotations.stream()
+            .anyMatch(a -> JVM_NAME.equals(a.simpleName()) && !"file".equals(a.useSiteTarget()));
+    }
+
+    /** The line doctor prints: where the declaration is, which guardrails it loses, and why. */
+    String finding(List<String> lost, String what, String why) {
+        return file.source().name() + ":" + KotlinText.lineOf(file.code(), offset) + " "
+            + String.join(", ", lost) + " on " + what + ": " + why + ", or see " + DOCS;
+    }
+
+    /** A parameter as written: annotations, modifiers, {@code val}/{@code var} or empty, name and type. */
+    record Param(List<Ann> annotations, Set<String> modifiers, String keyword, String name,
+                         String type, int keywordOffset) {
+
+        /** The parameters written between the parentheses at {@code open} and {@code close}. */
+        static List<Param> list(String code, int open, int close) {
+            return KotlinText.splitTopLevel(code, open + 1, close).stream()
+                .flatMap(span -> parse(code, span).stream())
+                .toList();
+        }
+
+        /**
+         * The parameter within {@code span} of {@code code}: its annotations, modifiers, optional
+         * {@code val}/{@code var}, name and type text, or empty when it has no {@code name: Type}.
+         */
+        private static Optional<Param> parse(String code, int[] span) {
+            List<Ann> annotations = new ArrayList<>();
+            Set<String> modifiers = new HashSet<>();
+            int i = KotlinText.skipWhitespace(code, span[0]);
+            String word = "";
+            while (i < span[1]) {
+                if (code.charAt(i) == '@') {
+                    annotations.add(new Ann(code.substring(i + 1, Math.min(span[1], KotlinText.nameEnd(code, i + 1)))));
+                    i = KotlinText.skipWhitespace(code, KotlinText.annotationEnd(code, i + 1));
+                    continue;
+                }
+                word = KotlinText.wordAt(code, i);
+                if (!MODIFIERS.contains(word)) {
+                    break;
+                }
+                modifiers.add(word);
+                i = KotlinText.skipWhitespace(code, i + word.length());
+            }
+            String keyword = "val".equals(word) || "var".equals(word) ? word : "";
+            int keywordOffset = i;
+            if (!keyword.isEmpty()) {
+                i = KotlinText.skipWhitespace(code, i + keyword.length());
+                word = KotlinText.wordAt(code, i);
+            }
+            int colon = KotlinText.skipWhitespace(code, i + word.length());
+            if (word.isEmpty() || colon >= span[1] || code.charAt(colon) != ':') {
+                return Optional.empty();
+            }
+            String type = code.substring(colon + 1, span[1]).split("=", 2)[0];
+            return Optional.of(new Param(List.copyOf(annotations), Set.copyOf(modifiers), keyword, word, type,
+                keywordOffset));
+        }
+    }
+}
