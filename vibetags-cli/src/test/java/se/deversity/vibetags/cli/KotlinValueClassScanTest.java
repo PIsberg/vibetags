@@ -497,4 +497,11 @@ class KotlinValueClassScanTest {
         assertEquals(List.of(), lost("@[JvmName(\"f\") AILocked] fun f(id: Id) {}"));
         assertEquals(List.of(), lost("@[AILocked"));
     }
+
+    @Test
+    void aComparisonInADefaultValueDoesNotHideTheNextParameter() {
+        assertEquals(List.of("2 @AILocked on fun f"), lost("@AILocked fun f(a: Boolean = 1 < 2, id: Id) {}"));
+        assertEquals(List.of("2 @AILocked on fun f"), lost("@AILocked fun f(a: Any = g<A, B>(1), id: Id) {}"));
+        assertEquals(List.of(), lost("@AILocked fun f(a: Any = g<A, Id>(1), b: Boolean = 2 > 1) {}"));
+    }
 }

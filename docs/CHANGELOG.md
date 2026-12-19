@@ -95,6 +95,8 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   was reported as a build without the annotations, with exit code 1.
 - **Kotlin's bracketed annotation list is read (#1318).** doctor did not see the guardrails in
   `@[AILocked AIAudit]` or `@get:[...]`, and a KSP lock range did not start at such a line.
+- **doctor reads the parameters after a comparison in a default value (#1320).** In
+  `f(a: Boolean = 1 < 2, id: Id)` the `<` hid `id`, so a guardrail kapt drops was not reported.
 
 ## [1.5.0] - 2026-12-01
 

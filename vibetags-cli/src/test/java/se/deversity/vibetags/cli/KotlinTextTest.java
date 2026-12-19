@@ -102,6 +102,14 @@ class KotlinTextTest {
     }
 
     @Test
+    void splitTopLevelReadsAnAngleBracketInADefaultAsAComparison() {
+        String code = "a: B = 1 < 2, b: M<K, V> = x >= (y > z), c: C";
+        List<String> parts = KotlinText.splitTopLevel(code, 0, code.length()).stream()
+            .map(span -> code.substring(span[0], span[1])).toList();
+        assertEquals(List.of("a: B = 1 < 2", " b: M<K, V> = x >= (y > z)", " c: C"), parts);
+    }
+
+    @Test
     void linesAreCountedFromOne() {
         assertEquals(1, KotlinText.lineOf("a\nb\n", 0));
         assertEquals(1, KotlinText.lineOf("a\nb\n", 1));
