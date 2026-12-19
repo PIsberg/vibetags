@@ -53,10 +53,12 @@ final class BuildWiring {
         BuildFile build = BuildFile.of(buildFile, text);
         boolean processor = build.wiresProcessor();
         boolean annotations = build.hasAnnotations();
-        out.println("processor wired: " + (!processor ? "NO — not found in " + buildFile
-            : build.names(BuildFile.KSP) ? "yes (vibetags-ksp)" : "yes"));
-        out.println("annotations dep: " + (!annotations ? "NO — not found in " + buildFile
-            : build.names(BuildFile.ANNOTATIONS) ? "yes" : "yes (through the vibetags-processor dependency)"));
+        out.println("processor wired: " + (processor
+            ? build.names(BuildFile.KSP) ? "yes (vibetags-ksp)" : "yes"
+            : "NO — not found in " + buildFile));
+        out.println("annotations dep: " + (annotations
+            ? build.names(BuildFile.ANNOTATIONS) ? "yes" : "yes (through the vibetags-processor dependency)"
+            : "NO — not found in " + buildFile));
         if (!processor) {
             problems.add("neither vibetags-processor nor vibetags-ksp is in " + buildFile
                 + " — nothing regenerates the guardrail files (see the README install snippet)");
