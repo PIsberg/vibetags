@@ -1,0 +1,221 @@
+package se.deversity.vibetags.cli;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+/**
+ * What doctor says about the build: which modules a reactor lists, which of them need the processor
+ * and the annotations, and what is missing where. Only the wiring lines and findings are compared;
+ * {@link DoctorCommandTest} covers the healthy shapes measured on real projects.
+ */
+class BuildWiringTest {
+
+    private static final String PROCESSOR = "<dependency><groupId>se.deversity.vibetags</groupId>"
+        + "<artifactId>vibetags-processor</artifactId></dependency>";
+    private static final String ANNOTATIONS = "<dependency><groupId>se.deversity.vibetags</groupId>"
+        + "<artifactId>vibetags-annotations</artifactId></dependency>";
+    private static final String NOTHING_WIRED = " — nothing regenerates the guardrail files (see the README install snippet)";
+
+    @TempDir
+    Path dir;
+
+    /** Doctor's lines about wiring, in order: the summary rows, then each finding without its bullet. */
+    private List<String> wiring() {
+        ByteArrayOutputStream stdout = new ByteArrayOutputStream();
+        PrintStream stream = new PrintStream(stdout, true, StandardCharsets.UTF_8);
+        new DoctorCommand(stream, dir, List.of()).run();
+        return stdout.toString(StandardCharsets.UTF_8).lines()
+            .filter(l -> l.startsWith("processor wired:") || l.startsWith("annotations dep:") || l.startsWith("reactor:")
+                || l.startsWith("modules:") || l.startsWith("  - module ") || l.contains("vibetags-processor nor")
+                || l.startsWith("  - vibetags-annotations") || l.startsWith("  - could not read"))
+            .map(l -> l.startsWith("  - ") ? l.substring(4) : l.replaceAll(": +", ": "))
+            .toList();
+    }
+
+    private void write(String path, String text) throws Exception {
+        Path file = dir.resolve(path);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, text);
+    }
+
+    private void usesAnnotations(String module) throws Exception {
+        write(module + "/src/main/java/A.java", "import se.deversity.vibetags.annotations.AILocked;\nclass A {}\n");
+    }
+
+    private static String pom(String... parts) {
+        return "<project>" + String.join("\n", parts) + "</project>";
+    }
+
+    private static String modules(String... names) {
+        return "<modules><module>" + String.join("</module><module>", names) + "</module></modules>";
+    }
+
+    // One build file.
+
+    @Test
+    void aSingleBuildFileIsReadForBothArtifacts() throws Exception {
+        write("pom.xml", pom());
+        assertEquals(List.of("processor wired: NO — not found in pom.xml", "annotations dep: NO — not found in pom.xml",
+            "neither vibetags-processor nor vibetags-ksp is in pom.xml" + NOTHING_WIRED,
+            "vibetags-annotations is not in pom.xml — the @AI* annotations will not compile"), wiring());
+
+        write("pom.xml", pom(PROCESSOR));
+        assertEquals(List.of("processor wired: yes",
+            "annotations dep: yes (through the vibetags-processor dependency)"), wiring());
+
+        write("pom.xml", pom(PROCESSOR, ANNOTATIONS));
+        assertEquals(List.of("processor wired: yes", "annotations dep: yes"), wiring());
+    }
+
+    @Test
+    void aKspBuildIsWiredThroughVibetagsKsp() throws Exception {
+        write("build.gradle.kts", "dependencies { ksp(\"se.deversity.vibetags:vibetags-ksp:1\") }");
+        assertEquals(List.of("processor wired: yes (vibetags-ksp)", "annotations dep: NO — not found in build.gradle.kts",
+            "vibetags-annotations is not in build.gradle.kts — the @AI* annotations will not compile"), wiring());
+    }
+
+    @Test
+    void anUnreadableBuildFileIsOneFinding() throws Exception {
+        Files.write(dir.resolve("pom.xml"), new byte[]{(byte) 0xC3, (byte) 0x28});
+        assertEquals(List.of("processor wired: unknown — could not read pom.xml",
+            "annotations dep: unknown — could not read pom.xml",
+            "could not read pom.xml (permissions? not UTF-8?) — doctor cannot verify the build wiring"), wiring());
+    }
+
+    // A Maven reactor.
+
+    @Test
+    void modulesInheritWhatTheRootWires() throws Exception {
+        write("pom.xml", pom(modules("core", "cli"), PROCESSOR));
+        write("core/pom.xml", pom());
+        usesAnnotations("core");
+        usesAnnotations("cli");   // no build file of its own
+        assertEquals(List.of("reactor: 2 module(s) listed in pom.xml", "modules: 2 use the annotations, all wired"),
+            wiring());
+    }
+
+    @Test
+    void whatEachModuleMissesIsNamed() throws Exception {
+        write("pom.xml", pom(modules("a", "b", "c", "d", "e"),
+            "<dependencyManagement>" + PROCESSOR + ANNOTATIONS + "</dependencyManagement>"));
+        write("a/pom.xml", pom(PROCESSOR));
+        write("b/pom.xml", pom(ANNOTATIONS));
+        write("c/pom.xml", pom("<build><annotationProcessorPaths>" + PROCESSOR + "</annotationProcessorPaths></build>"));
+        write("d/pom.xml", pom("<!-- " + PROCESSOR + " -->"));
+        write("e/pom.xml", pom());
+        for (String module : new String[]{"a", "b", "c", "d"}) {
+            usesAnnotations(module);
+        }
+        assertEquals(List.of("reactor: 5 module(s) listed in pom.xml", "modules: 4 use the annotations, 3 not wired",
+            "module b: neither vibetags-processor nor vibetags-ksp is in b/pom.xml or the root pom.xml — nothing "
+                + "regenerates its guardrails",
+            "module c: vibetags-annotations is not in c/pom.xml — its @AI* annotations will not compile",
+            "module d: neither vibetags-processor nor vibetags-ksp is in d/pom.xml or the root pom.xml — nothing "
+                + "regenerates its guardrails",
+            "module d: vibetags-annotations is not in d/pom.xml — its @AI* annotations will not compile"), wiring());
+    }
+
+    @Test
+    void annotationsInTheRootReachEveryModule() throws Exception {
+        write("pom.xml", pom(modules("a"), ANNOTATIONS));
+        usesAnnotations("a");
+        assertEquals(List.of("reactor: 1 module(s) listed in pom.xml", "modules: 1 use the annotations, 1 not wired",
+            "module a: neither vibetags-processor nor vibetags-ksp is in a/pom.xml or the root pom.xml — nothing "
+                + "regenerates its guardrails"), wiring());
+    }
+
+    @Test
+    void aReactorThatUsesNoAnnotationsNeedsOnlyAProcessorSomewhere() throws Exception {
+        write("pom.xml", pom(modules("a", "b")));
+        write("a/src/main/java/A.java", "class A {}\n");
+        assertEquals(List.of("reactor: 2 module(s) listed in pom.xml", "modules: none imports the annotations",
+            "neither vibetags-processor nor vibetags-ksp is wired in pom.xml or any module" + NOTHING_WIRED), wiring());
+
+        write("b/pom.xml", pom(PROCESSOR));
+        assertEquals(List.of("reactor: 2 module(s) listed in pom.xml", "modules: none imports the annotations"),
+            wiring());
+    }
+
+    @Test
+    void mavenModulesAreFollowedIntoNestedAggregators() throws Exception {
+        write("pom.xml", pom(modules(" core ", "tools/pom.xml", "core"), "<!-- " + modules("gone") + " -->",
+            "<profiles><profile>" + modules("extra") + "</profile></profiles>", PROCESSOR));
+        write("tools/pom.xml", pom(modules("cli", "../core")));
+        usesAnnotations("tools/cli");
+        usesAnnotations("extra");
+        // core, tools, tools/cli, tools/../core and extra; not the commented-out one, nor core twice.
+        assertEquals(List.of("reactor: 5 module(s) listed in pom.xml", "modules: 2 use the annotations, all wired"),
+            wiring());
+    }
+
+    @Test
+    void aModuleThatListsItselfDoesNotLoop() throws Exception {
+        write("pom.xml", pom(modules("."), PROCESSOR));
+        assertEquals("modules: none imports the annotations", wiring().get(1));
+    }
+
+    @Test
+    void javaKotlinAndGroovySourcesAnywhereUnderSrcCount() throws Exception {
+        write("pom.xml", pom(modules("j", "k", "g", "t"), PROCESSOR));
+        usesAnnotations("j");
+        write("k/src/test/kotlin/A.kt", "import se.deversity.vibetags.annotations.AILocked\n");
+        write("g/src/main/groovy/A.groovy", "import se.deversity.vibetags.annotations.AILocked\n");
+        write("t/src/main/resources/notes.txt", "se.deversity.vibetags.annotations\n");
+        assertEquals("modules: 3 use the annotations, all wired", wiring().get(1));
+    }
+
+    // A Gradle reactor.
+
+    private static final String COMPILE_ONLY =
+        "dependencies {\n    compileOnly(\"se.deversity.vibetags:vibetags-processor:1\")\n}\n";
+
+    @Test
+    void gradleProjectPathsAreDirectories_andTheKotlinSettingsFileWins() throws Exception {
+        write("settings.gradle.kts", "// include(\":gone\")\ninclude(\":core\", \":tools:cli\", \"core\", \":\")\n"
+            + "  include(\":last\") // include(\":gone\")\n");
+        write("settings.gradle", "include 'other'\n");
+        write("build.gradle.kts", COMPILE_ONLY);
+        usesAnnotations("core");
+        usesAnnotations("tools/cli");
+        usesAnnotations("other");
+        assertEquals(List.of("reactor: 3 module(s) listed in the Gradle settings file",
+            "modules: 2 use the annotations, all wired"), wiring());
+    }
+
+    @Test
+    void whatEachGradleModuleMissesIsNamed() throws Exception {
+        write("settings.gradle", "include 'a', 'b', 'c'\n");
+        write("build.gradle", "// vibetags-processor\n");
+        write("a/build.gradle.kts", "// vibetags-processor\n");
+        write("b/build.gradle", "dependencies { annotationProcessor 'se.deversity.vibetags:vibetags-processor:1' }\n");
+        for (String module : new String[]{"a", "b", "c"}) {
+            usesAnnotations(module);
+        }
+        assertEquals(List.of("reactor: 3 module(s) listed in the Gradle settings file",
+            "modules: 3 use the annotations, 3 not wired",
+            "module a: neither vibetags-processor nor vibetags-ksp is in a/build.gradle.kts or the root build.gradle — "
+                + "nothing regenerates its guardrails",
+            "module a: vibetags-annotations is not in a/build.gradle.kts — its @AI* annotations will not compile",
+            "module b: vibetags-annotations is not in b/build.gradle — its @AI* annotations will not compile",
+            "module c: neither vibetags-processor nor vibetags-ksp is in c/build.gradle or the root build.gradle — "
+                + "nothing regenerates its guardrails",
+            "module c: vibetags-annotations is not in c/build.gradle — its @AI* annotations will not compile"), wiring());
+    }
+
+    @Test
+    void aSettingsFileThatIncludesNothingLeavesOneBuildFile() throws Exception {
+        write("settings.gradle.kts", "rootProject.name = \"x\"\n");
+        write("build.gradle.kts", COMPILE_ONLY);
+        assertEquals(List.of("processor wired: yes",
+            "annotations dep: yes (through the vibetags-processor dependency)"), wiring());
+    }
+}
