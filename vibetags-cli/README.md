@@ -385,6 +385,8 @@ java -cp target/classes:../vibetags/target/classes:../vibetags-annotations/targe
 | `InitCommand` | `init --list` and `init --platforms`. |
 | `DoctorCommand` | All `doctor` checks. |
 | `BuildWiring` | The wiring check: the processor and the annotations in one build file, or module by module in a reactor. |
+| `BuildModules` | Finds that reactor's modules, and what each one's build file and Maven parents wire. |
+| `BuildFile`, `MavenPom`, `GradleBuild` | Read one build file as text. |
 | `ContextWeight` | The `doctor --context` report. |
 | `KotlinValueClassScan` | Finds guardrails on declarations a value class mangles; decides which names are value classes. |
 | `KotlinDeclarationWalk` | Walks one Kotlin file for that scan: which declarations carry a guardrail, and which body each sits in. |
@@ -396,7 +398,7 @@ java -cp target/classes:../vibetags/target/classes:../vibetags-annotations/targe
 
 Tests live in `src/test/java`: `InitCommandTest`, `DoctorCommandTest` (which also covers
 `--context` and the Kotlin scan as doctor prints it), `KotlinValueClassScanTest` and
-`KotlinTextTest` for that scan on its own, `JvmInlineClassesTest` for `--classpath`, `BuildWiringTest`, `ContextWeightTest` and
+`KotlinTextTest` for that scan on its own, `JvmInlineClassesTest` for `--classpath`, `BuildWiringTest`, `BuildFileTest`, `ContextWeightTest` and
 `InitCommandOutputTest` for the exact lines each prints, `MainTest` for argument parsing and usage errors, and
 `OnboardingLifecycleTest`, which runs init, a real compile through the processor, then doctor.
 
