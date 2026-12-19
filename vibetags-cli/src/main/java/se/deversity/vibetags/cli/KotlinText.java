@@ -62,13 +62,16 @@ final class KotlinText {
         return i;
     }
 
-    /** A raw string; an unterminated one runs to the end of the text. */
+    /** A raw string, which ends at the last three quotes of a run; an unterminated one runs to the end of the text. */
     private static int blankRawString(String text, int start, StringBuilder sb) {
         int from = start + RAW_QUOTE.length();
         int end = text.indexOf(RAW_QUOTE, from);
         sb.append(RAW_QUOTE);
         if (end < 0) {
             return blank(text, from, text.length(), sb);
+        }
+        while (startsWith(text, end + RAW_QUOTE.length(), '"')) {
+            end++; // the string ends with a quote of its own
         }
         blank(text, from, end, sb);
         sb.append(RAW_QUOTE);

@@ -504,4 +504,10 @@ class KotlinValueClassScanTest {
         assertEquals(List.of("2 @AILocked on fun f"), lost("@AILocked fun f(a: Any = g<A, B>(1), id: Id) {}"));
         assertEquals(List.of(), lost("@AILocked fun f(a: Any = g<A, Id>(1), b: Boolean = 2 > 1) {}"));
     }
+
+    @Test
+    void aRawStringThatEndsInAQuoteHidesNothingAfterIt() {
+        assertEquals(List.of("2 @AILocked on fun f"),
+            lost("@AILocked fun f(s: String = \"\"\"x\"\"\"\", id: Id) {}"));
+    }
 }

@@ -34,6 +34,9 @@ class KotlinTextTest {
         blanked("\"    \"x", "\"a\\\"b\"x");
         blanked("\"\"\"   \n \"\"\"x", "\"\"\"a\"b\n}\"\"\"x");
         blanked("\"\" x", "\"\" x");
+        blanked("\"\"\"  \"\"\"y", "\"\"\"x\"\"\"\"y");   // a raw string ends at the last three quotes
+        blanked("\"\"\"   \"\"\"y", "\"\"\"x\"\"\"\"\"y");
+        blanked("\"\"\"\"\"\"y", "\"\"\"\"\"\"y");
     }
 
     @Test

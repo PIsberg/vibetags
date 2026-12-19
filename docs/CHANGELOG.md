@@ -97,6 +97,8 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   `@[AILocked AIAudit]` or `@get:[...]`, and a KSP lock range did not start at such a line.
 - **doctor reads the parameters after a comparison in a default value (#1320).** In
   `f(a: Boolean = 1 < 2, id: Id)` the `<` hid `id`, so a guardrail kapt drops was not reported.
+- **doctor reads on after a raw string that ends in a quote (#1319).** The fourth quote of
+  `"""x""""` was taken for the start of a new string, which hid the rest of the line.
 
 ## [1.5.0] - 2026-12-01
 
