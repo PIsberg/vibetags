@@ -67,7 +67,7 @@ final class StubContext {
      * {@code DefaultImpls}, whose type is {@code self}, and {@code $this$name} for an extension.
      */
     void addReceivers(KExecutableElement method, @Nullable TypeMirror self, @Nullable KSTypeReference receiver,
-                      String name, JvmTypes.Scope scope, StubOwner.Spelling spelling) {
+                      String name, TypeScope scope, StubOwner.Spelling spelling) {
         if (self != null) {
             method.addParameter(new KVariableElement(ElementKind.PARAMETER, "$this", Set.of(), self));
         }
@@ -77,7 +77,7 @@ final class StubContext {
         }
     }
 
-    TypeMirror parameterType(KSTypeReference type, JvmTypes.Scope scope, StubOwner.Spelling spelling) {
+    TypeMirror parameterType(KSTypeReference type, TypeScope scope, StubOwner.Spelling spelling) {
         return types.render(type, JvmTypes.Position.PARAMETER, scope, spelling.suppressWildcards(), spelling.boxed());
     }
 }

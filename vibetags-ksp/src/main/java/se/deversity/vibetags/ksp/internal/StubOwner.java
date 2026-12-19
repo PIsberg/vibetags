@@ -9,14 +9,14 @@ import org.jspecify.annotations.Nullable;
  * @param suppressWildcards the value of the nearest enclosing class's {@code @JvmSuppressWildcards}, or
  *                          null without one; false is not the same, it asks for every wildcard
  */
-record StubOwner(KTypeElement type, JvmTypes.Scope scope, Kind kind, @Nullable KTypeElement outer,
+record StubOwner(KTypeElement type, TypeScope scope, Kind kind, @Nullable KTypeElement outer,
                  boolean valueClass, @Nullable Boolean suppressWildcards, boolean exposeBoxed) {
 
     enum Kind { FACADE, CLASS, INTERFACE, OBJECT, COMPANION }
 
     /** A file facade, whose members all belong to no class and so have nothing in force. */
     static StubOwner facade(KTypeElement type) {
-        return new StubOwner(type, JvmTypes.Scope.empty(), Kind.FACADE, null, false, null, false);
+        return new StubOwner(type, TypeScope.empty(), Kind.FACADE, null, false, null, false);
     }
 
     boolean isStaticContext() {
@@ -30,7 +30,7 @@ record StubOwner(KTypeElement type, JvmTypes.Scope scope, Kind kind, @Nullable K
 
     /** How the parameter types of {@code member} are spelled, {@code boxed} for an exposed variant. */
     Spelling spelling(KSDeclaration member, boolean boxed) {
-        Boolean own = JvmTypes.suppression(member);
+        Boolean own = JvmAnnotations.suppression(member);
         return new Spelling(own != null ? own : suppressWildcards, boxed);
     }
 

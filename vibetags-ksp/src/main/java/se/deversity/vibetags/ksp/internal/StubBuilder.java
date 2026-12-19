@@ -104,7 +104,7 @@ final class StubBuilder {
         StubOwner facade = null;
         for (KSDeclaration declaration : KspGuardrailProcessor.list(file.getDeclarations().iterator())) {
             if (declaration instanceof KSClassDeclaration cls) {
-                roots.add(buildClass(cls, pkg, source, JvmTypes.Scope.empty(), null));
+                roots.add(buildClass(cls, pkg, source, TypeScope.empty(), null));
             } else if (declaration instanceof KSFunctionDeclaration || declaration instanceof KSPropertyDeclaration) {
                 if (facade == null) {
                     facade = StubOwner.facade(facade(declaration, pkg, file, source));
@@ -130,17 +130,17 @@ final class StubBuilder {
         return facade;
     }
 
-    private KTypeElement buildClass(KSClassDeclaration cls, KElement parent, Path source, JvmTypes.Scope outerScope,
+    private KTypeElement buildClass(KSClassDeclaration cls, KElement parent, Path source, TypeScope outerScope,
                                     @Nullable Boolean outerSuppressWildcards) {
         KTypeElement type = declare(cls, parent, source);
         // TYPE covers annotation types too, which is how Java reads it.
         context.annotations.place(cls, type, ElementType.TYPE);
         Map<String, KTypeParameterElement> parameters = StubContext.typeParameters(cls.getTypeParameters(), type);
         parameters.values().forEach(type::addTypeParameter);
-        JvmTypes.Scope scope = new JvmTypes.Scope(parameters, outerScope);
+        TypeScope scope = new TypeScope(parameters, outerScope);
         supertypes.record(cls, type, scope);
 
-        Boolean suppressed = JvmTypes.suppression(cls);
+        Boolean suppressed = JvmAnnotations.suppression(cls);
         buildMembers(cls, source, new StubOwner(type, scope, ownerKind(cls),
             parent instanceof KTypeElement outer ? outer : null, ValueClasses.isValueClass(cls),
             suppressed != null ? suppressed : outerSuppressWildcards,

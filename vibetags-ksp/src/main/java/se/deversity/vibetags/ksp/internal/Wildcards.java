@@ -44,4 +44,23 @@ enum Wildcards {
     boolean omitted() {
         return this == RESULT || this == NEVER;
     }
+
+    /**
+     * The wildcard of an argument of {@code type}, written with {@code use} for a parameter declared
+     * {@code declared}; invariant for none.
+     */
+    Variance of(Variance use, Variance declared, KotlinTypes.Expanded type) {
+        if (declared == Variance.INVARIANT) {
+            return use;
+        }
+        if (omitted()) {
+            return Variance.INVARIANT;
+        }
+        Variance effective = KotlinTypes.effective(declared, use);
+        if (this == ALWAYS || effective != declared) {
+            return effective;
+        }
+        boolean useful = declared == Variance.COVARIANT ? KotlinTypes.hasSubtypes(type) : !KotlinTypes.isAny(type);
+        return useful ? declared : Variance.INVARIANT;
+    }
 }

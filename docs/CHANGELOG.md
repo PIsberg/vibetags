@@ -59,6 +59,10 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   groovyc drops, `ProjectSources` decides which files are the project's own, and `GuardrailTargets`
   reads what each annotation can sit on. The report is identical on 15,000 generated projects, and
   `GroovyFieldScanTest` covers the Groovy check on its own.
+- **The KSP type renderer only renders.** `JvmTypes` also held the table of Java names (`KotlinNames`),
+  the lookups of the `kotlin.jvm` wildcard annotations (`JvmAnnotations`), the type parameters in scope
+  (`TypeScope`) and the rule for an argument's wildcard, now in `Wildcards` with the others. The stub
+  model is identical on 60 generated Kotlin files with 17,799 methods.
 
 ### Fixed
 

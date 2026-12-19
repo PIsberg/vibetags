@@ -63,7 +63,7 @@ final class JvmNames {
         Iterator<KSAnnotation> it = function.getAnnotations().iterator();
         while (it.hasNext()) {
             KSAnnotation annotation = it.next();
-            if (EXPOSE_BOXED.equals(JvmTypes.annotationName(annotation))) {
+            if (EXPOSE_BOXED.equals(JvmAnnotations.annotationName(annotation))) {
                 for (KSValueArgument argument : annotation.getArguments()) {
                     if (argument.getValue() instanceof String given && !given.isEmpty()) {
                         return unmangled(given);

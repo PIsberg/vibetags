@@ -26,14 +26,14 @@ final class KotlinTypes {
     }
 
     /** A type that is no alias, the scope its arguments are read in, and whether any step was nullable. */
-    record Expanded(KSType type, JvmTypes.Scope scope, boolean nullable) {
+    record Expanded(KSType type, TypeScope scope, boolean nullable) {
 
         KSDeclaration declaration() {
             return type.getDeclaration();
         }
 
         String name() {
-            return JvmTypes.qualifiedName(declaration());
+            return KotlinNames.qualifiedName(declaration());
         }
 
         List<KSTypeArgument> arguments() {
@@ -46,11 +46,11 @@ final class KotlinTypes {
      * what it stands for there, in the scope that was written in.
      */
     record Argument(Variance variance, @Nullable KSTypeReference type, @Nullable KSTypeArgument written,
-                    JvmTypes.Scope scope) {
+                    TypeScope scope) {
 
-        static Argument of(KSTypeArgument written, JvmTypes.Scope scope) {
+        static Argument of(KSTypeArgument written, TypeScope scope) {
             Argument argument = new Argument(written.getVariance(), written.getType(), written, scope);
-            JvmTypes.Binding binding = argument.binding();
+            TypeScope.Binding binding = argument.binding();
             while (binding != null) {
                 KSTypeArgument actual = binding.argument();
                 Variance variance = actual.getVariance() == Variance.STAR ? Variance.STAR
@@ -61,7 +61,7 @@ final class KotlinTypes {
             return argument;
         }
 
-        private JvmTypes.@Nullable Binding binding() {
+        private TypeScope.@Nullable Binding binding() {
             if (type == null || variance == Variance.STAR) {
                 return null;
             }
@@ -76,12 +76,12 @@ final class KotlinTypes {
     }
 
     /** {@code original} with every type alias replaced by what it names. */
-    static Expanded expand(KSType original, JvmTypes.Scope scope) {
+    static Expanded expand(KSType original, TypeScope scope) {
         KSType type = original;
-        JvmTypes.Scope readIn = scope;
+        TypeScope readIn = scope;
         boolean nullable = type.isMarkedNullable();
         for (int step = 0; step < MAX_STEPS && type.getDeclaration() instanceof KSTypeAlias alias; step++) {
-            readIn = JvmTypes.Scope.binding(alias.getTypeParameters(), type.getArguments(), readIn);
+            readIn = TypeScope.binding(alias.getTypeParameters(), type.getArguments(), readIn);
             type = alias.getType().resolve();
             nullable |= type.isMarkedNullable();
         }
@@ -156,13 +156,13 @@ final class KotlinTypes {
         if (constructor == null || constructor.getParameters().size() != 1) {
             return null;
         }
-        JvmTypes.Scope scope = JvmTypes.Scope.binding(cls.getTypeParameters(), type.arguments(), type.scope());
+        TypeScope scope = TypeScope.binding(cls.getTypeParameters(), type.arguments(), type.scope());
         Expanded value = erased(expand(constructor.getParameters().get(0).getType().resolve(), scope));
         Expanded deeper = underlying(value);
         if (deeper != null) {
             value = deeper;
         }
-        if (type.nullable() && (value.nullable() || JvmTypes.isPrimitive(value.name()))) {
+        if (type.nullable() && (value.nullable() || KotlinNames.primitive(value.name()) != null)) {
             return null;
         }
         return new Expanded(value.type(), value.scope(), value.nullable() || type.nullable());

@@ -238,7 +238,7 @@ final class PropertyStubs {
     }
 
     private void accessorOn(KTypeElement target, Accessor accessor, Set<Modifier> modifiers, boolean isDefault,
-                            @Nullable TypeMirror self, JvmTypes.Scope scope) {
+                            @Nullable TypeMirror self, TypeScope scope) {
         KSPropertyDeclaration property = accessor.property();
         KExecutableElement method = target.adopt(new KExecutableElement(ElementKind.METHOD, accessor.name(),
             modifiers, false, isDefault));
