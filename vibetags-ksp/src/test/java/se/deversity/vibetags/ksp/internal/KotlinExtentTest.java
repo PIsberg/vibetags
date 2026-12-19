@@ -190,6 +190,8 @@ class KotlinExtentTest {
             assertEquals(1, endOfFirst(true, "val a: Int =" + end, "1", "val b"), end);
             assertEquals(2, endOfFirst(false, "val a: Int =" + end + " =", "1", "val b"), end);
             assertEquals(2, endOfFirst(true, "val a: Map<A" + end + " B> =", "    f()" + end, "val b"), end);
+            assertEquals(2, endOfFirst(true, "val a: Map<A<B>" + end + " C> =", "    f()" + end, "val b"), end);
+            assertEquals(1, endOfFirst(true, "val a: List<A>" + end + " val b =", "    1" + end, "val c"), end);
             assertEquals(2, endOfFirst(true, "val a: A = f(1" + end, "    2)" + end, "val b"), end);
         }
         assertEquals(3, endOfFirst(true, "RED {", "  override val a = 1;", "},", "GREEN,"), "its body hides them");
