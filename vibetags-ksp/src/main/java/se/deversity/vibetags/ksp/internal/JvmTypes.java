@@ -131,7 +131,7 @@ final class JvmTypes {
         }
         TypeMirror special = position == Position.ARGUMENT ? null : atTop(type, position, mode);
         if (special == null) {
-            special = arrayOrFunction(type, mode);
+            special = arrayOrFunction(type, position, mode);
         }
         if (special != null) {
             return special;
@@ -164,14 +164,14 @@ final class JvmTypes {
     }
 
     /** The types with a spelling of their own in any position, or null for an ordinary class. */
-    private @Nullable TypeMirror arrayOrFunction(Expanded type, Mode mode) {
+    private @Nullable TypeMirror arrayOrFunction(Expanded type, Position position, Mode mode) {
         String name = type.name();
         TypeKind primitiveArray = KotlinNames.primitiveArray(name);
         if (primitiveArray != null) {
             return new KTypeMirror.Arr(new KTypeMirror.Primitive(primitiveArray));
         }
         if ("kotlin.Array".equals(name)) {
-            return new KTypeMirror.Arr(arrayComponent(type, mode));
+            return new KTypeMirror.Arr(arrayComponent(type, position, mode));
         }
         Matcher function = FUNCTION.matcher(name);
         if (function.matches()) {
@@ -184,16 +184,23 @@ final class JvmTypes {
             ? suspendFunction(JVM_FUNCTION + (Integer.parseInt(suspend.group(1)) + 1), type, mode) : null;
     }
 
-    private TypeMirror arrayComponent(Expanded array, Mode mode) {
+    private TypeMirror arrayComponent(Expanded array, Position position, Mode mode) {
         if (array.arguments().isEmpty()) {
             return declared(OBJECT, List.of());
+        }
+        Expanded erased = position == Position.ARGUMENT ? null
+            : Argument.erasedComponent(array.arguments().get(0), array.scope());
+        if (erased != null) {
+            return render(erased, Position.ARGUMENT, mode.inside(Variance.INVARIANT));
         }
         // The array's own projection leaves no wildcard: Array<out Any> is Object[], and anything can
         // be in an Array<in Dog>.
         Argument component = Argument.of(array.arguments().get(0), array.scope());
         Expanded type = component.expanded();
         return type == null || component.variance() == Variance.CONTRAVARIANT ? declared(OBJECT, List.of())
-            : render(type, Position.ARGUMENT, mode.inside(component.variance()));
+            // An array of arrays is erased at every depth, anything else only at the top.
+            : render(type, "kotlin.Array".equals(type.name()) ? position : Position.ARGUMENT,
+                mode.inside(component.variance()));
     }
 
     /** A suspend function type gains a {@code Continuation<result>} parameter and returns {@code Any?}. */

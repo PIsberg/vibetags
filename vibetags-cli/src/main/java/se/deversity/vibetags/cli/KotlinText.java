@@ -20,8 +20,8 @@ final class KotlinText {
      * The source with every comment and the inside of every string and character literal replaced
      * by spaces, newlines kept, so offsets and line numbers still match the file and nothing a
      * comment or a {@code reason = "..."} says can look like a declaration. A name in backticks keeps
-     * its quotes, and what is no identifier character in it becomes a {@code _}: {@code `a { b`} opens
-     * no body (#1347).
+     * its quotes, and what is no identifier character in it becomes a {@code _}, so a brace in a
+     * name opens no body (#1347).
      */
     static String blankCommentsAndStrings(String text) {
         StringBuilder sb = new StringBuilder(text.length());
@@ -290,7 +290,8 @@ final class KotlinText {
 
     /** Whether an identifier, in backticks or not, starts at {@code at}; false past the end. */
     static boolean startsIdentifier(String code, int at) {
-        return startsWith(code, at, '`') || at < code.length() && Character.isJavaIdentifierStart(code.charAt(at));
+        return startsWith(code, at, '`')
+            || (at < code.length() && Character.isJavaIdentifierStart(code.charAt(at)));
     }
 
     /** The 1-based line {@code offset} is on. */

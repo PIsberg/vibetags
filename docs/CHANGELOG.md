@@ -161,6 +161,12 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   reported, nor a function or property whose context parameter is the value class.
 - **doctor reads a Kotlin type past its annotations (#1350).** `id: @Foo Id` was not recognised as a value
   class; nor was an annotated receiver or return type.
+- **The KSP front end spells a generic value class with a projection as the compiler does (#1355).** A value
+  class is replaced by what it holds, and kotlinc then ignores a projection written on it: `OfIn<out Animal>`
+  is `In<? super Animal>` and `OfInv<out Animal>` is `Inv<Animal>`, where the KSP path had
+  `? extends Animal` in both. A star stands for the parameter's bound, and an `Array<T>` held by a value
+  class is an array of that bound (`Object[]`). **Migration:** the element path of a method with such a
+  parameter changes in the generated files on the next build, to the one kapt writes.
 
 ## [1.5.0] - 2026-12-01
 

@@ -43,22 +43,63 @@ final class KotlinTypes {
 
     /**
      * A type argument as it is used. The parameter of a type alias or of a value class is replaced by
-     * what it stands for there, in the scope that was written in.
+     * what it stands for there, in the scope that was written in. For a value class that is the type
+     * alone: kotlinc drops the projection written on it, so {@code OfIn<out Animal>} is
+     * {@code In<? super Animal>}, and takes a star for the parameter's bound (#1355).
      */
     record Argument(Variance variance, @Nullable KSTypeReference type, @Nullable KSTypeArgument written,
                     TypeScope scope) {
 
         static Argument of(KSTypeArgument written, TypeScope scope) {
             Argument argument = new Argument(written.getVariance(), written.getType(), written, scope);
+            Argument ofValue = null;   // the value class's parameter passed last on the way
             TypeScope.Binding binding = argument.binding();
             while (binding != null) {
                 KSTypeArgument actual = binding.argument();
-                Variance variance = actual.getVariance() == Variance.STAR ? Variance.STAR
+                if (binding.unwrapped()) {
+                    ofValue = argument;
+                }
+                if (ofValue != null && actual.getVariance() == Variance.STAR) {
+                    return ofValue.bound();
+                }
+                Variance variance = ofValue != null ? argument.variance()
                     : effective(argument.variance(), actual.getVariance());
                 argument = new Argument(variance, actual.getType(), actual, binding.scope());
                 binding = argument.binding();
             }
             return argument;
+        }
+
+        /**
+         * The component of an array a value class holds. The compiler erases it like the value's own
+         * type: with {@code OfArr<T>(val n: Array<T>)}, an {@code OfArr<Dog>} is an {@code Object[]},
+         * and an array of the bound when {@code T} has one. Null when it is no parameter of a value class.
+         */
+        static @Nullable Expanded erasedComponent(KSTypeArgument written, TypeScope scope) {
+            Argument argument = new Argument(written.getVariance(), written.getType(), written, scope);
+            TypeScope.Binding binding = argument.binding();
+            while (binding != null && !binding.unwrapped()) {
+                KSTypeArgument actual = binding.argument();
+                argument = new Argument(actual.getVariance(), actual.getType(), actual, binding.scope());
+                binding = argument.binding();
+            }
+            Expanded type = binding == null ? null : argument.expanded();
+            return type == null ? null : erased(type);
+        }
+
+        /**
+         * The bound of the type parameter this argument names, or the argument as it is when the
+         * parameter has none. A parameter the bound itself names stays free, as kotlinc leaves it:
+         * {@code OfSelf<*>} is {@code Inv<Comparable<T>>}.
+         */
+        private Argument bound() {
+            if (type != null && type.resolve().getDeclaration() instanceof KSTypeParameter parameter) {
+                Iterator<KSTypeReference> bounds = parameter.getBounds().iterator();
+                if (bounds.hasNext()) {
+                    return new Argument(variance, bounds.next(), null, TypeScope.empty());
+                }
+            }
+            return this;
         }
 
         private TypeScope.@Nullable Binding binding() {
@@ -81,7 +122,7 @@ final class KotlinTypes {
         TypeScope readIn = scope;
         boolean nullable = type.isMarkedNullable();
         for (int step = 0; step < MAX_STEPS && type.getDeclaration() instanceof KSTypeAlias alias; step++) {
-            readIn = TypeScope.binding(alias.getTypeParameters(), type.getArguments(), readIn);
+            readIn = TypeScope.ofAlias(alias.getTypeParameters(), type.getArguments(), readIn);
             type = alias.getType().resolve();
             nullable |= type.isMarkedNullable();
         }
@@ -93,12 +134,13 @@ final class KotlinTypes {
         if (declared == Variance.INVARIANT) {
             return use;
         }
-        // Kotlin reads a conflicting projection, In<out T>, as covariant.
-        return use == Variance.INVARIANT || use == declared ? declared : Variance.COVARIANT;
+        return use == Variance.STAR ? Variance.STAR : declared;   // a conflicting In<out T> does not compile
     }
 
+    /** Whether {@code type} is {@code Any}, also as the parameter of a value class with nothing else to stand for. */
     static boolean isAny(Expanded type) {
-        return "kotlin.Any".equals(type.name());
+        return "kotlin.Any".equals(type.name()) || (type.declaration() instanceof KSTypeParameter parameter
+            && type.scope().binding(parameter.getName().asString()) != null);
     }
 
     /** Whether {@code argument}, for a parameter declared {@code declared}, makes the whole type raw. */
@@ -156,7 +198,7 @@ final class KotlinTypes {
         if (constructor == null || constructor.getParameters().size() != 1) {
             return null;
         }
-        TypeScope scope = TypeScope.binding(cls.getTypeParameters(), type.arguments(), type.scope());
+        TypeScope scope = TypeScope.ofValue(cls.getTypeParameters(), type.arguments(), type.scope());
         Expanded value = erased(expand(constructor.getParameters().get(0).getType().resolve(), scope));
         Expanded deeper = underlying(value);
         if (deeper != null) {
