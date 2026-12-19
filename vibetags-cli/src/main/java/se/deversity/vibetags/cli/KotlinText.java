@@ -213,7 +213,7 @@ final class KotlinText {
             if ((inDefault ? "([{" : "(<[{").indexOf(c) >= 0) {
                 depth++;
             } else if ((inDefault ? ")]}" : ")>]}").indexOf(c) >= 0 && !isArrowHead(code, i)) {
-                depth--;
+                depth = Math.max(0, depth - 1); // the > of type arguments split in a default value
             } else if (c == '=' && depth == 0) {
                 inDefault = true;
             } else if (c == ',' && depth == 0) {
