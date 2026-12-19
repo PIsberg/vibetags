@@ -73,6 +73,10 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   generic value class, `Array<in T>`, nested generics, an enum or `Any` as a type argument, `Nothing`,
   and `@JvmSuppressWildcards` on a property or with `false`. **Migration:** such a path changes in the
   generated files on the next build. A test now compares 70 signatures with those kotlinc writes.
+- **doctor follows a Maven module's parents (#1322).** A module that inherits the processor from a pom
+  between it and the root was reported as unwired, with exit code 1. doctor now reads the `<parent>`
+  chain the way Maven resolves it: through `relativePath`, and only when the pom there has the
+  parent's `artifactId`.
 
 ## [1.5.0] - 2026-12-01
 
