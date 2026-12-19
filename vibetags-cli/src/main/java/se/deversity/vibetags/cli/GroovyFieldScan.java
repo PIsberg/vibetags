@@ -3,8 +3,6 @@ package se.deversity.vibetags.cli;
 import java.lang.annotation.ElementType;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -13,8 +11,9 @@ import java.util.regex.Pattern;
  * constructors, methods and parameters, and no fields at all
  * (<a href="https://github.com/PIsberg/vibetags/issues/494">issue #494</a>).
  *
- * <p>The scan is a line heuristic, not a parser: a {@code @AI*} annotation whose annotated
- * declaration has no parameter list before any {@code =} is read as a field. Only annotations
+ * <p>The scan reads the text without its comments and strings ({@link GroovyText}) and is a heuristic,
+ * not a parser: a {@code @AI*} annotation whose annotated declaration has no parameter list before any
+ * {@code =} is read as a field. Only annotations
  * that both exist in {@code GuardrailAnnotations.ALL} and target {@code FIELD} count, so a
  * method-level {@code @AILocked} or somebody else's {@code @Autowired} never trips it.
  */
@@ -24,80 +23,92 @@ final class GroovyFieldScan {
         "@(?:se\\.deversity\\.vibetags\\.annotations\\.)?("
             + String.join("|", GuardrailTargets.namesFor(ElementType.FIELD)) + ")\\b");
 
+    /** A modifier, or {@code def}, and the whitespace after it: what can stand before a type keyword or a name. */
+    private static final Pattern MODIFIER = Pattern.compile(
+        "(?:public|protected|private|static|abstract|final|sealed|non-sealed|strictfp|transient|volatile"
+            + "|synchronized|native|default|def)\\s+(?=[\\w$@<\"'])");
+
+    /** A type, import or package declaration: the keyword alone can also be a name ({@code def record = 1}). */
+    private static final Pattern TYPE = Pattern.compile(
+        "(?:(?:class|interface|enum|trait|record|import|package)[ \\t]+[\\w$]|@interface\\b)");
+
     private GroovyFieldScan() {
     }
 
     /** One finding per field-level guardrail in {@code text}, the source printed as {@code name}. */
     static List<String> dropped(String name, String text) {
         List<String> dropped = new ArrayList<>();
-        List<String> lines = text.lines().toList();
-        for (int i = 0; i < lines.size(); i++) {
-            if (isComment(lines.get(i).strip())) {
-                continue;   // an annotation in a comment binds nothing
-            }
-            Matcher m = FIELD_GUARDRAIL.matcher(lines.get(i));
-            while (m.find()) {
-                Optional<String> declaration = declarationAfter(lines, i, m.end());
-                if (declaration.isPresent() && looksLikeField(declaration.get())) {
-                    dropped.add(name + ":" + (i + 1) + " @" + m.group(1) + " on field '"
-                        + fieldName(declaration.get()) + "' — groovyc's Java stubs carry no fields, so this "
-                        + "guardrail is dropped before any processor sees it. Move it to the class or "
-                        + "an accessor, or see USAGE.md's Groovy section");
-                }
+        String code = GroovyText.withoutCommentsAndStrings(text);
+        Matcher m = FIELD_GUARDRAIL.matcher(code);
+        while (m.find()) {
+            String field = fieldAt(code, declarationAfter(code, m.end()));
+            if (!field.isEmpty()) {
+                dropped.add(name + ":" + KotlinText.lineOf(code, m.start()) + " @" + m.group(1) + " on field '"
+                    + field + "' — groovyc's Java stubs carry no fields, so this "
+                    + "guardrail is dropped before any processor sees it. Move it to the class or "
+                    + "an accessor, or see USAGE.md's Groovy section");
             }
         }
         return dropped;
     }
 
     /**
-     * The declaration the annotation at {@code (line, col)} binds: the rest of its own line if
-     * non-blank, else the next line that is not blank, a comment, or another annotation. Empty
-     * when the file ends first.
+     * Where the declaration annotated by the annotation whose name ends at {@code nameEnd} says what it
+     * is: past the argument list, further annotations and modifiers, on as many lines as they take.
      */
-    private static Optional<String> declarationAfter(List<String> lines, int line, int col) {
-        String rest = lines.get(line).substring(col)
-            .replaceFirst("^\\s*\\([^)]*\\)", "")   // the annotation's own argument list
-            .strip();
-        if (!rest.isEmpty() && !rest.startsWith("@")) {
-            return Optional.of(rest);
-        }
-        Optional<String> declaration = Optional.empty();
-        for (int i = line + 1; i < lines.size() && declaration.isEmpty(); i++) {
-            String candidate = lines.get(i).strip();
-            if (!skippableBeforeDeclaration(candidate)) {
-                declaration = Optional.of(candidate);
+    private static int declarationAfter(String code, int nameEnd) {
+        int at = afterArguments(code, nameEnd);
+        while (at < code.length()) {
+            if (code.charAt(at) == '@' && !TYPE.matcher(code).region(at, code.length()).lookingAt()) {
+                at = afterArguments(code, KotlinText.nameEnd(code, at + 1));
+                continue;
             }
+            Matcher modifier = MODIFIER.matcher(code).region(at, code.length());
+            if (!modifier.lookingAt()) {
+                break;
+            }
+            at = modifier.end();
         }
-        return declaration;
+        return at;
     }
 
-    /** Blank lines, further annotations and comments sit between an annotation and its target. */
-    private static boolean skippableBeforeDeclaration(String candidate) {
-        return candidate.isEmpty() || candidate.startsWith("@") || isComment(candidate);
-    }
-
-    private static boolean isComment(String stripped) {
-        return stripped.startsWith("//") || stripped.startsWith("*") || stripped.startsWith("/*");
+    /** Where code goes on after an annotation's name at {@code nameEnd} and its argument list, if any. */
+    private static int afterArguments(String code, int nameEnd) {
+        int at = KotlinText.skipWhitespace(code, nameEnd);
+        return KotlinText.startsWith(code, at, '(')
+            ? KotlinText.skipWhitespace(code, KotlinText.closing(code, at, '(', ')') + 1) : at;
     }
 
     /**
-     * A field declaration has no parameter list before any initializer: {@code String email} and
-     * {@code def token = make()} are fields, {@code def charge(amount)} and
-     * {@code class Customer} are not.
+     * The name of the field declared at {@code at}, or empty when it is something else. A field has no
+     * parameter list before any initializer: {@code String email} and {@code def token = make()} are
+     * fields, {@code def charge(amount)} and {@code class Customer} are not.
      */
-    private static boolean looksLikeField(String declaration) {
-        String beforeInitializer = declaration.split("=", 2)[0];
-        if (beforeInitializer.contains("(")) {
-            return false;
+    private static String fieldAt(String code, int at) {
+        if (TYPE.matcher(code).region(at, code.length()).lookingAt()) {
+            return "";
         }
-        String first = beforeInitializer.strip().split("\\s+")[0];
-        return !Set.of("class", "interface", "enum", "trait", "record", "import", "package")
-            .contains(first);
+        int end = headerEnd(code, at);
+        if (KotlinText.startsWith(code, end, '(')) {
+            return "";
+        }
+        String[] words = code.substring(at, end).strip().split("\\s+");
+        return words[words.length - 1];
     }
 
-    /** The last identifier before the initializer, which is the field's name. */
-    private static String fieldName(String declaration) {
-        String[] words = declaration.split("=", 2)[0].strip().split("\\s+");
-        return words[words.length - 1];
+    /** The end of the type and the name written at {@code from}; type arguments may span lines. */
+    private static int headerEnd(String code, int from) {
+        int depth = 0;
+        int i = from;
+        while (i < code.length() && (depth > 0 || "=(),;{}\n".indexOf(code.charAt(i)) < 0)) {
+            char c = code.charAt(i);
+            if (c == '<') {
+                depth++;
+            } else if (c == '>') {
+                depth--;
+            }
+            i++;
+        }
+        return i;
     }
 }

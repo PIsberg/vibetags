@@ -87,8 +87,18 @@ class GroovyFieldScanTest {
 
     @Test
     void anAnnotationInACommentBindsNothing() throws Exception {
-        for (String comment : List.of("// @AIPrivacy", "/* @AIPrivacy", " * @AIPrivacy", "  //@AIPrivacy")) {
+        for (String comment : List.of("// @AIPrivacy", "/* @AIPrivacy */", "/*\n * @AIPrivacy\n */", "  //@AIPrivacy",
+                "int b // @AIPrivacy")) {
             assertEquals(List.of(), fields(comment, "String a"), comment);
+        }
+    }
+
+    @Test
+    void anAnnotationInAStringBindsNothing() throws Exception {
+        for (String string : List.of("def s = '''", "def s = \"\"\"")) {
+            String quotes = string.substring(string.length() - 3);
+            assertEquals(List.of(), fields(string, "@AIPrivacy String a", quotes), string);
+            assertEquals(List.of("4 @AIPrivacy b"), fields(string, "it's", quotes, "@AIPrivacy String b"), string);
         }
     }
 
@@ -103,16 +113,62 @@ class GroovyFieldScanTest {
         assertEquals(List.of(), fields("@AIPrivacy", "", "// the end"));
     }
 
-    /** What the line heuristic gets wrong today: issues #1352 and #1353. A fix changes these lines. */
+    /** Types survive into the stubs, whatever modifiers they carry (#1352). */
     @Test
-    void knownMisreadings() throws Exception {
-        assertEquals(List.of("1 @AILocked {}"), fields("@AILocked(reason = 'x')", "abstract class B {}"));
-        assertEquals(List.of("1 @AILocked "), fields("@AILocked(reason = 'see f() = x') def f(a) {}"));
-        assertEquals(List.of(), fields("@AIPrivacy(", "  reason = 'x'", ")", "String a"));
-        assertEquals(List.of(), fields("/* c */ @AIPrivacy String a"));
-        assertEquals(List.of("1 @AIPrivacy pii"), fields("@AIPrivacy // pii", "String a"));
-        assertEquals(List.of("1 @AIPrivacy }", "1 @AILocked a"), fields("@AIPrivacy @AILocked String a", "}"));
-        assertEquals(List.of("1 @AILocked x"), fields("@AILocked @AICore def f() {", "  x", "}"));
+    void aTypeWithModifiersIsNotAField() throws Exception {
+        for (String type : List.of("abstract class B {}", "final class B { }", "public class B {", "static class B {}",
+                "private static final class B {}", "public interface B {}", "sealed interface B permits C {}",
+                "non-sealed class B {}", "static enum B { X }", "public @Canonical class B {}", "@interface B {}",
+                "public @interface B {}")) {
+            assertEquals(List.of(), fields("@AILocked(reason = 'x')", type), type);
+            assertEquals(List.of(), fields("@AILocked(reason = 'x') " + type), type);
+        }
+    }
+
+    /** The keywords that start a type are names elsewhere: `record` and `trait` are ordinary identifiers. */
+    @Test
+    void aFieldNamedLikeATypeKeywordIsAField() throws Exception {
+        assertEquals(List.of("1 @AIPrivacy record"), fields("@AIPrivacy def record = 1"));
+        assertEquals(List.of("1 @AIPrivacy record"), fields("@AIPrivacy final record", "String b"));
+        assertEquals(List.of("1 @AIPrivacy trait"), fields("@AIPrivacy String trait"));
+    }
+
+    /** What an argument says is not code (#1352). */
+    @Test
+    void theArgumentsEndAtTheirOwnParenthesis() throws Exception {
+        for (String reason : List.of("'see f() = x'", "\"see f() = x\"", "'it\\'s ) here'", "('a' + 'b')")) {
+            assertEquals(List.of(), fields("@AILocked(reason = " + reason + ") def f(a) {}"), reason);
+            assertEquals(List.of("1 @AILocked a"), fields("@AILocked(reason = " + reason + ") String a"), reason);
+        }
+    }
+
+    @Test
+    void argumentsMaySpanLines() throws Exception {
+        assertEquals(List.of("1 @AIPrivacy a"), fields("@AIPrivacy(", "  reason = 'x'", ")", "String a"));
+        assertEquals(List.of(), fields("@AILocked(", "  reason = 'x'", ")", "def f() {}"));
+        assertEquals(List.of("1 @AIPrivacy a"), fields("@AIPrivacy @Other(", "  x = 1", ")", "String a"));
+    }
+
+    @Test
+    void aCommentOnTheLineOfTheAnnotationHidesNothing() throws Exception {
+        assertEquals(List.of("1 @AIPrivacy a"), fields("/* c */ @AIPrivacy String a"));
+        assertEquals(List.of("1 @AIPrivacy a"), fields("@AIPrivacy // pii", "String a"));
+        assertEquals(List.of("1 @AIPrivacy a"), fields("@AIPrivacy String a // = f(x)"));
+    }
+
+    @Test
+    void everyAnnotationOnOneLineBindsTheSameDeclaration() throws Exception {
+        assertEquals(List.of("1 @AIPrivacy a", "1 @AILocked a"), fields("@AIPrivacy @AILocked String a", "}"));
+        assertEquals(List.of(), fields("@AILocked @AICore def f() {", "  x", "}"));
+    }
+
+    /** The finding names the first field a declaration makes, without what follows it. */
+    @Test
+    void theNameEndsWhereTheDeclarationGoesOn() throws Exception {
+        assertEquals(List.of("1 @AIPrivacy a"), fields("@AIPrivacy String a;"));
+        assertEquals(List.of("1 @AIPrivacy a"), fields("@AIPrivacy String a, b"));
+        assertEquals(List.of("1 @AIPrivacy m"), fields("@AIPrivacy Map<String,", "    Integer> m"));
+        assertEquals(List.of("1 @AIPrivacy a"), fields("class C { @AIPrivacy String a }"));
     }
 
     // Which files are read.

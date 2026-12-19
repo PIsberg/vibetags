@@ -126,6 +126,14 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 - **The KSP front end names a written setter's parameter as the source does.** A guardrail on `v` in
   `set(v) { ... }` had the path `setX(int)#p0`; kapt's is `setX(int)#v`. A private member of an interface
   no longer gets a copy on `DefaultImpls`, which kapt does not write either.
+- **doctor no longer reports a guardrail on a Groovy class with a modifier (#1352).** A guardrail above
+  `abstract class`, `final class`, `static class` or `public class` was reported as one on a field
+  groovyc drops, with exit code 1, although types reach the processor. So was one on a method whose
+  `reason` contains a `)`, and one quoted in a `'''` string. The scan now reads the source with its
+  comments and strings blanked, and steps over the modifiers.
+- **doctor finds a Groovy field guardrail however it is written (#1353).** One with its arguments on
+  several lines, or after a comment on the same line, was not reported. The finding also names the
+  field alone now: `String a;` was reported as `a;`, and `String a, b` as `b`.
 
 ## [1.5.0] - 2026-12-01
 

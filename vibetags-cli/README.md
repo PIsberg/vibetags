@@ -387,6 +387,7 @@ java -cp target/classes:../vibetags/target/classes:../vibetags-annotations/targe
 | `DoctorCommand` | Runs every `doctor` check and prints the report. |
 | `ProjectSources` | The developer-authored files `doctor` reads: no build output, no other checkout. |
 | `GroovyFieldScan` | Finds guardrails on Groovy fields, which groovyc drops. |
+| `GroovyText` | Reads Groovy source as text: blanks comments and strings, offsets kept. |
 | `GuardrailTargets` | Which kinds of element each `@AI*` annotation can sit on. |
 | `BuildWiring` | The wiring check: the processor and the annotations in one build file, or module by module in a reactor. |
 | `BuildModules` | Finds that reactor's modules, and what each one's build file and Maven parents wire. |
@@ -404,7 +405,7 @@ java -cp target/classes:../vibetags/target/classes:../vibetags-annotations/targe
 
 Tests live in `src/test/java`: `InitCommandTest`, `DoctorCommandTest` (which also covers
 `--context` and the Kotlin scan as doctor prints it), `KotlinValueClassScanTest`,
-`KotlinBodiesTest` and `KotlinTextTest` for that scan on its own, `JvmInlineClassesTest` for `--classpath`, `GroovyFieldScanTest` for the Groovy check and which files it reads, `BuildWiringTest`, `BuildFileTest`, `ContextWeightTest` and
+`KotlinBodiesTest` and `KotlinTextTest` for that scan on its own, `JvmInlineClassesTest` for `--classpath`, `GroovyFieldScanTest` for the Groovy check and which files it reads, `GroovyTextTest` for reading Groovy as text, `BuildWiringTest`, `BuildFileTest`, `ContextWeightTest` and
 `InitCommandOutputTest` for the exact lines each prints, `MainTest` for argument parsing and usage errors, and
 `OnboardingLifecycleTest`, which runs init, a real compile through the processor, then doctor.
 
