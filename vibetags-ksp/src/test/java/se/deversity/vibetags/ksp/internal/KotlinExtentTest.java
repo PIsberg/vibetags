@@ -274,4 +274,31 @@ class KotlinExtentTest {
         assertEquals(3, endOfFirst(false, "fun `it's a { test`() {", "  g()", "}", "val b = 2"));
         assertEquals(1, endOfFirst(false, "val `a \" b` = 1", "/** it's */", "val c = \"x\""));
     }
+
+    @Test
+    void anAnnotatedAccessorBelongsToItsProperty() {
+        assertEquals(3, endOfFirst(false, "var a: Int", "    @AILocked(reason = \"r\") get() = 1",
+            "    @A @b.C(1) set(value) {}", "val b = 2"));
+        assertEquals(3, endOfFirst(false, "var a: Int = 1", "    @Inject", "    set", "val b = 2"));
+        assertEquals(2, endOfFirst(false, "var a: Int = 1", "    @Inject internal set", "val b = 2"));
+        assertEquals(4, endOfFirst(false, "val a: Int", "    @AILocked(", "        reason = \"a ) paren\",",
+            "    ) get() = 1", "val b = 2"));
+        assertEquals(2, endOfFirst(false, "val a: Int", "    inline get() = 1", "val b = 2"));
+    }
+
+    @Test
+    void anAccessorAfterABlockBodyStillBelongsToItsProperty() {
+        assertEquals(8, endOfFirst(false, "var a: Int", "    get() {", "        return 1", "    }", "",
+            "    @A", "    private set(value) {", "    }", "val b = 2"));
+        assertEquals(4, endOfFirst(false, "var a: Int = run {", "    1", "}", "    private set", "val b = 2"));
+    }
+
+    @Test
+    void whatOnlyLooksLikeAnAccessorIsTheNextDeclaration() {
+        assertEquals(1, endOfFirst(false, "val a = 1", "@AILocked val b = 2"));
+        assertEquals(1, endOfFirst(false, "val a = 1", "@AILocked", "fun get() = 1"));
+        assertEquals(1, endOfFirst(false, "val a = 1", "val set = 2"));
+        assertEquals(3, endOfFirst(false, "val a by lazy {", "    1", "}", "fun get() = 1"));
+        assertEquals(1, endOfFirst(false, "val a = 1", "@Unclosed(", "get() = 1"));
+    }
 }

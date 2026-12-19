@@ -63,6 +63,10 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   `/` of the comment was read as a division. `action/locked-files` then reported an edit of the
   neighbour as a change to the locked element. Comments are now removed before a line is judged, and
   a quote or brace in a backticked name no longer counts as one.
+- **A KSP lock range includes annotated and block-bodied accessors (#1332).** `@AILocked get() = ...`
+  on the line after its property was left out of the property's range, so the line the lock is
+  written on was not protected; so was a setter after a getter with a `{ }` body. The range of a
+  property, and of a locked accessor in it, now runs to the last accessor.
 
 ## [1.5.0] - 2026-12-01
 

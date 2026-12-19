@@ -272,9 +272,9 @@ CLASS public abstract com.sm.Props extends java.lang.Object implements [] at Pro
       @AILocked(reason=set)
         PARAMETER p0 of java.lang.String
           @AILoadBearing(breaksIf=, invariant=setparam, suppressAudit=false)
-    METHOD public getAccessors returns int at Properties.kt:45-45
+    METHOD public getAccessors returns int at Properties.kt:45-47
       @AILocked(reason=on the getter)
-    METHOD public setAccessors returns void at Properties.kt:45-45
+    METHOD public setAccessors returns void at Properties.kt:45-47
       @AILocked(reason=on the setter)
         PARAMETER p0 of int
           @AILoadBearing(breaksIf=, invariant=on the parameter, suppressAudit=false)

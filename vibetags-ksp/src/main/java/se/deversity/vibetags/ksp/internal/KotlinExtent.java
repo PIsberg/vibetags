@@ -3,6 +3,7 @@ package se.deversity.vibetags.ksp.internal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * The line range of a Kotlin declaration, from its source text. KSP reports where a declaration
@@ -13,10 +14,11 @@ import java.util.List;
  * matched, and comments, strings (templates included), character literals and backticked names are
  * skipped so a brace or an operator inside them does not count. A declaration ends
  * <ul>
- *   <li>where the body it opened closes ({@code class ... { }}, {@code fun ... { }}, {@code by lazy { }});</li>
+ *   <li>where the body it opened closes ({@code class ... { }}, {@code fun ... { }}, {@code by lazy { }}),
+ *       unless an accessor follows;</li>
  *   <li>otherwise at the end of the first line that does not continue onto the next: a line that is
  *       annotations only, that ends in an operator, or whose next line starts with one, a
- *       {@code get}/{@code set} accessor, {@code where}, {@code by} or a {@code {}, continues;</li>
+ *       {@code get}/{@code set} accessor (annotated or not), {@code where}, {@code by} or a {@code {}, continues;</li>
  *   <li>for a constructor property or an enum entry, also at a {@code ,} or {@code ;} at its own
  *       level (generic arguments included, so {@code Map<A, B>} does not end it);</li>
  *   <li>before a closing bracket that belongs to an enclosing scope.</li>
@@ -32,15 +34,17 @@ final class KotlinExtent {
     };
     private static final String[] CONTINUES_AT_START = {
         ".", "?.", "?:", "&&", "||", "=", ":", "{", "->", "+", "-", "*", "/", "where ", "by ",
-        "get(", "get()", "set(", "private set", "internal set", "protected set", "public set",
     };
+    /** A property accessor without the annotations on it: {@code get() = 1}, {@code private set}. */
+    private static final Pattern ACCESSOR = Pattern.compile(
+        "(?:(?:public|protected|internal|private|inline|external)\\s+)*(?:get|set)[ \\t\\r]*(?:[(;}\\n]|\\z)");
 
     /** The source with its comments blanked, so that whatever is left on a line is code. */
-    private final String code;
+    private final String text;
     private final List<Integer> lineStarts = new ArrayList<>();
 
     KotlinExtent(String source) {
-        this.code = withoutComments(source);
+        this.text = withoutComments(source);
         lineStarts.add(0);
         for (int i = 0; i < source.length(); i++) {
             if (source.charAt(i) == '\n') {
@@ -105,7 +109,7 @@ final class KotlinExtent {
         private int lastCode;
 
         EndScan(int line, boolean listItem) {
-            this.cursor = new KotlinCursor(code, lineStarts.get(line - 1), line);
+            this.cursor = new KotlinCursor(text, lineStarts.get(line - 1), line);
             this.listItem = listItem;
             this.lastCode = line;
         }
@@ -155,6 +159,9 @@ final class KotlinExtent {
             if (depth > 0) {
                 return false;
             }
+            if (body && ch == '}' && accessorFollows(cursor.line())) {
+                body = false; // the body was an initializer's or the getter's, not the property's end
+            }
             return body ? ch == '}' : listItem && angles == 0 && (ch == ',' || ch == ';');
         }
     }
@@ -163,6 +170,9 @@ final class KotlinExtent {
     private boolean continuesAfter(int line) {
         String code = code(line);
         if (code.isEmpty() || isAnnotationOnly(code) || endsUnfinished(code)) {
+            return true;
+        }
+        if (accessorFollows(line)) {
             return true;
         }
         for (int next = line + 1; next <= lineCount(); next++) {
@@ -174,6 +184,22 @@ final class KotlinExtent {
         return false;
     }
 
+    /** Whether the first code after {@code line} is a property accessor, annotated or not. */
+    private boolean accessorFollows(int line) {
+        if (line >= lineCount()) {
+            return false;
+        }
+        int i = skipWhitespace(text, lineStarts.get(line));
+        while (i < text.length() && text.charAt(i) == '@') {
+            int end = annotationEnd(text, i + 1);
+            if (end < 0) {
+                return false;
+            }
+            i = skipWhitespace(text, end);
+        }
+        return ACCESSOR.matcher(text).region(i, text.length()).lookingAt();
+    }
+
     private static boolean endsUnfinished(String code) {
         return !code.endsWith("++") && !code.endsWith("--")
             && Arrays.stream(CONTINUES_AT_END).anyMatch(code::endsWith);
@@ -182,8 +208,8 @@ final class KotlinExtent {
     /** The trimmed text of {@code line} without its comments. */
     private String code(int line) {
         int start = lineStarts.get(line - 1);
-        int end = line < lineCount() ? lineStarts.get(line) - 1 : code.length();
-        return code.substring(start, Math.max(start, end)).strip();
+        int end = line < lineCount() ? lineStarts.get(line) - 1 : text.length();
+        return text.substring(start, Math.max(start, end)).strip();
     }
 
     /**
