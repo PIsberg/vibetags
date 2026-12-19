@@ -1,8 +1,8 @@
 plugins {
-    kotlin("jvm") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
     // KSP in place of kapt. KSP cannot load a JSR 269 processor, so the dependency below is
     // vibetags-ksp, which runs the same processor behind a KSP front end.
-    id("com.google.devtools.ksp") version "2.3.14"
+    id("com.google.devtools.ksp") version "2.3.16"
 }
 
 // Same group and project name as ../kotlin, on purpose: an internal function's JVM name embeds the

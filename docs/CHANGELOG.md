@@ -11,6 +11,32 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ## [Unreleased]
 
+### Changed
+
+- **Pins moved to their latest stable release (#1282).** `logback` 1.6.8 to 1.6.10,
+  `async-test-lib` 1.15.3 to 1.16.0, `ksp` 2.3.14 to 2.3.16, `kotlin-stdlib` 2.4.21 to 2.5.0, `ecj`
+  3.46.100 to 3.47.0, `maven-surefire-plugin` 3.6.1 to 3.7.0, `build-helper-maven-plugin` 3.8.0 to
+  3.9.0, `pitest-maven` 1.30.2 to 1.31.0, `error-prone` 2.53.0 to 2.54.0, `gradle` 9.9.2 to 9.9.4,
+  `kotlin` 2.4.21 to 2.5.0, `groovy` 6.0.0 to 6.0.1, `publish-maven` 3.10.2 to 3.10.3, `node`
+  26.13.1 to 26.15.1. No generated file moved. Verified on JDK 25 with the full suite, the BOM,
+  CLI, KSP and load-test builds, the Gradle build of the processor, the basic, Kotlin, Kotlin KSP,
+  Groovy and Scala examples, and the ECJ degradation check. `kotlin-stdlib.version` is now
+  documented as at least what KSP's API declares, which is how it has been bumped since 2.4.20; the
+  comment said it matched.
+
+### Fixed
+
+- **A CI cache hit no longer leaves a job short of artifacts (#1041).** The shared Maven cache had one
+  key for every job, and a hit on the exact key is never saved again, so the first job to finish
+  decided what all of them restored. That was the Jazzer job, which never resolves
+  `async-test-agent`: 16 of the 25 job failures between 2026-12-03 and 2026-12-18 were a job fetching
+  that one artifact from Maven Central after a cache hit and being answered 429. Each job now has its
+  own cache, saved only on `main`. `build-gradle` keeps `~/.gradle`'s modules in the same entry
+  instead of `setup-java`'s Gradle cache, whose key no version bump changed, and the Maven that the
+  bundle check runs is downloaded into the cached repository instead of on every run. A restored
+  older build of this repository's own artifacts is now deleted; the exclusion meant to keep it out
+  of the cache never worked.
+
 ## [1.5.0] - 2026-12-01
 
 **Upgrade note: no generated file moves.** The consumer sweep built five downstream repositories at

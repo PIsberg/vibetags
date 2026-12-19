@@ -19,8 +19,8 @@ directory (`CLAUDE.md`, `.cursorrules`) are regenerated on every build.
 
 ```kotlin
 plugins {
-    kotlin("jvm") version "2.4.21"
-    kotlin("kapt") version "2.4.21"
+    kotlin("jvm") version "2.5.0"
+    kotlin("kapt") version "2.5.0"
 }
 
 dependencies {

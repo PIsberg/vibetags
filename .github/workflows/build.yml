@@ -53,8 +53,11 @@ jobs:
           java-version: ${{ matrix.java }}
           distribution: 'temurin'
 
-      - name: Restore the Maven repository (restore-keys, #1041)
+      - name: Restore the Maven repository (#1041)
         uses: $/.github/actions/maven-cache
+        with:
+          scope: build-maven
+          save: ${{ matrix.java == '21' }}  # the leg that runs every step
 
       - name: Install VibeTags Annotations (Maven)
         # Same JDK-21-only split as the library step below, and for the same reason: PMD, CPD
@@ -820,8 +823,10 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Restore the Maven repository (restore-keys, #1041)
+      - name: Restore the Maven repository (#1041)
         uses: $/.github/actions/maven-cache
+        with:
+          scope: cross-platform
 
       - name: Install VibeTags Annotations (Maven)
         run: |
@@ -912,8 +917,10 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Restore the Maven repository (restore-keys, #1041)
+      - name: Restore the Maven repository (#1041)
         uses: $/.github/actions/maven-cache
+        with:
+          scope: load-tests
 
       - name: Install VibeTags annotations
         run: |
@@ -992,10 +999,15 @@ jobs:
         with:
           java-version: ${{ matrix.java }}
           distribution: 'temurin'
-          cache: gradle
 
-      - name: Restore the Maven repository (restore-keys, #1041)
+      - name: Restore the Maven repository (#1041)
         uses: $/.github/actions/maven-cache
+        with:
+          scope: build-gradle
+          save: ${{ matrix.java == '21' }}  # the leg that runs every step
+          extra-path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
 
       - name: Publish VibeTags Annotations (Gradle)
         run: |
@@ -1698,8 +1710,11 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Restore the Maven repository (restore-keys, #1041)
+      - name: Restore the Maven repository (#1041)
         uses: $/.github/actions/maven-cache
+        with:
+          scope: corpus
+          key-file: corpus/repos.tsv
 
       # Keyed on repos.tsv and on the harness, so a pin bump or a change to how the corpus is
       # built fetches afresh. The repos are pinned to commits, so a hit is always the right
@@ -1746,8 +1761,10 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Restore the Maven repository (restore-keys, #1041)
+      - name: Restore the Maven repository (#1041)
         uses: $/.github/actions/maven-cache
+        with:
+          scope: corpus-jvm
 
       # Keyed on the manifest, the harness and the init script, so a pin bump or a change to how
       # the injection works fetches afresh. The repositories are pinned to commits, so a hit is
@@ -1805,8 +1822,10 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Restore the Maven repository (restore-keys, #1041)
+      - name: Restore the Maven repository (#1041)
         uses: $/.github/actions/maven-cache
+        with:
+          scope: ecj-degradation
 
       - name: Install VibeTags Annotations and Processor (Maven)
         run: |
@@ -1840,8 +1859,11 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Restore the Maven repository (restore-keys, #1041)
+      - name: Restore the Maven repository (#1041)
         uses: $/.github/actions/maven-cache
+        with:
+          scope: build-maven
+          save: 'false'  # runs on pull requests only, so it has no cache of its own on main
 
       - name: Install VibeTags Annotations and Processor (Maven)
         run: |
@@ -1889,8 +1911,11 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Restore the Maven repository (restore-keys, #1041)
+      - name: Restore the Maven repository (#1041)
         uses: $/.github/actions/maven-cache
+        with:
+          scope: diagrams
+          key-file: tools/generate-architecture-diagrams.sh
 
       - name: Snapshot the committed diagrams' structure
         run: sh tools/diagram-structure.sh docs/diagrams/codekarta > /tmp/diagram-structure-committed.txt
@@ -1940,8 +1965,10 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Restore the Maven repository (restore-keys, #1041)
+      - name: Restore the Maven repository (#1041)
         uses: $/.github/actions/maven-cache
+        with:
+          scope: central-bundle
 
       - name: Read the Maven version publish.yml pins
         run: |
@@ -1957,10 +1984,13 @@ jobs:
       - name: Install the pinned Maven
         run: |
           archive="apache-maven-${MAVEN_VERSION}-bin.tar.gz"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" \
+          # In the local repository, so a job that restores it downloads nothing; checked either way.
+          dir="$HOME/.m2/repository/org/apache/maven/apache-maven/${MAVEN_VERSION}"
+          mkdir -p "$dir"
+          [ -f "$dir/$archive" ] || curl -fsSL --retry 5 -o "$dir/$archive" \
             "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/${archive}"
-          echo "${MAVEN_SHA512}  $RUNNER_TEMP/$archive" | sha512sum --check --strict
-          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          echo "${MAVEN_SHA512}  $dir/$archive" | sha512sum --check --strict
+          tar -xzf "$dir/$archive" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/apache-maven-${MAVEN_VERSION}/bin" >> "$GITHUB_PATH"
 
       - name: Check the bundle checker against known layouts
@@ -2005,7 +2035,7 @@ jobs:
       - name: Pin the Node toolchain that installs the CLI
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '26.13.1'
+          node-version: '26.15.1'
 
       # `npm ci` against the committed lockfile, which carries an integrity hash per tarball, the
       # only npm install Scorecard counts as pinned. Dependabot raises the pin.

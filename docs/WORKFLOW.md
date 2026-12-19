@@ -335,8 +335,9 @@ artifacts (#945).
 2. **Read the Maven version publish.yml pins**: `MAVEN_VERSION` and `MAVEN_SHA512` from
    `publish.yml`, so this job tests the Maven a release runs on and has no pin of its own to drift.
 3. **Install the pinned Maven**: the same `run:` block as `publish.yml`'s step of that name, which
-   `PublishMavenPinWiringTest` checks. It downloads the distribution from Maven Central, verifies its
-   SHA-512 and puts it first on `PATH`.
+   `PublishMavenPinWiringTest` checks. It downloads the distribution from Maven Central into
+   `~/.m2/repository` unless the restored cache holds it, verifies its SHA-512 either way and puts it
+   first on `PATH`.
 4. **Check the bundle checker against known layouts**: `.github/scripts/check-central-bundle.test.sh`
    runs `check-central-bundle.sh` against zips built to a known shape, including the layout Maven
    3.10 produced, poms missing each element Central requires, and signatures that are missing or
@@ -469,7 +470,8 @@ release whose tag predates the fix: `gh workflow run publish.yml --ref main -f r
   key and the Central token.
 - Sets up Maven with `server-id: central` and exports `CENTRAL_TOKEN_USERNAME` / `CENTRAL_TOKEN_PASSWORD` for the deploy steps.
 - **Install the pinned Maven**: downloads `apache-maven-${MAVEN_VERSION}-bin.tar.gz` from Maven
-  Central, checks it against `MAVEN_SHA512` and puts its `bin/` first on `PATH`. Inline rather than a
+  Central into `~/.m2/repository` unless it is already there, checks it against `MAVEN_SHA512`
+  either way and puts its `bin/` first on `PATH`. Inline rather than a
   script, because a resume checks out a tag that can predate any script; `PublishMavenPinWiringTest`
   checks that the `central-bundle` job runs the same block.
 - **Refuse to deploy on any Maven but the pinned one**: fails unless `mvn --version` reports
@@ -712,20 +714,40 @@ pins both, and that the workflow still reads the marker the script prints (#1135
 
 A job occasionally fails resolving a plugin or library that is on Maven Central: Maven says
 `Could not find artifact <coordinates> in central` or `status code: 429`, Gradle `Could not find
-<coordinates>` with `repo.maven.apache.org` in the searched locations. Seen about once a week
-(#1041), most often right after a pom change: `setup-java`'s `cache: maven` was keyed on the exact
-pom hash with no fallback, so a bump started about thirty jobs with an empty `~/.m2/repository` at
-once, and Central answered some of them 429.
+<coordinates>` with `repo.maven.apache.org` in the searched locations (#1041). Central answers 429
+when about thirty jobs ask it for the same files at once, so the cure is asking less.
 
-Every job in `build.yml` that resolves from Central, and the Jazzer job in `fuzz.yml`, now restores
-the repository through `.github/actions/maven-cache` instead: `actions/cache` keyed on the poms
-outside `target/`, with `restore-keys` falling back to the newest cache for the runner's OS, so a
-pom change downloads only what changed. It leaves out `se/deversity/vibetags`, which every job
-installs from the checkout, so an older build of this repository's own artifacts is never restored.
-`actions/cache` saves only when the job succeeds and the exact key missed, so a failed run writes no
-cache. `MavenCacheWiringTest` pins the fallback, the exclusion and that no job in either workflow
-uses `cache: maven` again. `codeql.yml`, `demo.yml`, `mutation.yml`, `nightly-perf.yml` and
-`publish.yml` keep `cache: maven`: none of them runs on a pom bump's pull request.
+Every job in `build.yml` that resolves from Central, and the Jazzer job in `fuzz.yml`, restores the
+repository through `.github/actions/maven-cache`:
+
+- **One cache per job.** The key is `maven-<os>-<job id>.<hash>`, over the poms and Gradle build files
+  outside `target/`, plus the `key-file` of a job that resolves a version no build file names
+  (`corpus`, `diagrams`, `jazzer-smoke`). A hit on the exact key is never saved again, so with one
+  key for every job the first to finish decided what all of them restored. The Jazzer job never
+  reaches `process-test-classes`, so its cache lacked `async-test-agent`, and 16 of the 25 job
+  failures between 2026-12-03 and 2026-12-18 were a job fetching that one artifact right after a
+  cache hit.
+- **Fallback on a miss:** the job's own newest cache, then `build-maven`'s, then any for the OS, so a
+  pom change downloads only what changed. A cache is found by its path list as well as its key, so
+  `build-gradle`, which caches more paths, falls back to its own only, and starts cold until `main`
+  has saved one. Any edit to the path list starts every job cold once.
+- **Only `main` saves**, from the JDK 21 leg where there is a matrix, and only when the job succeeds.
+  A pull request's cache is readable by that pull request alone, and a set of them per bump would
+  push `main`'s out of the 10 GB quota. A pull request that changes a pin therefore downloads the
+  changed artifacts on every push until it merges.
+- **`build-gradle` keeps `~/.gradle`'s modules and wrapper in the same entry.** Its builds resolve
+  through `mavenLocal()`, so each repository holds only what the other lacked, and one restored
+  without the other is incomplete. `setup-java`'s `cache: gradle` also hashed only the Gradle files,
+  while the versions are in `vibetags-parent/pom.xml`.
+- **`se/deversity/vibetags` is deleted after each restore:** every job installs it from the checkout.
+  Until 2026-12-18 a `!` path was meant to keep it out of the cache and did not (actions/toolkit#713).
+  A job that forgets to install a module fails only while the version in `vibetags-parent/pom.xml` is
+  unpublished; after a release it resolves the published jar from Central instead.
+
+`MavenCacheWiringTest` pins the wiring. `codeql.yml`, `demo.yml`, `mutation.yml`,
+`nightly-perf.yml` and `publish.yml` keep `cache: maven` and share its one key. Any of them
+can be the one that saves it, `nightly-perf` on its Monday schedule included; they are left alone
+because none of the five failed a run between 2026-11-28 and 2026-12-18.
 
 - **Rule:** when a failed job's only error is that message for an artifact Central serves (open
   `https://repo.maven.apache.org/maven2/<group path>/<artifact>/<version>/` to check), rerun the job.
