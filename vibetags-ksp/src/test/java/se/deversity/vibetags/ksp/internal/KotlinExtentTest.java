@@ -318,4 +318,14 @@ class KotlinExtentTest {
         assertEquals(2, endOfFirst(false, "val g: Map<String,", "    Int> = x", "val b = 2"));
         assertEquals(1, endOfFirst(true, "val a: Boolean = 1 < 2,", "val b: Int,", ")"), "a comparison opens nothing");
     }
+
+    @Test
+    void aBracketedAnnotationListIsAnAnnotation() {
+        assertTrue(KotlinExtent.isAnnotationOnly("@[AILocked(reason = \"a ] b\") AIAudit]"));
+        assertTrue(KotlinExtent.isAnnotationOnly("@get:[A B] @C"));
+        assertFalse(KotlinExtent.isAnnotationOnly("@[A B"));
+        assertFalse(KotlinExtent.isAnnotationOnly("@[A] fun f()"));
+        assertEquals(1, new KotlinExtent("@[A B]\nfun f()").start(2));
+        assertEquals(2, endOfFirst(false, "var a: Int", "    @[A B] get() = 1", "val b = 2"));
+    }
 }

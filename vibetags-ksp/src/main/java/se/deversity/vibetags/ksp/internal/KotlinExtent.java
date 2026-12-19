@@ -243,7 +243,7 @@ final class KotlinExtent {
 
     /**
      * Whether {@code code} is annotations and nothing else: {@code @Name}, {@code @target:Name},
-     * {@code @a.b.Name}, each optionally with a balanced argument list.
+     * {@code @a.b.Name}, each optionally with a balanced argument list, or a list {@code @[A B]}.
      */
     static boolean isAnnotationOnly(String code) {
         int i = skipWhitespace(code, 0);
@@ -275,14 +275,18 @@ final class KotlinExtent {
                 || code.charAt(i) == '.' || code.charAt(i) == ':')) {
             i++;
         }
+        char next = i < code.length() ? code.charAt(i) : ' ';
+        if (next == '[') {
+            return closing(code, i, '[', ']');
+        }
         if (i == from) {
             return -1;
         }
-        return i < code.length() && code.charAt(i) == '(' ? closingParen(code, i) : i;
+        return next == '(' ? closing(code, i, '(', ')') : i;
     }
 
-    /** The index after the {@code )} matching the {@code (} at {@code open}, or -1. */
-    private static int closingParen(String code, int open) {
+    /** The index after the {@code closer} matching the {@code opener} at {@code open}, or -1. */
+    private static int closing(String code, int open, char opener, char closer) {
         int depth = 0;
         boolean string = false;
         boolean escaped = false;
@@ -298,9 +302,9 @@ final class KotlinExtent {
                 }
             } else if (ch == '"') {
                 string = true;
-            } else if (ch == '(') {
+            } else if (ch == opener) {
                 depth++;
-            } else if (ch == ')' && --depth == 0) {
+            } else if (ch == closer && --depth == 0) {
                 return i + 1;
             }
         }

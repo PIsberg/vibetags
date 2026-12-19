@@ -92,8 +92,7 @@ final class KotlinDeclarationWalk {
         while (i < code.length()) {
             char c = code.charAt(i);
             if (c == '@') {
-                pending.add(Ann.at(code, i));
-                i = KotlinText.annotationEnd(code, i + 1);
+                i = Ann.read(code, i, pending);
             } else if (Character.isJavaIdentifierStart(c)) {
                 i = word(i);
             } else {
@@ -297,8 +296,7 @@ final class KotlinDeclarationWalk {
         int p = resume;
         while (p < code.length()) {
             if (code.charAt(p) == '@') {
-                annotations.add(Ann.at(code, p));
-                p = KotlinText.skipWhitespace(code, KotlinText.annotationEnd(code, p + 1));
+                p = KotlinText.skipWhitespace(code, Ann.read(code, p, annotations));
                 continue;
             }
             String word = KotlinText.wordAt(code, p);

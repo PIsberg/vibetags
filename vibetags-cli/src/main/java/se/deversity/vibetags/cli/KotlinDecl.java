@@ -24,9 +24,24 @@ record KotlinDecl(KotlinFile file, Scope scope, List<Ann> annotations, Set<Strin
     /** An annotation as written: optional use-site target, optional qualifier, simple name. */
     record Ann(String written) {
 
-        /** The annotation whose {@code @} is at {@code at}. */
-        static Ann at(String code, int at) {
-            return new Ann(code.substring(at + 1, KotlinText.nameEnd(code, at + 1)));
+        /**
+         * Adds what is written at the {@code @} at {@code at} to {@code into}: one annotation, or each of
+         * a bracketed list ({@code @get:[A B(1)]}) with the list's target. Returns where it ends.
+         */
+        static int read(String code, int at, List<Ann> into) {
+            int open = KotlinText.nameEnd(code, at + 1);
+            String written = code.substring(at + 1, open);
+            if (!KotlinText.startsWith(code, open, '[')) {
+                into.add(new Ann(written));
+                return KotlinText.annotationEnd(code, at + 1);
+            }
+            int close = KotlinText.closing(code, open, '[', ']');
+            int i = KotlinText.skipWhitespace(code, open + 1);
+            while (i < close && KotlinText.startsIdentifier(code, i)) {
+                into.add(new Ann(written + code.substring(i, KotlinText.nameEnd(code, i))));
+                i = KotlinText.skipWhitespace(code, KotlinText.annotationEnd(code, i));
+            }
+            return Math.min(code.length(), close + 1);
         }
 
         private String withoutTarget() {
@@ -138,8 +153,7 @@ record KotlinDecl(KotlinFile file, Scope scope, List<Ann> annotations, Set<Strin
             String word = "";
             while (i < span[1]) {
                 if (code.charAt(i) == '@') {
-                    annotations.add(new Ann(code.substring(i + 1, Math.min(span[1], KotlinText.nameEnd(code, i + 1)))));
-                    i = KotlinText.skipWhitespace(code, KotlinText.annotationEnd(code, i + 1));
+                    i = KotlinText.skipWhitespace(code, Ann.read(code, i, annotations));
                     continue;
                 }
                 word = KotlinText.wordAt(code, i);

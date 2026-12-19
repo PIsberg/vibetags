@@ -483,4 +483,18 @@ class KotlinValueClassScanTest {
         assertEquals(List.of("3 @AILocked on fun f"), lostAcross(Set.of(), "package p", "import kotlin.Result", member));
         assertEquals(List.of("3 @AILocked on fun f"), lostAcross(Set.of(), "package p", "import kotlin.*", member));
     }
+
+    @Test
+    void aBracketedListIsOneAnnotationPerEntry() {
+        assertEquals(List.of("2 @AILocked, @AIAudit on fun f"), lost("@[AILocked AIAudit] fun f(id: Id) {}"));
+        assertEquals(List.of("2 @AILocked, @AIAudit on fun f"),
+            lost("@[ AILocked(reason = \"a ] b\")", "Other(x[1]) AIAudit ] private fun f(id: Id) {}").stream()
+                .map(f -> f.replaceFirst("^3", "2")).toList());
+        assertEquals(List.of("2 @get:AILocked, @get:AIAudit on property id"),
+            lost("class A { @get:[AILocked AIAudit] val id: Id = x }"));
+        assertEquals(List.of("2 @AILoadBearing (parameter id) on fun f"), lost("fun f(@[AILoadBearing] id: Id) {}"));
+        assertEquals(List.of("2 @AILocked on constructor A"), lost("class A @[AILocked] constructor(id: Id)"));
+        assertEquals(List.of(), lost("@[JvmName(\"f\") AILocked] fun f(id: Id) {}"));
+        assertEquals(List.of(), lost("@[AILocked"));
+    }
 }
