@@ -391,11 +391,12 @@ java -cp target/classes:../vibetags/target/classes:../vibetags-annotations/targe
 | `KaptLoss` | Why kapt leaves such a declaration out of its stubs, as the text doctor prints. |
 | `KotlinDecl`, `KotlinFile`, `KotlinTypeNames`, `KotlinGuardrails` | What the walk reads: a declaration, a file with its imports, the type names it can resolve, and which annotations count. |
 | `KotlinText` | Reads Kotlin as text: blanks comments and strings, matches brackets. |
-| `JvmInlineClasses` | Reads value classes from `--classpath` jars and class directories. |
+| `JvmInlineClasses` | Finds the value classes in `--classpath` jars and class directories, and says what could not be read. |
+| `ValueClassFile`, `ConstantPool` | Read one class file: whether it is a value class, and what source code calls it. |
 
 Tests live in `src/test/java`: `InitCommandTest`, `DoctorCommandTest` (which also covers
 `--context` and the Kotlin scan as doctor prints it), `KotlinValueClassScanTest` and
-`KotlinTextTest` for that scan on its own, `BuildWiringTest`, `ContextWeightTest` and
+`KotlinTextTest` for that scan on its own, `JvmInlineClassesTest` for `--classpath`, `BuildWiringTest`, `ContextWeightTest` and
 `InitCommandOutputTest` for the exact lines each prints, `MainTest` for argument parsing and usage errors, and
 `OnboardingLifecycleTest`, which runs init, a real compile through the processor, then doctor.
 

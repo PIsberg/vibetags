@@ -45,6 +45,10 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   long methods split. No method in the CLI or KSP modules is over the complexity threshold any more.
   The stub model is identical for every element of the three Kotlin fixtures, and `StubModelTest` now
   holds one of them to a recording.
+- **doctor's `--classpath` scan is three classes.** `JvmInlineClasses` walked jars and directories and
+  also decoded the class-file format. It keeps the walk; `ValueClassFile` reads one class file and
+  `ConstantPool` its names. The old and new reader agree on 100,000 mutated kotlinc class files, names
+  and messages alike, and `JvmInlineClassesTest` now covers the format on its own.
 
 ### Fixed
 
