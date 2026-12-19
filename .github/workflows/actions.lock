@@ -15,6 +15,7 @@ workflows:
         - 'codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5'
         - 'step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab'
     '.github/workflows/codeql.yml':
+        - 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9'
         - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         - 'actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880'
         - 'github/codeql-action@536ab0cf61cdc964bbc218ac93b5274e7c297b2c'

@@ -532,4 +532,129 @@ class KotlinValueClassScanTest {
         assertEquals(List.of(), lost("interface C @AILocked constructor(id: Id)"));
         assertEquals(List.of(), lost("object C @AILocked constructor(id: Id)"));
     }
+
+    // Names in backticks (#1347).
+
+    @Test
+    void aBraceInABacktickedNameOpensNoBody() {
+        assertEquals(List.of("4 @AILocked on fun g"),
+            lost("class C {", "@AILocked fun `a { b`(x: Int) {}", "@AILocked fun g(id: Id) {} }"));
+        assertEquals(List.of(), lost("class C { fun `a } b`() {} }", "@AILocked fun f(): Id = x"));
+        assertEquals(List.of("3 @AILocked on fun f"),
+            lost("class C { val `fun class` = 1; val `class` = 2", "@AILocked fun f(): Id = x }"));
+    }
+
+    @Test
+    void aBacktickedNameIsTheNameInsideIt() {
+        assertEquals(List.of("2 @AILocked on fun f"), lost("@AILocked fun f(id: `Id`) {}"));
+        assertEquals(List.of("2 @AILocked on fun f"), lost("@AILocked fun `Id`.f() {}"));
+        assertEquals(List.of("3 @AILocked on fun f"),
+            lost("@JvmInline value class `My Id`(val raw: String)", "@AILocked fun f(id: `My Id`) {}"));
+        assertEquals(List.of("3 @AILocked on fun f"),
+            lostAcross(Set.of(), "package p", "import `q`.r.`Far`", "@AILocked fun f(id: Far) {}"));
+    }
+
+    @Test
+    void aFindingPrintsABacktickedNameAsWritten_andOffersItWithout() {
+        assertOnly("A.kt:2 @AILocked on fun `a { b`: its signature uses value class p.Id, " + NOT_IN_STUBS + DROPPED
+            + "Add @JvmName(\"a { b\") to the function to keep it" + DOCS, findings("@AILocked fun `a { b`(id: Id) {}"));
+        assertOnly("A.kt:2 @set:AILocked on property `a b`: its setter uses value class p.Id, " + NOT_IN_STUBS + DROPPED
+            + "Add @set:JvmName(\"setA b\") to keep it" + DOCS, findings("@set:AILocked var `a b`: Id = x"));
+        assertEquals(List.of("2 @AILoadBearing (parameter `my id`) on fun f"),
+            lost("fun f(@AILoadBearing `my id`: Id) {}"));
+        assertEquals(List.of("2 @AILocked on class `L 1`"), lost("fun f() { @AILocked class `L 1` }"));
+    }
+
+    // A guardrail on the accessor itself (#1348).
+
+    @Test
+    void anAccessorsOwnGuardrailCountsAsIfWrittenOnTheProperty() {
+        assertEquals(List.of("3 @get:AILocked on property x"),
+            lost("class C {", "val x: Id", "@AILocked get() = y", "}"));
+        assertEquals(List.of("3 @get:AILocked on property x", "3 @set:AIAudit on property x"),
+            lost("class C {", "var x: Id = y", "@AILocked get() { val n = 1; return y }", "@AIAudit private set(v) {}", "}"));
+        assertEquals(List.of("2 @set:AILocked on property x"), lost("var x: Id = y", "@AILocked set"));
+        assertEquals(List.of("2 @setparam:AILoadBearing on property x"),
+            lost("var x: Id = y", "set(@AILoadBearing v) { field = v }"));
+        assertEquals(List.of("2 @get:AILocked, @get:AIAudit on property x"),
+            lost("@get:AILocked val Id.x: Int @AIAudit get() = 1"));
+        assertEquals(List.of("2 @get:AILocked on property x"),
+            lost("val o = object : I { override val x: Int", "@AILocked get() = 1 }"));
+    }
+
+    @Test
+    void anAccessorThatIsKeptIsNotReported() {
+        assertEquals(List.of(), lost("val x: Id", "@AILocked get() = y"));   // a top-level getter's type
+        assertEquals(List.of(), lost("class C { val x: Id = y; val n: Int", "@AILocked get() = 1 }"));
+        assertEquals(List.of(), lost("class C { val x: Id", "@AILocked @JvmName(\"x\") get() = y }"));
+        assertEquals(List.of(), lost("class C { @get:AILocked val x: Id", "@JvmName(\"x\") get() = y }"));
+    }
+
+    @Test
+    void aCallNamedLikeAnAccessorIsNone() {
+        assertEquals(List.of(), lost("class C { val x: Id = y", "fun g() { @AILocked get(1) } }"));
+        assertEquals(List.of(), lost("class C { val x: Id = y", "fun g() {}", "@AILocked get() }"));
+        assertEquals(List.of(), lost("class C { val x: Id = @AILocked y.get() }"));
+    }
+
+    // Context parameters (#1349).
+
+    @Test
+    void contextParametersCountLikeTheFunctionsOwn() {
+        for (String f : new String[]{"context(c: Ctx) @AILocked fun g(id: Id) {}", "@AILocked context(c: Ctx) fun g(id: Id) {}",
+                "context(c: Id) @AILocked fun g() {}", "@AILocked context(a: Ctx, _: Id) private fun g() {}"}) {
+            assertEquals(List.of("2 @AILocked on fun g"), lost(f), f);
+        }
+        assertEquals(List.of(), lost("@AILocked context(c: Ctx) fun g(n: Int) {}"));
+        assertEquals(List.of("2 @get:AILocked on property n"), lost("context(c: Id) @get:AILocked val n: Int get() = 1"));
+        assertEquals(List.of("2 @get:AILocked on property n"), lost("context(c: Id) val n: Int @AILocked get() = 1"));
+        assertEquals(List.of(), lost("context(c: Ctx) @get:AILocked val n: Int get() = 1"));
+    }
+
+    /** kotlinc 2.5.0 writes an unmangled variant of these under the option, except where it says it cannot. */
+    @Test
+    void theOptionExposesContextParametersLikeAnyOther() {
+        assertEquals(List.of(), findings(true, "context(c: Id) @AILocked fun g() {}"));
+        assertEquals(List.of(), findings(true, "class C { context(c: Id) @AILocked fun g() {} }"));
+        assertEquals(List.of(), findings(true, "class C { context(c: Id) @get:AILocked val n: Int get() = 1 }"));
+        assertEquals(List.of("2 @AILocked on fun g"),
+            brief(findings(true, "context(c: Id) @AILocked suspend fun g() {}")));
+        assertEquals(List.of("2 @AILocked on fun g"),
+            brief(findings(true, "open class C { context(c: Id) @AILocked open fun g() {} }")));
+    }
+
+    @Test
+    void contextParametersReachOneDeclaration_andACallNamedContextIsNone() {
+        assertEquals(List.of(), lost("context(c: Id) fun f() {}", "@AILocked fun g() {}"));
+        assertEquals(List.of(), lost("class C { val v = context(x: Id)", "val w = 1; @AILocked fun g() {} }"));
+        assertEquals(List.of(), lost("@AILocked context(x) { }", "fun g(id: Id) {}"));
+    }
+
+    @Test
+    void theseShapesCutOffAnywhereAreScannedWithoutFailing() {
+        String source = "package p; class `A {` { @AILocked context(c: `Id`) fun `f(`(id: @Foo(\"a\") `Id`) {}\n"
+            + "var `x y`: @[Foo Bar] Id @AILocked get() = 1\n@AILocked private set(@AILoadBearing v) {} }";
+        for (int end = 0; end <= source.length(); end++) {
+            String cut = source.substring(0, end);
+            assertDoesNotThrow(() -> KotlinValueClassScan.scan(List.of(file("A.kt", cut)), Set.of("p.Id")), cut);
+        }
+        assertEquals(List.of("1 @AILocked on fun `f(`",
+                "2 @get:AILocked on property `x y`", "2 @set:AILocked on property `x y`",
+                "2 @setparam:AILoadBearing on property `x y`"),
+            brief(KotlinValueClassScan.scan(List.of(file("A.kt", source)), Set.of("p.Id")).findings()));
+    }
+
+    // Annotations on a type (#1350).
+
+    @Test
+    void aTypeIsReadPastItsAnnotations() {
+        for (String f : new String[]{"@AILocked fun f(id: @Foo Id) {}", "@AILocked fun f(id: @Foo(x = 1) @p.Bar Id = y) {}",
+                "@AILocked fun f(id: @[Foo Bar(1)] Id) {}", "@AILocked fun @Foo Id.f(n: Int) {}",
+                "class C { @AILocked fun f(): @Foo Id = x }"}) {
+            assertEquals(List.of("2 @AILocked on fun f"), lost(f), f);
+        }
+        assertEquals(List.of("2 @get:AILocked on property n"), lost("@get:AILocked val @Foo Id.n: Int get() = 1"));
+        assertEquals(List.of("2 @get:AILocked on property v"), lost("class C(@get:AILocked val v: @Foo Id)"));
+        assertEquals(List.of(), lost("@AILocked fun f(n: @Foo Int, g: @Foo (Id) -> Unit) {}"));
+    }
 }

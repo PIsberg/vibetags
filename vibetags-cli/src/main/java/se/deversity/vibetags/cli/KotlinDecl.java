@@ -6,8 +6,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/** A declaration: its file, the body it sits in, what was written before it, and where it starts. */
-record KotlinDecl(KotlinFile file, Scope scope, List<Ann> annotations, Set<String> modifiers, int offset) {
+/**
+ * A declaration: its file, the body it sits in, what was written before it, its context parameters
+ * included, and where it starts.
+ */
+record KotlinDecl(KotlinFile file, Scope scope, List<Ann> annotations, Set<String> modifiers,
+                  List<Param> context, int offset) {
 
     static final String EXPOSE_BOXED = "JvmExposeBoxed";
     static final String JVM_NAME = "JvmName";
@@ -42,6 +46,11 @@ record KotlinDecl(KotlinFile file, Scope scope, List<Ann> annotations, Set<Strin
                 i = KotlinText.skipWhitespace(code, KotlinText.annotationEnd(code, i));
             }
             return Math.min(code.length(), close + 1);
+        }
+
+        /** This annotation with the use-site target {@code target}. */
+        Ann on(String target) {
+            return new Ann(target + ":" + withoutTarget());
         }
 
         private String withoutTarget() {
@@ -82,6 +91,13 @@ record KotlinDecl(KotlinFile file, Scope scope, List<Ann> annotations, Set<Strin
         boolean constructs() {
             return !enumClass && (body == Body.CLASS || body == Body.VALUE_CLASS || body == Body.LOCAL);
         }
+    }
+
+    /** This declaration with {@code more} annotations. */
+    KotlinDecl with(List<Ann> more) {
+        List<Ann> all = new ArrayList<>(annotations);
+        all.addAll(more);
+        return new KotlinDecl(file, scope, List.copyOf(all), modifiers, context, offset);
     }
 
     /** Whether an annotation with this simple name and use-site target ("" for none) is present. */
@@ -136,17 +152,18 @@ record KotlinDecl(KotlinFile file, Scope scope, List<Ann> annotations, Set<Strin
                          String type, int keywordOffset) {
 
         /** The parameters written between the parentheses at {@code open} and {@code close}. */
-        static List<Param> list(String code, int open, int close) {
-            return KotlinText.splitTopLevel(code, open + 1, close).stream()
-                .flatMap(span -> parse(code, span).stream())
+        static List<Param> list(KotlinFile file, int open, int close) {
+            return KotlinText.splitTopLevel(file.code(), open + 1, close).stream()
+                .flatMap(span -> parse(file, span).stream())
                 .toList();
         }
 
         /**
-         * The parameter within {@code span} of {@code code}: its annotations, modifiers, optional
+         * The parameter within {@code span} of the file's code: its annotations, modifiers, optional
          * {@code val}/{@code var}, name and type text, or empty when it has no {@code name: Type}.
          */
-        private static Optional<Param> parse(String code, int[] span) {
+        private static Optional<Param> parse(KotlinFile file, int[] span) {
+            String code = file.code();
             List<Ann> annotations = new ArrayList<>();
             Set<String> modifiers = new HashSet<>();
             int i = KotlinText.skipWhitespace(code, span[0]);
@@ -173,9 +190,10 @@ record KotlinDecl(KotlinFile file, Scope scope, List<Ann> annotations, Set<Strin
             if (word.isEmpty() || colon >= span[1] || code.charAt(colon) != ':') {
                 return Optional.empty();
             }
-            String type = code.substring(colon + 1, span[1]).split("=", 2)[0];
-            return Optional.of(new Param(List.copyOf(annotations), Set.copyOf(modifiers), keyword, word, type,
-                keywordOffset));
+            int typeAt = Math.min(KotlinText.afterAnnotations(code, colon + 1), span[1]);
+            String type = code.substring(typeAt, span[1]).split("=", 2)[0];
+            return Optional.of(new Param(List.copyOf(annotations), Set.copyOf(modifiers), keyword,
+                file.written(i, word), type, keywordOffset));
         }
     }
 }

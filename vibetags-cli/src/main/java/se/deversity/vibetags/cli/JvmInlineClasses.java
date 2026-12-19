@@ -1,5 +1,6 @@
 package se.deversity.vibetags.cli;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.FileVisitResult;
@@ -79,13 +80,13 @@ final class JvmInlineClasses {
 
                 @Override
                 public FileVisitResult visitFileFailed(Path file, IOException e) {
-                    problems.add("could not read classpath directory " + file + " (" + e.getMessage()
+                    problems.add("could not read classpath directory " + file + " (" + reason(e)
                         + "): value classes declared under it cannot be seen");
                     return FileVisitResult.CONTINUE;
                 }
             });
         } catch (IOException e) {
-            problems.add("could not read classpath directory " + root + ": " + e.getMessage());
+            problems.add("could not read classpath directory " + root + ": " + reason(e));
         }
     }
 
@@ -100,11 +101,13 @@ final class JvmInlineClasses {
                 classFiles++;
                 try (InputStream in = zip.getInputStream(entry)) {
                     classify(archive + "!/" + entry.getName(), in.readNBytes(MAX_CLASS_BYTES));
+                } catch (IOException e) {
+                    unreadableClass(archive + "!/" + entry.getName(), e);   // the entries after it are read (#1338)
                 }
             }
         } catch (IOException e) {
             problems.add("could not read classpath entry " + archive + " (not a jar or a directory?): "
-                + e.getMessage());
+                + reason(e));
         }
     }
 
@@ -123,7 +126,16 @@ final class JvmInlineClasses {
     }
 
     private void unreadableClass(String where, IOException e) {
-        problems.add("could not read class file " + where + " (" + e.getMessage()
+        problems.add("could not read class file " + where + " (" + reason(e)
             + "): a value class declared in it cannot be seen");
+    }
+
+    /** What went wrong, in words: {@code DataInputStream} says nothing when the bytes run out (#1339). */
+    private static String reason(IOException e) {
+        String message = e.getMessage();
+        if (message != null) {
+            return message;
+        }
+        return e instanceof EOFException ? "the file ends early" : e.getClass().getSimpleName();
     }
 }

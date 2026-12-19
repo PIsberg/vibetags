@@ -1,8 +1,10 @@
 package se.deversity.vibetags.cli;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -24,21 +26,24 @@ final class GradleBuild implements BuildFile {
 
     private static final Pattern QUOTED = Pattern.compile("[\"']([^\"']+)[\"']");
 
-    /** The build file without its line comments. */
+    /**
+     * A project moved in the settings file: group 1 its path, group 2 the directory, relative to the
+     * root. One computed from a variable is not read; doctor then says the module has no directory.
+     */
+    private static final Pattern PROJECT_DIR = Pattern.compile(
+        "\\b(?:project|findProject)\\s*\\(\\s*[\"']([^\"']+)[\"']\\s*\\)\\s*\\??\\.\\s*projectDir\\s*=\\s*"
+            + "(?:file\\(\\s*|(?:new\\s+)?File\\(\\s*(?:settingsDir|rootDir)\\s*,\\s*)[\"']([^\"'$]+)[\"']");
+
+    /** The build file without its comments. */
     private final String effective;
 
     GradleBuild(String text) {
-        this.effective = withoutLineComments(text);
+        this.effective = GroovyText.withoutComments(text);
     }
 
     @Override
-    public boolean wiresProcessor() {
-        return BuildFile.namesProcessor(effective);
-    }
-
-    @Override
-    public boolean hasAnnotations() {
-        return effective.contains(ANNOTATIONS) || compilesAgainstProcessor();
+    public boolean names(String artifact) {
+        return effective.contains(artifact);
     }
 
     /** The same question as {@link #hasAnnotations()}: a root's {@code subprojects} block is not told apart. */
@@ -54,23 +59,25 @@ final class GradleBuild implements BuildFile {
 
     /** The directories of the projects the settings file {@code settings} includes, each once. */
     static List<String> includedProjects(String settings) {
+        String effective = GroovyText.withoutComments(settings);
+        Map<String, String> moved = new HashMap<>();
+        PROJECT_DIR.matcher(effective).results().forEach(m -> moved.put(defaultDirectory(m.group(1)), m.group(2)));
         Set<String> found = new LinkedHashSet<>();
-        Matcher include = INCLUDE.matcher(withoutLineComments(settings));
+        Matcher include = INCLUDE.matcher(effective);
         while (include.find()) {
             Matcher name = QUOTED.matcher(include.group(1));
             while (name.find()) {
-                // ":tools:cli" is the directory tools/cli
-                String path = String.join("/", Arrays.stream(name.group(1).split(":"))
-                    .filter(segment -> !segment.isBlank()).toList());
+                String path = defaultDirectory(name.group(1));
                 if (!path.isBlank()) {
-                    found.add(path);
+                    found.add(moved.getOrDefault(path, path));
                 }
             }
         }
         return List.copyOf(found);
     }
 
-    private static String withoutLineComments(String gradle) {
-        return gradle.replaceAll("(?m)//.*$", "");
+    /** Where Gradle looks for a project nobody moved: {@code :tools:cli} is the directory tools/cli. */
+    private static String defaultDirectory(String projectPath) {
+        return String.join("/", Arrays.stream(projectPath.split(":")).filter(segment -> !segment.isBlank()).toList());
     }
 }

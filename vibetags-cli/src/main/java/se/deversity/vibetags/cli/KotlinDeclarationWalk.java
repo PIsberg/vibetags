@@ -2,11 +2,14 @@ package se.deversity.vibetags.cli;
 
 import se.deversity.vibetags.cli.KotlinDecl.Ann;
 import se.deversity.vibetags.cli.KotlinDecl.Body;
+import se.deversity.vibetags.cli.KotlinDecl.Param;
 import se.deversity.vibetags.cli.KotlinDecl.Scope;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -38,23 +41,36 @@ final class KotlinDeclarationWalk {
 
     private final List<Ann> pending = new ArrayList<>();
     private final Set<String> modifiers = new HashSet<>();
+    private List<Param> context = List.of();
 
-    private KotlinDeclarationWalk(KotlinFile file, KotlinTypeNames names, List<String> findings, Nested nested) {
+    /** By depth, the offset of the property an accessor read there belongs to. */
+    private final Map<Integer, Integer> properties = new HashMap<>();
+    /** By that offset, the annotations read on the property's accessors, each with the target it stands for. */
+    private final Map<Integer, List<Ann>> onAccessors = new HashMap<>();
+    /** The same from an earlier walk, since an accessor comes after the property it is reported with. */
+    private final Map<Integer, List<Ann>> knownOnAccessors;
+
+    private KotlinDeclarationWalk(KotlinFile file, KotlinTypeNames names, List<String> findings, Nested nested,
+                                  Map<Integer, List<Ann>> knownOnAccessors) {
         this.file = file;
         this.code = file.code();
         this.bodies = new KotlinBodies(code);
         this.losses = new KotlinLosses(file, names, findings);
         this.nested = nested;
+        this.knownOnAccessors = knownOnAccessors;
     }
 
     /** Adds a finding for each declaration in {@code file} that loses guardrails. */
     static void report(KotlinFile file, KotlinTypeNames names, List<String> findings) {
-        new KotlinDeclarationWalk(file, names, findings, new Nested()).run();
+        KotlinDeclarationWalk accessors =
+            new KotlinDeclarationWalk(file, names, new ArrayList<>(), new Nested(), Map.of());
+        accessors.run();
+        new KotlinDeclarationWalk(file, names, findings, new Nested(), accessors.onAccessors).run();
     }
 
     /** Adds the classes {@code file} declares inside named classes to {@code nested}. */
     static void collectNested(KotlinFile file, Nested nested) {
-        new KotlinDeclarationWalk(file, new KotlinTypeNames(Set.of(), Set.of()), new ArrayList<>(), nested).run();
+        new KotlinDeclarationWalk(file, new KotlinTypeNames(Set.of(), Set.of()), new ArrayList<>(), nested, Map.of()).run();
     }
 
     private void run() {
@@ -63,6 +79,9 @@ final class KotlinDeclarationWalk {
             char c = code.charAt(i);
             if (c == '@') {
                 i = Ann.read(code, i, pending);
+            } else if (c == '`') {
+                i = KotlinText.identifierEnd(code, i);   // a name, whatever keyword it spells
+                forget();
             } else if (Character.isJavaIdentifierStart(c)) {
                 i = word(i);
             } else {
@@ -79,6 +98,7 @@ final class KotlinDeclarationWalk {
     private void forget() {
         pending.clear();
         modifiers.clear();
+        context = List.of();
     }
 
     /** Reads the word at {@code start} and returns where scanning resumes. */
@@ -89,6 +109,15 @@ final class KotlinDeclarationWalk {
         boolean funInterface = "fun".equals(word) && "interface".equals(KotlinText.wordAt(code, end));
         if (!qualified && !funInterface && isDeclarationKeyword(word)) {
             return declaration(word, start, end);
+        }
+        if (!qualified && "context".equals(word)) {
+            int after = contextParameters(end);
+            if (after > end) {
+                return after;
+            }
+        }
+        if (!qualified && ("get".equals(word) || "set".equals(word))) {
+            accessor(word, end);
         }
         if ("by".equals(word)) {
             bodies.delegated();
@@ -101,6 +130,46 @@ final class KotlinDeclarationWalk {
         return end;
     }
 
+    /**
+     * Reads {@code context(a: A, b: B)}, whose keyword ends at {@code from}, when a declaration goes on
+     * after it (#1349), and returns where that is; {@code from} for a call of something named context.
+     */
+    private int contextParameters(int from) {
+        int open = KotlinText.skipWhitespace(code, from);
+        int close = KotlinText.startsWith(code, open, '(') ? KotlinText.closing(code, open, '(', ')') : code.length();
+        int next = KotlinText.skipWhitespace(code, close + 1);
+        String word = KotlinText.wordAt(code, next);
+        if (!KotlinText.startsWith(code, next, '@') && !isDeclarationKeyword(word)
+                && !KotlinDecl.MODIFIERS.contains(word)) {
+            return from;
+        }
+        context = Param.list(file, open, close);
+        return close + 1;
+    }
+
+    /**
+     * Keeps the annotations read before the {@code get} or {@code set} that ends at {@code from}, and
+     * those on the setter's parameter, for the property above it (#1348): on an accessor they mean what
+     * {@code @get:}, {@code @set:} and {@code @setparam:} mean on the property.
+     */
+    private void accessor(String word, int from) {
+        Integer property = properties.get(bodies.depth());
+        if (property == null) {
+            return;
+        }
+        List<Ann> written = onAccessors.computeIfAbsent(property, offset -> new ArrayList<>());
+        pending.forEach(a -> written.add(a.on(word)));
+        int open = KotlinText.skipWhitespace(code, from);
+        if ("set".equals(word) && KotlinText.startsWith(code, open, '(')) {
+            List<Ann> onParameter = new ArrayList<>();
+            int i = KotlinText.skipWhitespace(code, open + 1);
+            while (KotlinText.startsWith(code, i, '@')) {
+                i = KotlinText.skipWhitespace(code, Ann.read(code, i, onParameter));
+            }
+            onParameter.forEach(a -> written.add(a.on("setparam")));
+        }
+    }
+
     private static boolean isDeclarationKeyword(String word) {
         return switch (word) {
             case "fun", "val", "var", "constructor", "class", "interface", "object" -> true;
@@ -110,8 +179,9 @@ final class KotlinDeclarationWalk {
 
     private int declaration(String keyword, int start, int end) {
         bodies.declaration(keyword, start);
+        properties.keySet().removeIf(depth -> depth >= bodies.depth());
         KotlinDecl decl =
-            new KotlinDecl(file, bodies.current(), List.copyOf(pending), Set.copyOf(modifiers), start);
+            new KotlinDecl(file, bodies.current(), List.copyOf(pending), Set.copyOf(modifiers), context, start);
         forget();
         return switch (keyword) {
             case "fun" -> function(decl, end);
@@ -128,7 +198,8 @@ final class KotlinDeclarationWalk {
      */
     private int type(KotlinDecl decl, String keyword, int from) {
         int nameAt = KotlinText.skipWhitespace(code, from);
-        String name = KotlinText.wordAt(code, nameAt);
+        String written = KotlinText.wordAt(code, nameAt);
+        String name = KotlinText.unquoted(written);
         Body body = bodyOf(decl, keyword, name);
         Scope opens =
             new Scope(body, name, decl.annotated(KotlinDecl.EXPOSE_BOXED, ""), decl.modifiers().contains("enum"));
@@ -140,7 +211,7 @@ final class KotlinDeclarationWalk {
             (body == Body.VALUE_CLASS ? nested.valueClasses() : nested.otherTypes())
                 .add(file.qualify(outer + "." + name)));
         if (body == Body.LOCAL) {
-            losses.localType(decl, keyword + " " + name);
+            losses.localType(decl, keyword + " " + file.written(nameAt, written));
         }
         return primaryConstructor(opens, "class".equals(keyword), nameAt);
     }
@@ -194,7 +265,7 @@ final class KotlinDeclarationWalk {
             return resume;   // no primary constructor: resume before any annotation seen
         }
         if (isClass && scope.constructs()) {
-            losses.constructor(new KotlinDecl(file, scope, List.copyOf(annotations), Set.copyOf(visibility), constructorAt),
+            losses.constructor(new KotlinDecl(file, scope, List.copyOf(annotations), Set.copyOf(visibility), List.of(), constructorAt),
                 p, close, true);
         }
         return close + 1;
@@ -218,7 +289,7 @@ final class KotlinDeclarationWalk {
      * loses guardrails, and returns where scanning resumes.
      */
     private int function(KotlinDecl decl, int from) {
-        int headerAt = KotlinText.afterTypeParameters(code, from);
+        int headerAt = KotlinText.afterAnnotations(code, KotlinText.afterTypeParameters(code, from));
         int open = KotlinText.headerParen(code, headerAt);
         if (open < 0) {
             return from;
@@ -234,7 +305,8 @@ final class KotlinDeclarationWalk {
         if (body == Body.OTHER || (body != Body.LOCAL && decl.keepsItsFunction())) {
             return close + 1;
         }
-        losses.function(decl, name, receiver(header, dot), open, close);
+        int nameAt = KotlinText.skipWhitespace(code, headerAt + dot + 1);
+        losses.function(decl, file.written(nameAt, name), receiver(header, dot), open, close);
         return close + 1;
     }
 
@@ -248,7 +320,7 @@ final class KotlinDeclarationWalk {
      * accessor guardrails kapt drops, and returns where scanning resumes.
      */
     private int property(KotlinDecl decl, int from) {
-        int headerAt = KotlinText.afterTypeParameters(code, from);
+        int headerAt = KotlinText.afterAnnotations(code, KotlinText.afterTypeParameters(code, from));
         if (decl.scope().body() == Body.OTHER || !KotlinText.startsIdentifier(code, headerAt)) {
             return from;
         }
@@ -259,7 +331,9 @@ final class KotlinDeclarationWalk {
         if (!KotlinText.startsIdentifier(name, 0) || KotlinText.identifierEnd(name, 0) != name.length()) {
             return from;
         }
-        losses.property(decl, name, receiver(header, dot), end);
+        properties.put(bodies.depth(), decl.offset());
+        losses.property(decl.with(knownOnAccessors.getOrDefault(decl.offset(), List.of())),
+            file.written(end - name.length(), name), receiver(header, dot), end);
         return end;
     }
 
@@ -273,7 +347,7 @@ final class KotlinDeclarationWalk {
             char c = code.charAt(i);
             if (c == '<') {
                 i = KotlinText.closing(code, i, '<', '>') + 1;
-            } else if (Character.isJavaIdentifierPart(c) || c == '.' || c == '?') {
+            } else if (Character.isJavaIdentifierPart(c) || ".?`".indexOf(c) >= 0) {
                 i++;
             } else {
                 break;

@@ -126,6 +126,50 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 - **The KSP front end names a written setter's parameter as the source does.** A guardrail on `v` in
   `set(v) { ... }` had the path `setX(int)#p0`; kapt's is `setX(int)#v`. A private member of an interface
   no longer gets a copy on `DefaultImpls`, which kapt does not write either.
+- **doctor no longer reports a guardrail on a Groovy class with a modifier (#1352).** A guardrail above
+  `abstract class`, `final class`, `static class` or `public class` was reported as one on a field
+  groovyc drops, with exit code 1, although types reach the processor. So was one on a method whose
+  `reason` contains a `)`, and one quoted in a `'''` string. The scan now reads the source with its
+  comments and strings blanked, and steps over the modifiers.
+- **doctor finds a Groovy field guardrail however it is written (#1353).** One with its arguments on
+  several lines, or after a comment on the same line, was not reported. The finding also names the
+  field alone now: `String a;` was reported as `a;`, and `String a, b` as `b`.
+- **doctor no longer calls a single build wired on the strength of a comment (#1341).** In a build with one
+  build file, the processor and the annotations counted when they were commented out, or only listed in
+  `<dependencyManagement>`, where they wire nothing. Both checks now read the file as the module-by-module
+  check does. A build like that gets exit code 1.
+- **doctor reads comments in a Gradle build as Gradle does (#1344).** A dependency or an `include` inside
+  `/* ... */` counted as written, and the `//` of a URL hid the rest of its line.
+- **doctor checks the sources of a Gradle root project that also includes modules (#1342).** Only the
+  included modules were read, so a root using the annotations without the processor went unreported.
+- **doctor follows a Gradle module to its `projectDir` (#1343).** It looked in the default directory, found
+  nothing and said no more. It now reads `project(':app').projectDir = file('apps/app')` and the
+  `File(settingsDir, ...)` form, and prints a note for each listed module that has no directory.
+- **doctor reports a module name that is not a path instead of ending with an exception (#1345).**
+- **doctor `--classpath` reads on past a damaged jar entry (#1338).** One entry that could not be
+  decompressed ended the jar, so every value class after it was missed, and the finding blamed the whole
+  jar. It is now one unreadable class file, as in a directory.
+- **doctor says why a class file that ends early could not be read (#1339).** The reason was printed as
+  `(null)`.
+- **doctor reads Kotlin names in backticks (#1347).** A brace in one (``fun `a { b`()``) was taken for a body,
+  so a guardrail kapt drops from a later member of the class was not reported, and neither was one on a
+  function that writes its value class as `` `Id` ``. The suggested `@JvmName` leaves the backticks out.
+- **doctor reads a guardrail written on a Kotlin property accessor (#1348).** `@AILocked get() = ...` is now
+  reported like `@get:AILocked` on the property, the setter and its parameter likewise, and a
+  `@JvmName` on the accessor now silences the finding, since it keeps the method.
+- **doctor knows Kotlin context parameters (#1349).** `@AILocked context(c: Ctx) fun f(id: Id)` was not
+  reported, nor a function or property whose context parameter is the value class.
+- **doctor reads a Kotlin type past its annotations (#1350).** `id: @Foo Id` was not recognised as a value
+  class; nor was an annotated receiver or return type.
+- **The KSP front end spells a generic value class with a projection as the compiler does (#1355).** A value
+  class is replaced by what it holds, and kotlinc then ignores a projection written on it: `OfIn<out Animal>`
+  is `In<? super Animal>` and `OfInv<out Animal>` is `Inv<Animal>`, where the KSP path had
+  `? extends Animal` in both. A star stands for the parameter's bound, and an `Array<T>` held by a value
+  class is an array of that bound (`Object[]`). **Migration:** the element path of a method with such a
+  parameter changes in the generated files on the next build, to the one kapt writes.
+- **The CodeQL job has its own Maven cache (#1358).** It shared `setup-java`'s key with four other
+  workflows, and a hit on it lacked the plugins the build needs, so Maven Central answered one run 429.
+  It now restores through `.github/actions/maven-cache` like the jobs in `build.yml`.
 
 ## [1.5.0] - 2026-12-01
 

@@ -40,7 +40,7 @@ record KotlinTypeNames(Set<String> valueClasses, Set<String> declaredTypes) {
      * head ending in a dot, which resolves to nothing.
      */
     private static Optional<String> typeHead(String type) {
-        String t = type.strip();
+        String t = KotlinText.unquoted(type).strip();
         if (t.startsWith("(")) {
             return Optional.empty();
         }

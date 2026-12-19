@@ -28,14 +28,23 @@ class BuildWiringTest {
     @TempDir
     Path dir;
 
-    /** Doctor's lines about wiring, in order: the summary rows, then each finding without its bullet. */
-    private List<String> wiring() {
+    private List<String> report() {
         ByteArrayOutputStream stdout = new ByteArrayOutputStream();
         PrintStream stream = new PrintStream(stdout, true, StandardCharsets.UTF_8);
         new DoctorCommand(stream, dir, List.of()).run();
-        return stdout.toString(StandardCharsets.UTF_8).lines()
+        return stdout.toString(StandardCharsets.UTF_8).lines().toList();
+    }
+
+    /** The notes doctor prints about modules it did not find, which are no findings. */
+    private List<String> notes() {
+        return report().stream().filter(l -> l.startsWith("note: module ")).toList();
+    }
+
+    /** Doctor's lines about wiring, in order: the summary rows, then each finding without its bullet. */
+    private List<String> wiring() {
+        return report().stream()
             .filter(l -> l.startsWith("processor wired:") || l.startsWith("annotations dep:") || l.startsWith("reactor:")
-                || l.startsWith("modules:") || l.startsWith("  - module ") || l.contains("vibetags-processor nor")
+                || l.startsWith("modules:") || l.startsWith("  - module ") || l.startsWith("  - root project") || l.contains("vibetags-processor nor")
                 || l.startsWith("  - vibetags-annotations") || l.startsWith("  - could not read"))
             .map(l -> l.startsWith("  - ") ? l.substring(4) : l.replaceAll(": +", ": "))
             .toList();
@@ -109,6 +118,33 @@ class BuildWiringTest {
         assertEquals(List.of("processor wired: unknown — could not read pom.xml",
             "annotations dep: unknown — could not read pom.xml",
             "could not read pom.xml (permissions? not UTF-8?) — doctor cannot verify the build wiring"), wiring());
+    }
+
+    /** What regenerates nothing in a module regenerates nothing in a single build either (#1341). */
+    @Test
+    void whatAPomOnlyManagesOrCommentsOutIsNotWired() throws Exception {
+        for (String unwired : new String[]{"<!--\n" + PROCESSOR + ANNOTATIONS + "\n-->",
+                "<dependencyManagement>" + PROCESSOR + ANNOTATIONS + "</dependencyManagement>"}) {
+            write("pom.xml", pom(unwired));
+            assertEquals(List.of("processor wired: NO — not found in pom.xml", "annotations dep: NO — not found in pom.xml",
+                "neither vibetags-processor nor vibetags-ksp is in pom.xml" + NOTHING_WIRED,
+                "vibetags-annotations is not in pom.xml — the @AI* annotations will not compile"), wiring(), unwired);
+        }
+        write("pom.xml", pom(ANNOTATIONS,
+            "<build><annotationProcessorPaths>" + PROCESSOR + "</annotationProcessorPaths></build>"));
+        assertEquals(List.of("processor wired: yes", "annotations dep: yes"), wiring());
+    }
+
+    @Test
+    void whatAGradleBuildCommentsOutIsNotWired() throws Exception {
+        String both = "annotationProcessor 'se.deversity.vibetags:vibetags-processor:1'; compileOnly 'se.deversity.vibetags:vibetags-annotations:1'";
+        for (String unwired : new String[]{"// " + both, "/*\n" + both + "\n*/"}) {
+            write("build.gradle", unwired);
+            assertEquals(List.of("processor wired: NO — not found in build.gradle",
+                "annotations dep: NO — not found in build.gradle"), wiring().subList(0, 2), unwired);
+        }
+        write("build.gradle", "// vibetags-ksp\n" + both);
+        assertEquals(List.of("processor wired: yes", "annotations dep: yes"), wiring());
     }
 
     // A Maven reactor.
@@ -328,5 +364,88 @@ class BuildWiringTest {
         usesAnnotations("a");
         assertEquals(List.of("reactor: 1 module(s) listed in pom.xml", "modules: 1 use the annotations, 1 not wired",
             "module a: vibetags-annotations is not in a/pom.xml — its @AI* annotations will not compile"), wiring());
+    }
+
+    @Test
+    void aModulesCommentsAreReadAsGradleReadsThem() throws Exception {
+        String both = "dependencies { annotationProcessor 'se.deversity.vibetags:vibetags-processor:1'; compileOnly 'se.deversity.vibetags:vibetags-annotations:1' }";
+        write("settings.gradle", "/*\ninclude 'gone'\n*/\ninclude 'a'\n");
+        write("build.gradle", "");
+        usesAnnotations("a");
+        write("a/build.gradle", "/*\n" + both + "\n*/\n");
+        assertEquals(List.of("reactor: 1 module(s) listed in the Gradle settings file",
+            "modules: 1 use the annotations, 1 not wired"), wiring().subList(0, 2));
+        for (String wired : new String[]{"repositories { maven { url 'https://x' } }; " + both,
+                "sourceSets { main { java { exclude 'src/*' } } }\n" + both}) {
+            write("a/build.gradle", wired);
+            assertEquals("modules: 1 use the annotations, all wired", wiring().get(1), wired);
+        }
+    }
+
+    /** A Gradle root can have sources of its own beside its modules; Maven's has pom packaging (#1342). */
+    @Test
+    void aGradleRootsOwnSourcesCount() throws Exception {
+        write("settings.gradle", "include 'app'\n");
+        write("build.gradle", "");
+        write("app/build.gradle", "");
+        write("src/main/java/A.java", "import se.deversity.vibetags.annotations.AILocked;\nclass A {}\n");
+        assertEquals(List.of("reactor: 1 module(s) listed in the Gradle settings file",
+            "modules: 1 use the annotations, 1 not wired",
+            "root project: neither vibetags-processor nor vibetags-ksp is in build.gradle — nothing regenerates its"
+                + " guardrails",
+            "root project: vibetags-annotations is not in build.gradle — its @AI* annotations will not compile"), wiring());
+
+        write("build.gradle", COMPILE_ONLY);
+        usesAnnotations("app");
+        assertEquals(List.of("reactor: 1 module(s) listed in the Gradle settings file",
+            "modules: 2 use the annotations, all wired"), wiring());
+    }
+
+    @Test
+    void aMavenAggregatorsOwnSourcesDoNotCount() throws Exception {
+        write("pom.xml", pom(modules("a")));
+        write("src/main/java/A.java", "import se.deversity.vibetags.annotations.AILocked;\nclass A {}\n");
+        assertEquals("modules: none imports the annotations", wiring().get(1));
+    }
+
+    @Test
+    void aMovedGradleModuleIsReadWhereItIs() throws Exception {
+        write("build.gradle", "");
+        write("apps/app/build.gradle", "");
+        usesAnnotations("apps/app");
+        for (String moved : new String[]{"project(':app').projectDir = file('apps/app')",
+                "project(':app').projectDir = new File(settingsDir, 'apps/app')"}) {
+            write("settings.gradle", "include ':app'\n" + moved + "\n");
+            assertEquals("module apps/app: neither vibetags-processor nor vibetags-ksp is in apps/app/build.gradle or the "
+                + "root build.gradle — nothing regenerates its guardrails", wiring().get(2), moved);
+            assertEquals(List.of(), notes(), moved);
+        }
+    }
+
+    /** Not a finding: nothing says it is unwired, only that doctor could not look (#1343). */
+    @Test
+    void aListedModuleWithoutADirectoryIsSaidToBeUnchecked() throws Exception {
+        write("settings.gradle", "include 'here', 'gone'\n");
+        write("build.gradle", COMPILE_ONLY);
+        write("here/build.gradle", "");
+        assertEquals(List.of("note: module gone: no such directory, so it was not checked"), notes());
+        Files.delete(dir.resolve("build.gradle"));
+        Files.delete(dir.resolve("settings.gradle"));
+        write("pom.xml", pom(modules("here", "${name}"), PROCESSOR));
+        assertEquals(List.of("note: module ${name}: no such directory, so it was not checked"), notes());
+    }
+
+    /** A NUL is refused in a path on every platform (#1345). */
+    @Test
+    void aModuleNameThatIsNoPathIsOneFinding() throws Exception {
+        String finding = "module a\0b: its name is not a valid path, so it was not checked";
+        write("pom.xml", pom(modules("a\0b", "c"), PROCESSOR));
+        assertEquals(List.of("reactor: 1 module(s) listed in pom.xml", "modules: none imports the annotations", finding),
+            wiring());
+        Files.delete(dir.resolve("pom.xml"));
+        write("build.gradle", COMPILE_ONLY);
+        write("settings.gradle", "include 'a\0b', 'c'\n");
+        assertEquals(List.of("reactor: 1 module(s) listed in the Gradle settings file",
+            "modules: none imports the annotations", finding), wiring());
     }
 }

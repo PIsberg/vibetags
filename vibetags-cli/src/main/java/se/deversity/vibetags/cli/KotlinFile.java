@@ -17,11 +17,12 @@ record KotlinFile(KotlinValueClassScan.Source source, String code, String pkg,
 
     static KotlinFile parse(KotlinValueClassScan.Source source) {
         String code = KotlinText.blankCommentsAndStrings(source.text());
-        Matcher pkg = PACKAGE.matcher(code);
+        String names = KotlinText.unquoted(code);   // import `in`.acme.Id
+        Matcher pkg = PACKAGE.matcher(names);
         String packageName = pkg.find() ? pkg.group(1) : "";
         Map<String, String> explicit = new HashMap<>();
         List<String> star = new ArrayList<>();
-        Matcher imp = IMPORT.matcher(code);
+        Matcher imp = IMPORT.matcher(names);
         while (imp.find()) {
             String path = imp.group(1);
             String alias = imp.group(3);
@@ -34,6 +35,11 @@ record KotlinFile(KotlinValueClassScan.Source source, String code, String pkg,
             }
         }
         return new KotlinFile(source, code, packageName, explicit, star);
+    }
+
+    /** The identifier {@code name}, found at {@code at} in the code, as the source writes it between its backticks. */
+    String written(int at, String name) {
+        return name.startsWith("`") ? source.text().substring(at, at + name.length()) : name;
     }
 
     /** {@code name} as declared in this file's package. */

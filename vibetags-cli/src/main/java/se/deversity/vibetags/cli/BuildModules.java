@@ -19,10 +19,16 @@ final class BuildModules {
     /** Poms followed down into modules or up into parents; a cycle between them ends here. */
     private static final int MAX_POM_DEPTH = 8;
 
-    private final Path dir;
+    /** The name of a Gradle build's root project, as the directory it is relative to the root. */
+    static final String ROOT = "";
 
-    BuildModules(Path dir) {
+    private final Path dir;
+    private final List<String> problems;
+
+    /** @param problems where a listed module whose name is not a path is reported */
+    BuildModules(Path dir, List<String> problems) {
         this.dir = dir;
+        this.problems = problems;
     }
 
     /** What one module wires; {@code file} is the build file read, or the one expected. */
@@ -55,7 +61,7 @@ final class BuildModules {
         }
         for (String module : new MavenPom(pom).modules()) {
             String path = base.isEmpty() ? module : base + "/" + module;
-            if (found.contains(path)) {
+            if (found.contains(path) || !isPath(path)) {
                 continue;
             }
             found.add(path);
@@ -69,10 +75,32 @@ final class BuildModules {
         for (String settings : new String[]{"settings.gradle.kts", "settings.gradle"}) {
             Optional<String> read = DoctorCommand.tryRead(dir.resolve(settings));
             if (read.isPresent()) {
-                return GradleBuild.includedProjects(read.get());
+                return GradleBuild.includedProjects(read.get()).stream().filter(this::isPath).toList();
             }
         }
         return List.of();
+    }
+
+    /** Whether the platform accepts the listed {@code module} as a path; one it refuses is a finding (#1345). */
+    private boolean isPath(String module) {
+        boolean path = directory(module).isPresent();
+        if (!path) {
+            problems.add("module " + module + ": its name is not a valid path, so it was not checked");
+        }
+        return path;
+    }
+
+    private Optional<Path> directory(String module) {
+        try {
+            return Optional.of(dir.resolve(module));
+        } catch (InvalidPathException refused) {
+            return Optional.empty();
+        }
+    }
+
+    /** Whether the listed module {@code name} has a directory to look in. */
+    boolean exists(String name) {
+        return Files.isDirectory(dir.resolve(name));
     }
 
     /** Reads the module's own build file; one without any wires nothing and is shown as {@code expected}. */

@@ -71,7 +71,11 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
-          cache: maven
+
+      - name: Cache the Maven repository
+        uses: $/.github/actions/maven-cache
+        with:
+          scope: analyze
 
       - name: Install VibeTags annotations
         run: cd vibetags-annotations && mvn install -B -q

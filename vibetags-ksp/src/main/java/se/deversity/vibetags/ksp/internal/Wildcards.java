@@ -56,9 +56,8 @@ enum Wildcards {
         if (omitted()) {
             return Variance.INVARIANT;
         }
-        Variance effective = KotlinTypes.effective(declared, use);
-        if (this == ALWAYS || effective != declared) {
-            return effective;
+        if (this == ALWAYS) {
+            return declared;
         }
         boolean useful = declared == Variance.COVARIANT ? KotlinTypes.hasSubtypes(type) : !KotlinTypes.isAny(type);
         return useful ? declared : Variance.INVARIANT;

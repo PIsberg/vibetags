@@ -192,14 +192,133 @@ CLASS public final com.sm.OfIn<T> extends java.lang.Object implements [] at Proj
 CLASS public final com.sm.OfOut<T> extends java.lang.Object implements [] at Projections.kt:10-10
   @JvmInline()
     FIELD private final n of com.sm.Out<T> at Projections.kt:10-10
-CLASS public abstract com.sm.ConflictingProjections extends java.lang.Object implements [] at Projections.kt:13-15
-    CONSTRUCTOR public final <init> returns void at Projections.kt:13-15
-    METHOD public final projected returns void at Projections.kt:14-14
-      @JvmName(name=projected)
-        PARAMETER a of com.sm.In<? extends com.sm.Animal>
-        PARAMETER b of com.sm.Out<com.sm.Dog>
-        PARAMETER c of com.sm.In<? super com.sm.Dog>
-        PARAMETER d of com.sm.Out<? extends com.sm.Animal>
+CLASS public final com.sm.OfInv<T> extends java.lang.Object implements [] at Projections.kt:12-12
+  @JvmInline()
+    FIELD private final n of com.sm.Inv<T> at Projections.kt:12-12
+CLASS public final com.sm.OfInInv<T> extends java.lang.Object implements [] at Projections.kt:13-13
+  @JvmInline()
+    FIELD private final n of com.sm.In<com.sm.Inv<T>> at Projections.kt:13-13
+CLASS public final com.sm.OfInvOut<T> extends java.lang.Object implements [] at Projections.kt:14-14
+  @JvmInline()
+    FIELD private final n of com.sm.Inv<? extends T> at Projections.kt:14-14
+CLASS public final com.sm.OfInBox<T> extends java.lang.Object implements [] at Projections.kt:15-15
+  @JvmInline()
+    FIELD private final n of com.sm.Inv<com.sm.OfInv<T>> at Projections.kt:15-15
+CLASS public final com.sm.OfAnimals<T> extends java.lang.Object implements [] at Projections.kt:16-16
+  @JvmInline()
+    FIELD private final n of com.sm.Inv<T> at Projections.kt:16-16
+CLASS public final com.sm.OfSelf<T> extends java.lang.Object implements [] at Projections.kt:17-17
+  @JvmInline()
+    FIELD private final n of com.sm.Inv<T> at Projections.kt:17-17
+CLASS public final com.sm.OfWrapped<T> extends java.lang.Object implements [] at Projections.kt:18-18
+  @JvmInline()
+    FIELD private final n of com.sm.Inv<T> at Projections.kt:18-18
+CLASS public abstract com.sm.UnwrappedProjections extends java.lang.Object implements [] at Projections.kt:23-35
+    CONSTRUCTOR public final <init> returns void at Projections.kt:23-35
+    METHOD public final conflicting returns void at Projections.kt:24-24
+      @JvmName(name=conflicting)
+        PARAMETER a of com.sm.In<? super com.sm.Animal>
+        PARAMETER b of com.sm.Out<? extends com.sm.Animal>
+        PARAMETER c of com.sm.In<java.lang.Object>
+        PARAMETER d of com.sm.Out<com.sm.Dog>
+    METHOD public final agreeing returns void at Projections.kt:25-25
+      @JvmName(name=agreeing)
+        PARAMETER a of com.sm.In<? super com.sm.Dog>
+        PARAMETER b of com.sm.Out<? extends com.sm.Animal>
+    METHOD public final invariant returns void at Projections.kt:26-26
+      @JvmName(name=invariant)
+        PARAMETER a of com.sm.Inv<com.sm.Animal>
+        PARAMETER b of com.sm.Inv<com.sm.Dog>
+        PARAMETER c of com.sm.In<? super com.sm.Inv<com.sm.Animal>>
+        PARAMETER d of com.sm.Inv<com.sm.OfInv<com.sm.Animal>>
+    METHOD public final ownProjection returns void at Projections.kt:27-27
+      @JvmName(name=ownProjection)
+        PARAMETER a of com.sm.Inv<? extends com.sm.Animal>
+        PARAMETER b of com.sm.Inv<? extends com.sm.Animal>
+    METHOD public final star returns void at Projections.kt:28-28
+      @JvmName(name=star)
+        PARAMETER a of com.sm.In<java.lang.Object>
+        PARAMETER b of com.sm.Out<? extends java.lang.Object>
+        PARAMETER c of com.sm.Inv<java.lang.Object>
+        PARAMETER d of com.sm.In<? super com.sm.Inv<java.lang.Object>>
+    METHOD public final bounded returns void at Projections.kt:29-29
+      @JvmName(name=bounded)
+        PARAMETER a of com.sm.Inv<com.sm.Animal>
+        PARAMETER b of com.sm.Inv<com.sm.Dog>
+        PARAMETER c of com.sm.Inv<java.lang.Comparable<T>>
+        PARAMETER d of com.sm.Inv<com.sm.Animal>
+    METHOD public final inside returns void at Projections.kt:30-30
+      @JvmName(name=inside)
+        PARAMETER a of com.sm.In<? super com.sm.Out<? extends com.sm.Animal>>
+        PARAMETER b of com.sm.Out<com.sm.Inv<com.sm.Out<com.sm.Animal>>>
+    METHOD public final suppressed returns void at Projections.kt:31-31
+      @JvmName(name=suppressed)
+      @JvmSuppressWildcards(suppress=true)
+        PARAMETER a of com.sm.In<com.sm.Animal>
+        PARAMETER b of com.sm.Out<com.sm.Animal>
+    METHOD public final forced returns void at Projections.kt:32-32
+      @JvmName(name=forced)
+      @JvmSuppressWildcards(suppress=false)
+        PARAMETER a of com.sm.In<? super com.sm.Dog>
+        PARAMETER b of com.sm.Out<? extends com.sm.Dog>
+        PARAMETER c of com.sm.Inv<com.sm.Animal>
+    METHOD public final alias returns void at Projections.kt:33-33
+      @JvmName(name=alias)
+        PARAMETER a of com.sm.Inv<com.sm.Animal>
+        PARAMETER b of com.sm.Inv<? extends com.sm.Animal>
+        PARAMETER c of com.sm.Inv<?>
+        PARAMETER d of com.sm.Inv<java.lang.Object>
+    METHOD public final kept returns void at Projections.kt:34-34
+      @JvmName(name=kept)
+        PARAMETER a of com.sm.Inv<com.sm.OfInv<? extends com.sm.Animal>>
+        PARAMETER b of com.sm.Inv<com.sm.OfInv<?>>
+CLASS public final com.sm.OfArr<T> extends java.lang.Object implements [] at Projections.kt:36-36
+  @JvmInline()
+    FIELD private final n of T[] at Projections.kt:36-36
+CLASS public final com.sm.OfArrArr<T> extends java.lang.Object implements [] at Projections.kt:37-37
+  @JvmInline()
+    FIELD private final n of T[][] at Projections.kt:37-37
+CLASS public final com.sm.OfAnimalArr<T> extends java.lang.Object implements [] at Projections.kt:38-38
+  @JvmInline()
+    FIELD private final n of T[] at Projections.kt:38-38
+CLASS public final com.sm.OfSelfArr<T> extends java.lang.Object implements [] at Projections.kt:39-39
+  @JvmInline()
+    FIELD private final n of T[] at Projections.kt:39-39
+CLASS public final com.sm.OfAliasArr<T> extends java.lang.Object implements [] at Projections.kt:40-40
+  @JvmInline()
+    FIELD private final n of T[] at Projections.kt:40-40
+CLASS public final com.sm.OfInvArr<T> extends java.lang.Object implements [] at Projections.kt:41-41
+  @JvmInline()
+    FIELD private final n of com.sm.Inv<T[]> at Projections.kt:41-41
+CLASS public final com.sm.OfArrInv<T> extends java.lang.Object implements [] at Projections.kt:42-42
+  @JvmInline()
+    FIELD private final n of com.sm.Inv<T>[] at Projections.kt:42-42
+CLASS public abstract com.sm.UnwrappedArrays extends java.lang.Object implements [] at Projections.kt:46-51
+    CONSTRUCTOR public final <init> returns void at Projections.kt:46-51
+    METHOD public final erased returns void at Projections.kt:47-47
+      @JvmName(name=erased)
+        PARAMETER a of java.lang.Object[]
+        PARAMETER b of java.lang.Object[]
+        PARAMETER c of java.lang.Object[]
+        PARAMETER d of java.lang.Object[]
+        PARAMETER e of java.lang.Object[][]
+        PARAMETER f of java.lang.Object[]
+    METHOD public final toTheBound returns void at Projections.kt:48-48
+      @JvmName(name=toTheBound)
+        PARAMETER a of com.sm.Animal[]
+        PARAMETER b of com.sm.Animal[]
+        PARAMETER c of java.lang.Comparable<java.lang.String>[]
+    METHOD public final notErased returns void at Projections.kt:49-49
+      @JvmName(name=notErased)
+        PARAMETER a of com.sm.Inv<com.sm.Dog[]>
+        PARAMETER b of com.sm.Inv<com.sm.Animal>[]
+        PARAMETER c of com.sm.Dog[]
+        PARAMETER d of com.sm.Dog[][]
+    METHOD public final [T] ownParameter returns void at Projections.kt:50-50
+      @JvmName(name=ownParameter)
+        PARAMETER a of T[]
+        PARAMETER b of java.lang.Object[]
+        PARAMETER c of T[][]
 CLASS public com.sm.Animal extends java.lang.Object implements [] at Properties.kt:7-7
     CONSTRUCTOR public final <init> returns void at Properties.kt:7-7
 CLASS public final com.sm.Dog extends com.sm.Animal implements [] at Properties.kt:8-8

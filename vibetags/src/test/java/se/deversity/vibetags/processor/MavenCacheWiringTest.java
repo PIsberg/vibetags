@@ -39,6 +39,9 @@ class MavenCacheWiringTest {
     private static final String USES = "$/.github/actions/maven-cache";
     private static final String BUILD = ".github/workflows/build.yml";
     private static final String FUZZ = ".github/workflows/fuzz.yml";
+    private static final String CODEQL = ".github/workflows/codeql.yml";
+    /** The workflows that run on every pull request and resolve from Central. */
+    private static final List<String> WORKFLOWS = List.of(BUILD, FUZZ, CODEQL);
     private static final String ONE_LEG = "${{ matrix.java == '21' }}";
 
     @Test
@@ -73,7 +76,7 @@ class MavenCacheWiringTest {
     @DisplayName("a job that resolves a version no build file names keys its cache on the file that does")
     void versionsOutsideTheBuildFilesAreKeyed() throws IOException {
         Map<String, String> keyFiles = new LinkedHashMap<>();
-        for (String workflow : List.of(BUILD, FUZZ)) {
+        for (String workflow : WORKFLOWS) {
             for (Map.Entry<String, Object> job : map(load(workflow).get("jobs")).entrySet()) {
                 for (Map<String, Object> step : steps(job.getValue())) {
                     if (USES.equals(step.get("uses")) && map(step.get("with")).containsKey("key-file")) {
@@ -128,7 +131,7 @@ class MavenCacheWiringTest {
         Map<String, String> scopeOwners = new LinkedHashMap<>();
         List<String> borrowed = new ArrayList<>();
         int uses = 0;
-        for (String workflow : List.of(BUILD, FUZZ)) {
+        for (String workflow : WORKFLOWS) {
             for (Map.Entry<String, Object> job : map(load(workflow).get("jobs")).entrySet()) {
                 String before = "";
                 for (Map<String, Object> step : steps(job.getValue())) {
@@ -161,13 +164,13 @@ class MavenCacheWiringTest {
         }
         assertTrue(scopeOwners.keySet().containsAll(borrowed),
             "a job with save: 'false' restores a scope that no job saves: " + borrowed);
-        assertEquals(11, uses, "build.yml's ten jobs and fuzz.yml's one that resolve from Central use the action");
+        assertEquals(12, uses, "the jobs that resolve from Central: build.yml's ten, fuzz.yml's one and codeql.yml's one");
     }
 
     @Test
-    @DisplayName("no job in build.yml or fuzz.yml uses setup-java's own cache")
+    @DisplayName("no job in build.yml, fuzz.yml or codeql.yml uses setup-java's own cache")
     void noJobUsesSetupJavasCache() throws IOException {
-        for (String workflow : List.of(BUILD, FUZZ)) {
+        for (String workflow : WORKFLOWS) {
             for (Map.Entry<String, Object> job : map(load(workflow).get("jobs")).entrySet()) {
                 for (Map<String, Object> step : steps(job.getValue())) {
                     assertFalse(String.valueOf(step.get("uses")).startsWith("actions/setup-java@")

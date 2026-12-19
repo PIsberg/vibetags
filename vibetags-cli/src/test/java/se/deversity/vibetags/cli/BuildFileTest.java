@@ -173,4 +173,26 @@ class BuildFileTest {
         assertEquals(List.of(), GradleBuild.includedProjects(
             "// include 'a'\nincludeBuild 'b'\nrootProject.name = 'c'\ninclude ':'\nif (x) include 'd'\n"));
     }
+
+    @Test
+    void aMovedProjectIsTheDirectoryItWasMovedTo() {
+        for (String moved : List.of("project(':a').projectDir = file('x/a')", "project(\":a\").projectDir=file( \"x/a\" )",
+                "project(':a').projectDir = new File(settingsDir, 'x/a')",
+                "project(\":a\").projectDir = File(rootDir, \"x/a\")", "findProject(':a').projectDir = file('x/a')",
+                "findProject(\":a\")?.projectDir = file(\"x/a\")")) {
+            assertEquals(List.of("x/a", "b"), GradleBuild.includedProjects("include ':a', ':b'\n" + moved), moved);
+        }
+        for (String kept : List.of("// project(':a').projectDir = file('x/a')", "project(':c').projectDir = file('x/c')",
+                "project(':a').projectDir = file(\"$root/a\")", "project(':a').name = 'x'")) {
+            assertEquals(List.of("a", "b"), GradleBuild.includedProjects("include ':a', ':b'\n" + kept), kept);
+        }
+    }
+
+    @Test
+    void blockCommentsAndStringsAreReadAsGradleReadsThem() {
+        assertFalse(gradle("/*", "api 'se.deversity.vibetags:vibetags-processor:1'", "*/").wiresProcessor());
+        assertTrue(gradle("url 'https://x'; api 'se.deversity.vibetags:vibetags-processor:1'").compilesAgainstProcessor());
+        assertTrue(gradle("exclude 'src/*'", "api 'se.deversity.vibetags:vibetags-processor:1'", "x '*/'").wiresProcessor());
+        assertEquals(List.of("a"), GradleBuild.includedProjects("/* include 'b' */\n/*\ninclude 'c'\n*/\ninclude 'a'\n"));
+    }
 }

@@ -54,7 +54,7 @@ final class KotlinLosses {
         List<String> lost =
             new ArrayList<>(KotlinGuardrails.written(ctor.annotations(), "", KotlinGuardrails.CONSTRUCTOR, ""));
         Set<String> takes = new TreeSet<>();
-        for (Param p : Param.list(code, open, close)) {
+        for (Param p : Param.list(file, open, close)) {
             if (p.keyword().isEmpty()) {
                 parameter(p, lost, takes);
             } else {
@@ -77,7 +77,7 @@ final class KotlinLosses {
         if (primary && ctor.scope().body() != Body.VALUE_CLASS) {
             // A value class's underlying property keeps its @get: guardrail (#692).
             KotlinDecl property =
-                new KotlinDecl(file, ctor.scope(), p.annotations(), p.modifiers(), p.keywordOffset());
+                new KotlinDecl(file, ctor.scope(), p.annotations(), p.modifiers(), List.of(), p.keywordOffset());
             accessors(property, p.name(), names.returnedIn(file, p.type()), List.of());
         }
     }
@@ -90,12 +90,15 @@ final class KotlinLosses {
         List<String> lost =
             new ArrayList<>(KotlinGuardrails.written(decl.annotations(), "", KotlinGuardrails.FUNCTION, ""));
         Set<String> takes = new TreeSet<>(receiver(receiver));
-        for (Param p : Param.list(code, open, close)) {
+        for (Param p : decl.context()) {
+            parameter(p, lost, takes);
+        }
+        for (Param p : Param.list(file, open, close)) {
             parameter(p, lost, takes);
         }
         if (!lost.isEmpty()) {
             Set<String> returns = new TreeSet<>(typeAfter(close + 1).stream().toList());
-            KaptLoss.ofFunction(decl, name, takes, returns)
+            KaptLoss.ofFunction(decl, KotlinText.unquoted(name), takes, returns)
                 .ifPresent(why -> findings.add(decl.finding(lost, "fun " + name, why)));
         }
     }
@@ -103,13 +106,15 @@ final class KotlinLosses {
     /**
      * A property whose header, receiver and name, ends at {@code end}. An extension property's
      * receiver ({@code val AccountId.label}) is a parameter of each accessor, so it counts like the
-     * receiver of an extension function (#713).
+     * receiver of an extension function (#713), and so does a context parameter (#1349).
      */
     void property(KotlinDecl decl, String name, String receiver, int end) {
         if (decl.scope().body() == Body.LOCAL) {
             localProperty(decl, name);
         } else {
-            accessors(decl, name, typeAfter(end), receiver(receiver));
+            List<String> parameters = new ArrayList<>(receiver(receiver));
+            decl.context().forEach(p -> names.valueClassIn(file, p.type()).ifPresent(parameters::add));
+            accessors(decl, name, typeAfter(end), parameters);
         }
     }
 
@@ -139,8 +144,8 @@ final class KotlinLosses {
         if (!KotlinText.startsWith(code, colon, ':')) {
             return Optional.empty();
         }
-        return names.returnedIn(file,
-            code.substring(colon + 1, Math.min(code.length(), colon + 1 + TYPE_WINDOW)));
+        int type = KotlinText.afterAnnotations(code, colon + 1);
+        return names.returnedIn(file, code.substring(type, Math.min(code.length(), type + TYPE_WINDOW)));
     }
 
     /** A property of an anonymous object, an enum entry or a local class: every guardrail on it is lost. */
@@ -158,7 +163,8 @@ final class KotlinLosses {
 
     /** Reports each {@code @get:}, {@code @set:} and {@code @setparam:} guardrail kapt drops from a property. */
     private void accessors(KotlinDecl decl, String name, Optional<String> type, List<String> receiver) {
-        String capitalized = Character.toUpperCase(name.charAt(0)) + name.substring(1);
+        String plain = KotlinText.unquoted(name);
+        String capitalized = Character.toUpperCase(plain.charAt(0)) + plain.substring(1);
         for (String target : List.of("get", "set", "setparam")) {
             Set<String> guardrails =
                 "setparam".equals(target) ? KotlinGuardrails.PARAMETER : KotlinGuardrails.FUNCTION;
