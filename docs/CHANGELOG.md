@@ -40,6 +40,11 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 - **The KSP range scan is two classes.** `KotlinCursor` steps over comments, strings and character
   literals; `KotlinExtent` decides where a declaration ends. Same ranges in `.vibetags-locks` as
   before, on 72,661 real and mutated Kotlin texts.
+- **The KSP stub builder is split by what it builds.** `StubBuilder` walks files and classes;
+  `FunctionStubs`, `PropertyStubs` and `SupertypeStubs` build what it finds, and `JvmTypes` has its two
+  long methods split. No method in the CLI or KSP modules is over the complexity threshold any more.
+  The stub model is identical for every element of the three Kotlin fixtures, and `StubModelTest` now
+  holds one of them to a recording.
 
 ### Fixed
 
