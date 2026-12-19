@@ -167,6 +167,9 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   `? extends Animal` in both. A star stands for the parameter's bound, and an `Array<T>` held by a value
   class is an array of that bound (`Object[]`). **Migration:** the element path of a method with such a
   parameter changes in the generated files on the next build, to the one kapt writes.
+- **The CodeQL job has its own Maven cache (#1358).** It shared `setup-java`'s key with four other
+  workflows, and a hit on it lacked the plugins the build needs, so Maven Central answered one run 429.
+  It now restores through `.github/actions/maven-cache` like the jobs in `build.yml`.
 
 ## [1.5.0] - 2026-12-01
 

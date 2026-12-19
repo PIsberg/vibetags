@@ -417,7 +417,7 @@ Static-analysis security scanning over Java sources.
 
 - Triggers: push/PR to `main`, weekly cron `0 0 * * 1` (Mondays midnight UTC).
 - Job permissions: `actions: read`, `contents: read`, `security-events: write`.
-- Steps: harden runner → checkout → `codeql-action/init` (language `java`) → set up JDK 21 → `cd vibetags-annotations && mvn install -B -q` (the library declares it as a plain dependency) → `cd vibetags && mvn clean install -B -q` → `cd vibetags-bom && mvn install -B -q` (the example imports the BOM, so it must be resolvable before the next step) → `cd examples/basic && mvn clean compile -B -q` (so CodeQL traces both library and consumer code) → `codeql-action/analyze` with category `/language:java`.
+- Steps: harden runner → checkout → `codeql-action/init` (language `java`) → set up JDK 21 → restore the Maven repository (`maven-cache` action, scope `analyze`) → `cd vibetags-annotations && mvn install -B -q` (the library declares it as a plain dependency) → `cd vibetags && mvn clean install -B -q` → `cd vibetags-bom && mvn install -B -q` (the example imports the BOM, so it must be resolvable before the next step) → `cd examples/basic && mvn clean compile -B -q` (so CodeQL traces both library and consumer code) → `codeql-action/analyze` with category `/language:java`.
 - Findings appear under the repository's Security → Code scanning tab.
 
 ---
@@ -717,8 +717,8 @@ A job occasionally fails resolving a plugin or library that is on Maven Central:
 <coordinates>` with `repo.maven.apache.org` in the searched locations (#1041). Central answers 429
 when about thirty jobs ask it for the same files at once, so the cure is asking less.
 
-Every job in `build.yml` that resolves from Central, and the Jazzer job in `fuzz.yml`, restores the
-repository through `.github/actions/maven-cache`:
+Every job in `build.yml` that resolves from Central, the Jazzer job in `fuzz.yml` and the CodeQL job
+restore the repository through `.github/actions/maven-cache`:
 
 - **One cache per job.** The key is `maven-<os>-<job id>.<hash>`, over the poms and Gradle build files
   outside `target/`, plus the `key-file` of a job that resolves a version no build file names
@@ -744,10 +744,11 @@ repository through `.github/actions/maven-cache`:
   A job that forgets to install a module fails only while the version in `vibetags-parent/pom.xml` is
   unpublished; after a release it resolves the published jar from Central instead.
 
-`MavenCacheWiringTest` pins the wiring. `codeql.yml`, `demo.yml`, `mutation.yml`,
-`nightly-perf.yml` and `publish.yml` keep `cache: maven` and share its one key. Any of them
-can be the one that saves it, `nightly-perf` on its Monday schedule included; they are left alone
-because none of the five failed a run between 2026-11-28 and 2026-12-18.
+`MavenCacheWiringTest` pins the wiring. `demo.yml`, `mutation.yml`, `nightly-perf.yml` and
+`publish.yml` keep `cache: maven` and share its one key. Any of them can be the one that saves it,
+`nightly-perf` on its Monday schedule included; they are left alone because none of them runs on a
+pull request or failed a run between 2026-11-28 and 2026-12-18. `codeql.yml` was the fifth until it
+was answered 429 for `maven-clean-plugin` right after a hit on that key, on 2026-12-19 (#1358).
 
 - **Rule:** when a failed job's only error is that message for an artifact Central serves (open
   `https://repo.maven.apache.org/maven2/<group path>/<artifact>/<version>/` to check), rerun the job.
