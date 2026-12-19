@@ -294,7 +294,8 @@ class JvmInlineClassesTest {
             assertEquals(Set.of(), result.valueClasses(), "cut to " + length);
             assertEquals(1, result.classFiles(), "cut to " + length);
             // Before the annotation is mentioned the file cannot hold one, and is not parsed.
-            assertEquals(length < mention ? 0 : 1, result.problems().size(), "cut to " + length);
+            assertEquals(length < mention ? List.of() : List.of(broken("the file ends early")), result.problems(),
+                "cut to " + length);
         }
     }
 
@@ -338,6 +339,28 @@ class JvmInlineClassesTest {
         assertEquals(1, result.problems().size());
         assertTrue(result.problems().get(0).startsWith("could not read class file " + jar + "!/com/acme/Broken.class ("),
             result.problems().get(0));
+    }
+
+    /** One entry that cannot be decompressed is one unreadable class file, not an unreadable jar (#1338). */
+    @Test
+    void aDamagedEntryDoesNotHideTheRestOfTheJar() throws Exception {
+        Path jar = dir.resolve("lib.jar");
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(jar))) {
+            for (String name : List.of("a/A", "b/B", "c/C")) {
+                entry(zip, name + ".class", new ClassBytes(name).inline().toBytes());
+            }
+        }
+        byte[] bytes = Files.readAllBytes(jar);
+        int data = 30 + bytes[26] + bytes[28];   // past the first local header, its name and its extra field
+        Arrays.fill(bytes, data, data + 4, (byte) 0xff);
+        Files.write(jar, bytes);
+        JvmInlineClasses.Result result = JvmInlineClasses.read(List.of(jar));
+        assertEquals(List.of("b.B", "c.C"), List.copyOf(result.valueClasses()));
+        assertEquals(3, result.classFiles());
+        assertEquals(1, result.problems().size(), result.problems().toString());
+        String problem = result.problems().get(0);
+        assertTrue(problem.startsWith("could not read class file " + jar + "!/a/A.class (")
+            && problem.endsWith(CANNOT_BE_SEEN), problem);
     }
 
     @Test

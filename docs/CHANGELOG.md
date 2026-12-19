@@ -146,6 +146,11 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   nothing and said no more. It now reads `project(':app').projectDir = file('apps/app')` and the
   `File(settingsDir, ...)` form, and prints a note for each listed module that has no directory.
 - **doctor reports a module name that is not a path instead of ending with an exception (#1345).**
+- **doctor `--classpath` reads on past a damaged jar entry (#1338).** One entry that could not be
+  decompressed ended the jar, so every value class after it was missed, and the finding blamed the whole
+  jar. It is now one unreadable class file, as in a directory.
+- **doctor says why a class file that ends early could not be read (#1339).** The reason was printed as
+  `(null)`.
 
 ## [1.5.0] - 2026-12-01
 
