@@ -510,4 +510,26 @@ class KotlinValueClassScanTest {
         assertEquals(List.of("2 @AILocked on fun f"),
             lost("@AILocked fun f(s: String = \"\"\"x\"\"\"\", id: Id) {}"));
     }
+
+    @Test
+    void aReceiverCountsLikeAParameter() {
+        assertEquals(List.of("2 @AILocked on fun g"), lost("@AILocked fun Id.g() {}"));
+        assertEquals(List.of(), lost("@AILocked fun String.g() {}"));
+    }
+
+    @Test
+    void aClassNestedTwoDeepIsNamedFromTheOutside() {
+        KotlinValueClassScan.Source nested = file("O.kt", "package q",
+            "class Outer { class Mid { @JvmInline value class Key(val s: String) } }");
+        assertEquals(List.of("3 @AILocked on fun f"), brief(KotlinValueClassScan.scan(List.of(nested,
+            file("A.kt", "package p", "import q.Outer", "@AILocked fun f(k: Outer.Mid.Key) {}")), Set.of()).findings()));
+    }
+
+    /** Only a class has a constructor, whatever the text after another type's name looks like. */
+    @Test
+    void anInterfaceOrObjectHasNoConstructorToLose() {
+        assertEquals(List.of("2 @AILocked on constructor C"), lost("class C @AILocked constructor(id: Id)"));
+        assertEquals(List.of(), lost("interface C @AILocked constructor(id: Id)"));
+        assertEquals(List.of(), lost("object C @AILocked constructor(id: Id)"));
+    }
 }
