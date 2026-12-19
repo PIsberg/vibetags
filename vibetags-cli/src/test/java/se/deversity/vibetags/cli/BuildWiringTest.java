@@ -165,12 +165,16 @@ class BuildWiringTest {
 
     @Test
     void javaKotlinAndGroovySourcesAnywhereUnderSrcCount() throws Exception {
-        write("pom.xml", pom(modules("j", "k", "g", "t"), PROCESSOR));
-        usesAnnotations("j");
-        write("k/src/test/kotlin/A.kt", "import se.deversity.vibetags.annotations.AILocked\n");
-        write("g/src/main/groovy/A.groovy", "import se.deversity.vibetags.annotations.AILocked\n");
-        write("t/src/main/resources/notes.txt", "se.deversity.vibetags.annotations\n");
-        assertEquals("modules: 3 use the annotations, all wired", wiring().get(1));
+        String text = "import se.deversity.vibetags.annotations.AILocked\n";
+        for (String source : new String[]{"java/src/main/java/A.java", "kotlin/src/test/kotlin/A.kt",
+                "groovy/src/main/groovy/A.groovy"}) {
+            write("pom.xml", pom(modules(source.substring(0, source.indexOf('/'))), PROCESSOR));
+            write(source, text);
+            assertEquals("modules: 1 use the annotations, all wired", wiring().get(1), source);
+        }
+        write("pom.xml", pom(modules("text"), PROCESSOR));
+        write("text/src/main/resources/notes.txt", text);
+        assertEquals("modules: none imports the annotations", wiring().get(1));
     }
 
     // A Gradle reactor.

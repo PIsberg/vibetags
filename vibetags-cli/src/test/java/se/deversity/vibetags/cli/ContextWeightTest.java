@@ -63,6 +63,19 @@ class ContextWeightTest {
     }
 
     @Test
+    void rowsAreSortedByPath() throws Exception {
+        for (String file : new String[]{"llms.txt", "GEMINI.md", "CLAUDE.md", ".cursorrules", "QWEN.md"}) {
+            Files.writeString(dir.resolve(file), "");
+        }
+        for (String rules : new String[]{".windsurf/rules", ".cursor/rules", ".claude/rules"}) {
+            Files.createDirectories(dir.resolve(rules));
+        }
+        List<String> names = report().stream().skip(2).map(l -> l.strip().split(" ")[0]).toList();
+        assertEquals(List.of(".cursorrules", "CLAUDE.md", "GEMINI.md", "QWEN.md", "llms.txt", "total", "scoped",
+            ".claude/rules/", ".cursor/rules/", ".windsurf/rules/"), names);
+    }
+
+    @Test
     void emptyAndUnreadableFilesAreNamed() throws Exception {
         Files.writeString(dir.resolve("CLAUDE.md"), "");
         Files.write(dir.resolve(".cursorrules"), new byte[]{(byte) 0xC3, (byte) 0x28});   // not UTF-8
