@@ -43,7 +43,7 @@ final class ValueClasses {
     }
 
     static boolean isValueClass(@Nullable KSTypeReference reference) {
-        return reference != null && isValueClass(JvmTypes.expandAliases(reference.resolve()).getDeclaration());
+        return reference != null && isValueClass(KotlinTypes.expand(reference.resolve(), JvmTypes.Scope.empty()).declaration());
     }
 
     /** A value class other than {@code kotlin.Result}, which the compiler never mangles for. */

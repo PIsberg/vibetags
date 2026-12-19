@@ -137,10 +137,8 @@ final class FunctionStubs {
             function.getSimpleName().asString(), scope, spelling);
         addParameters(method, function.getParameters(), scope, spelling);
         if (suspend) {
-            TypeMirror result = context.types.render(function.getReturnType(), JvmTypes.Position.ARGUMENT, scope);
             method.addParameter(new KVariableElement(ElementKind.PARAMETER, "$completion", Set.of(),
-                context.types.declared("kotlin.coroutines.Continuation",
-                    List.of(new KTypeMirror.Wildcard(null, result)))));
+                context.types.completion(function.getReturnType(), scope, spelling.suppressWildcards())));
         }
         annotations.place(function, method, ElementType.METHOD);
         return method;

@@ -51,7 +51,7 @@ final class PropertyStubs {
             return; // no accessors: a const, a @JvmField, or a private property read directly
         }
         boolean exposed = owner.exposeBoxed() || annotations.has(property, JvmNames.EXPOSE_BOXED);
-        StubOwner.Spelling spelling = owner.spelling(property, exposed);
+        StubOwner.Spelling spelling = owner.accessorSpelling(exposed);
         getter(property, owner, spelling, uses);
         setter(property, owner, spelling, uses);
     }

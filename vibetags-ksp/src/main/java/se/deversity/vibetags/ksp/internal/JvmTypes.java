@@ -1,21 +1,18 @@
 package se.deversity.vibetags.ksp.internal;
 
-import com.google.devtools.ksp.UtilsKt;
-import com.google.devtools.ksp.symbol.ClassKind;
 import com.google.devtools.ksp.symbol.KSAnnotated;
 import com.google.devtools.ksp.symbol.KSAnnotation;
-import com.google.devtools.ksp.symbol.KSClassDeclaration;
 import com.google.devtools.ksp.symbol.KSDeclaration;
 import com.google.devtools.ksp.symbol.KSName;
 import com.google.devtools.ksp.symbol.KSType;
-import com.google.devtools.ksp.symbol.KSTypeAlias;
 import com.google.devtools.ksp.symbol.KSTypeArgument;
 import com.google.devtools.ksp.symbol.KSTypeParameter;
 import com.google.devtools.ksp.symbol.KSTypeReference;
 import com.google.devtools.ksp.symbol.KSValueArgument;
-import com.google.devtools.ksp.symbol.Modifier;
 import com.google.devtools.ksp.symbol.Variance;
 import org.jspecify.annotations.Nullable;
+import se.deversity.vibetags.ksp.internal.KotlinTypes.Argument;
+import se.deversity.vibetags.ksp.internal.KotlinTypes.Expanded;
 
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
@@ -24,6 +21,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -40,11 +38,15 @@ import java.util.regex.Pattern;
  *       {@code Void}, {@code Result} at the top of a signature erases to {@code Object}.</li>
  *   <li>Function types become {@code kotlin.jvm.functions.FunctionN}; a suspend function type gains
  *       a {@code Continuation} parameter and returns {@code Object}.</li>
- *   <li>In a parameter, declaration-site variance becomes a wildcard: {@code in} always gives
- *       {@code ? super}, and {@code out} gives {@code ? extends} unless the argument's class is final
- *       ({@code List<String>} stays as written, {@code Set<Animal>} becomes
- *       {@code Set<? extends Animal>}). Return and field types get none.</li>
+ *   <li>In a parameter, declaration-site variance becomes a wildcard where it lets a Java caller pass
+ *       more: {@code in} gives {@code ? super} unless the argument is {@code Any}, and {@code out}
+ *       gives {@code ? extends} unless the argument can have no subtype ({@code List<String>} stays
+ *       as written, {@code Set<Animal>} becomes {@code Set<? extends Animal>}). Return and field
+ *       types get none; {@link Wildcards} has the rest.</li>
  * </ul>
+ * {@code kotlinc-signatures.txt} in this module's tests holds the parameter types to what kotlinc
+ * itself writes.
+ *
  * {@code @JvmSuppressWildcards} (on a class, function, property, type or argument) removes them,
  * and {@code @JvmWildcard} on an argument forces one; see {@link #argument}.
  */
@@ -64,6 +66,7 @@ final class JvmTypes {
 
     private static final Pattern FUNCTION = Pattern.compile("kotlin\\.Function(\\d+)");
     private static final Pattern SUSPEND_FUNCTION = Pattern.compile("kotlin\\.coroutines\\.SuspendFunction(\\d+)");
+    private static final String JVM_FUNCTION = "kotlin.jvm.functions.Function";
     private static final String CONTINUATION = "kotlin.coroutines.Continuation";
     private static final String OBJECT = "java.lang.Object";
     private static final String JVM_SUPPRESS_WILDCARDS = "kotlin.jvm.JvmSuppressWildcards";
@@ -140,43 +143,37 @@ final class JvmTypes {
 
     /** Renders {@code reference} at {@code position}, with {@code scope} resolving type parameters. */
     TypeMirror render(@Nullable KSTypeReference reference, Position position, Scope scope) {
-        return render(reference, position, scope, false);
+        return render(reference, position, scope, null, false);
     }
 
     /**
-     * As {@link #render(KSTypeReference, Position, Scope)}, inside a declaration whose
-     * {@code @JvmSuppressWildcards} (its own, or its class's) is {@code suppressed}.
+     * As {@link #render(KSTypeReference, Position, Scope)}, inside a declaration where a
+     * {@code @JvmSuppressWildcards} with the value {@code suppressed} is in force, if not null. With
+     * {@code boxed} a value class at the top of the signature keeps its own type instead of its
+     * underlying one, as in the variant {@code @JvmExposeBoxed} exposes ({@code exposed(com.fx.wc.Eid)}).
      */
-    TypeMirror render(@Nullable KSTypeReference reference, Position position, Scope scope, boolean suppressed) {
-        return render(reference, position, scope, suppressed, false);
-    }
-
-    /**
-     * As {@link #render(KSTypeReference, Position, Scope, boolean)}, and with {@code boxed} a value
-     * class at the top of the signature keeps its own type instead of its underlying one, as in the
-     * variant {@code @JvmExposeBoxed} exposes ({@code exposed(com.fx.wc.Eid)}).
-     */
-    TypeMirror render(@Nullable KSTypeReference reference, Position position, Scope scope, boolean suppressed,
-                      boolean boxed) {
+    TypeMirror render(@Nullable KSTypeReference reference, Position position, Scope scope,
+                      @Nullable Boolean suppressed, boolean boxed) {
         if (reference == null) {
             return declared(OBJECT, List.of());
         }
         Boolean own = suppression(reference);
-        Mode mode = new Mode(position == Position.PARAMETER, own != null ? own : suppressed, boxed);
-        return render(reference.resolve(), position, scope, mode);
+        Mode mode = new Mode(Wildcards.at(position).under(own != null ? own : suppressed), boxed);
+        return render(KotlinTypes.expand(reference.resolve(), scope), position, mode);
     }
 
-    /**
-     * Where a type is being rendered: inside a parameter (the only place Kotlin writes wildcards),
-     * and whether {@code @JvmSuppressWildcards} is in force there.
-     */
-    private record Mode(boolean parameter, boolean suppressed, boolean boxed) {
-        boolean wildcards() {
-            return parameter && !suppressed;
-        }
+    /** The {@code Continuation} parameter of a suspend function that returns {@code result}. */
+    TypeMirror completion(@Nullable KSTypeReference result, Scope scope, @Nullable Boolean suppressed) {
+        Mode mode = new Mode(Wildcards.PARAMETER.under(suppressed), false);
+        Argument argument = new Argument(Variance.INVARIANT, result, null, scope);
+        return declared(CONTINUATION, List.of(argument(argument, Variance.CONTRAVARIANT, mode)));
+    }
 
-        Mode suppressing(boolean suppress) {
-            return new Mode(parameter, suppress, boxed);
+    /** Which wildcards a type gets where it is rendered, and whether a value class stays one there. */
+    private record Mode(Wildcards wildcards, boolean boxed) {
+
+        Mode inside(Variance argument) {
+            return new Mode(wildcards.inside(argument), boxed);
         }
     }
 
@@ -184,7 +181,10 @@ final class JvmTypes {
      * The {@code @JvmSuppressWildcards} written on {@code annotated}: its {@code suppress} value,
      * or {@code null} when there is none, so the enclosing declaration's setting applies.
      */
-    static @Nullable Boolean suppression(KSAnnotated annotated) {
+    static @Nullable Boolean suppression(@Nullable KSAnnotated annotated) {
+        if (annotated == null) {
+            return null;
+        }
         Iterator<KSAnnotation> it = annotated.getAnnotations().iterator();
         while (it.hasNext()) {
             KSAnnotation annotation = it.next();
@@ -228,213 +228,199 @@ final class JvmTypes {
         return new KTypeMirror.Declared(element, arguments);
     }
 
-    private TypeMirror render(KSType original, Position position, Scope scope, Mode mode) {
-        KSType type = expandAliases(original);
-        if (type.isError()) {
+    static boolean isPrimitive(String kotlinQualifiedName) {
+        return PRIMITIVES.containsKey(kotlinQualifiedName);
+    }
+
+    private TypeMirror render(Expanded type, Position position, Mode mode) {
+        if (type.type().isError()) {
             return declared("error.NonExistentClass", List.of());
         }
-        KSDeclaration declaration = type.getDeclaration();
-        if (declaration instanceof KSTypeParameter parameter) {
-            return scope.variable(parameter.getName().asString());
+        if (type.declaration() instanceof KSTypeParameter parameter) {
+            String name = parameter.getName().asString();
+            // Still bound here only as the value of a value class whose parameter has no bound.
+            return type.scope().binding(name) != null ? declared(OBJECT, List.of()) : type.scope().variable(name);
         }
-        String name = qualifiedName(declaration);
-        TypeMirror special = null;
-        if (position != Position.ARGUMENT) {
-            boolean nullable = original.isMarkedNullable() || type.isMarkedNullable();
-            special = atTop(name, declaration, nullable, position, scope, mode);
-        }
+        TypeMirror special = position == Position.ARGUMENT ? null : atTop(type, position, mode);
         if (special == null) {
-            special = arrayOrFunction(name, type, scope, mode);
+            special = arrayOrFunction(type, mode);
         }
-        return special != null ? special
-            : declaredWithArguments(javaName(name), declaration, type.getArguments(), scope, mode);
+        if (special != null) {
+            return special;
+        }
+        List<KSTypeParameter> parameters = type.declaration().getTypeParameters();
+        return withArguments(javaName(type.name()), type, mode,
+            i -> i < parameters.size() ? parameters.get(i).getVariance() : Variance.INVARIANT);
     }
 
     /** What only the top of a signature spells differently: void, a primitive, an unwrapped class. */
-    private @Nullable TypeMirror atTop(String name, KSDeclaration declaration, boolean nullable, Position position,
-                                       Scope scope, Mode mode) {
-        if ("kotlin.Unit".equals(name) && position == Position.RETURN) {
+    private @Nullable TypeMirror atTop(Expanded type, Position position, Mode mode) {
+        String name = type.name();
+        if ("kotlin.Unit".equals(name) && position == Position.RETURN && !type.nullable()) {
             return KTypeMirror.NoneType.VOID;
         }
         TypeKind primitive = PRIMITIVES.get(name);
-        if (primitive != null && !nullable) {
+        if (primitive != null && !type.nullable()) {
             return new KTypeMirror.Primitive(primitive);
         }
         if ("kotlin.Result".equals(name)) {
-            return declared(OBJECT, List.of());
+            return type.nullable() ? null : declared(OBJECT, List.of());
         }
-        return !mode.boxed() && isValueClass(declaration) && declaration instanceof KSClassDeclaration valueClass
-            ? underlyingOf(valueClass, position, scope) : null;
+        Expanded underlying = mode.boxed() ? null : KotlinTypes.underlying(type);
+        if (underlying == null) {
+            return null;
+        }
+        // @JvmSuppressWildcards counts only for a type written with arguments, which OfList is not.
+        return render(underlying, position,
+            type.arguments().isEmpty() ? new Mode(Wildcards.at(position), false) : mode);
     }
 
     /** The types with a spelling of their own in any position, or null for an ordinary class. */
-    private @Nullable TypeMirror arrayOrFunction(String name, KSType type, Scope scope, Mode mode) {
+    private @Nullable TypeMirror arrayOrFunction(Expanded type, Mode mode) {
+        String name = type.name();
         TypeKind primitiveArray = PRIMITIVE_ARRAYS.get(name);
         if (primitiveArray != null) {
             return new KTypeMirror.Arr(new KTypeMirror.Primitive(primitiveArray));
         }
         if ("kotlin.Array".equals(name)) {
-            return new KTypeMirror.Arr(arrayComponent(type, scope, mode));
+            return new KTypeMirror.Arr(arrayComponent(type, mode));
         }
         Matcher function = FUNCTION.matcher(name);
         if (function.matches()) {
-            return function("kotlin.jvm.functions.Function" + function.group(1), type.getArguments(),
-                null, scope, mode);
+            int result = type.arguments().size() - 1;
+            return withArguments(JVM_FUNCTION + function.group(1), type, mode,
+                i -> i < result ? Variance.CONTRAVARIANT : Variance.COVARIANT);
         }
         Matcher suspend = SUSPEND_FUNCTION.matcher(name);
-        if (suspend.matches()) {
-            int arity = Integer.parseInt(suspend.group(1));
-            return function("kotlin.jvm.functions.Function" + (arity + 1), type.getArguments(),
-                CONTINUATION, scope, mode);
-        }
-        return null;
+        return suspend.matches()
+            ? suspendFunction(JVM_FUNCTION + (Integer.parseInt(suspend.group(1)) + 1), type, mode) : null;
     }
 
-    /** {@code type} with every type alias expanded to what it names. */
-    static KSType expandAliases(KSType type) {
-        KSType current = type;
-        // Bounded: an alias chain cannot be longer than the aliases a project declares, and a
-        // cycle is a compile error, but a bound costs nothing against a malformed input.
-        for (int depth = 0; depth < 32 && current.getDeclaration() instanceof KSTypeAlias alias; depth++) {
-            current = alias.getType().resolve();
-        }
-        return current;
-    }
-
-    private TypeMirror arrayComponent(KSType array, Scope scope, Mode mode) {
-        List<KSTypeArgument> arguments = array.getArguments();
-        if (arguments.isEmpty() || arguments.get(0).getType() == null
-                || arguments.get(0).getVariance() == Variance.STAR) {
+    private TypeMirror arrayComponent(Expanded array, Mode mode) {
+        if (array.arguments().isEmpty()) {
             return declared(OBJECT, List.of());
         }
-        KSTypeReference component = arguments.get(0).getType();
-        // An array's element keeps its own wildcards but loses the array's projection:
-        // Array<out Any> is Object[], not ? extends Object[].
-        return component == null ? declared(OBJECT, List.of())
-            : render(component.resolve(), Position.ARGUMENT, scope, mode);
+        // The array's own projection leaves no wildcard: Array<out Any> is Object[], and anything can
+        // be in an Array<in Dog>.
+        Argument component = Argument.of(array.arguments().get(0), array.scope());
+        Expanded type = component.expanded();
+        return type == null || component.variance() == Variance.CONTRAVARIANT ? declared(OBJECT, List.of())
+            : render(type, Position.ARGUMENT, mode.inside(component.variance()));
     }
 
-    private static boolean isValueClass(KSDeclaration declaration) {
-        return declaration instanceof KSClassDeclaration cls
-            && (cls.getModifiers().contains(Modifier.VALUE) || cls.getModifiers().contains(Modifier.INLINE));
-    }
-
-    private @Nullable TypeMirror underlyingOf(KSClassDeclaration valueClass, Position position, Scope scope) {
-        var constructor = valueClass.getPrimaryConstructor();
-        if (constructor == null || constructor.getParameters().size() != 1) {
-            return null;
-        }
-        return render(constructor.getParameters().get(0).getType(), position, scope);
-    }
-
-    /**
-     * {@code kotlin.jvm.functions.FunctionN}: every parameter contravariant, the result covariant.
-     * A suspend function type appends {@code Continuation<result>} and returns {@code Any?}.
-     */
-    private TypeMirror function(String javaName, List<KSTypeArgument> arguments,
-                                @Nullable String continuation, Scope scope, Mode mode) {
-        boolean wildcards = mode.wildcards();
+    /** A suspend function type gains a {@code Continuation<result>} parameter and returns {@code Any?}. */
+    private TypeMirror suspendFunction(String javaName, Expanded type, Mode mode) {
         List<TypeMirror> rendered = new ArrayList<>();
-        int last = arguments.size() - 1;
-        for (int i = 0; i < last; i++) {
-            rendered.add(argument(arguments.get(i), Variance.CONTRAVARIANT, scope, mode));
-        }
-        if (continuation != null) {
-            TypeMirror result = last >= 0 ? argument(arguments.get(last), Variance.CONTRAVARIANT, scope, mode)
-                : declared("kotlin.Unit", List.of());
-            TypeMirror inner = last >= 0 ? stripWildcard(result) : result;
-            TypeMirror continuationType = declared(continuation,
-                List.of(wildcards ? new KTypeMirror.Wildcard(null, inner) : inner));
-            rendered.add(wildcards ? new KTypeMirror.Wildcard(null, continuationType) : continuationType);
+        Iterator<KSTypeArgument> arguments = type.arguments().iterator();
+        while (arguments.hasNext()) {
+            Argument argument = Argument.of(arguments.next(), type.scope());
+            if (arguments.hasNext()) {
+                rendered.add(argument(argument, Variance.CONTRAVARIANT, mode));
+                continue;
+            }
+            TypeMirror completion = declared(CONTINUATION,
+                List.of(argument(argument, Variance.CONTRAVARIANT, mode.inside(Variance.CONTRAVARIANT))));
             TypeMirror object = declared(OBJECT, List.of());
-            rendered.add(wildcards ? new KTypeMirror.Wildcard(object, null) : object);
-        } else if (last >= 0) {
-            rendered.add(argument(arguments.get(last), Variance.COVARIANT, scope, mode));
+            boolean omitted = mode.wildcards().omitted();
+            rendered.add(omitted ? completion : new KTypeMirror.Wildcard(null, completion));
+            rendered.add(omitted ? object : new KTypeMirror.Wildcard(object, null));
         }
         return declared(javaName, rendered);
     }
 
-    private static TypeMirror stripWildcard(TypeMirror type) {
-        if (type instanceof KTypeMirror.Wildcard wildcard) {
-            TypeMirror bound = wildcard.getSuperBound() != null ? wildcard.getSuperBound() : wildcard.getExtendsBound();
-            return bound != null ? bound : type;
-        }
-        return type;
-    }
-
-    private TypeMirror declaredWithArguments(String javaName, KSDeclaration declaration,
-                                             List<KSTypeArgument> arguments, Scope scope, Mode mode) {
-        List<KSTypeParameter> parameters = declaration.getTypeParameters();
-        List<TypeMirror> rendered = new ArrayList<>(arguments.size());
-        for (int i = 0; i < arguments.size(); i++) {
-            Variance declared = i < parameters.size() ? parameters.get(i).getVariance() : Variance.INVARIANT;
-            rendered.add(argument(arguments.get(i), declared, scope, mode));
+    /** {@code javaName} with the arguments of {@code type}, whose parameters are declared {@code variance}. */
+    private TypeMirror withArguments(String javaName, Expanded type, Mode mode, IntFunction<Variance> variance) {
+        List<TypeMirror> rendered = new ArrayList<>();
+        for (int i = 0; i < type.arguments().size(); i++) {
+            Argument argument = Argument.of(type.arguments().get(i), type.scope());
+            Variance declared = variance.apply(i);
+            if (KotlinTypes.erasesType(argument, declared)) {
+                return declared(javaName, List.of()); // Out<Nothing> is written as the raw Out
+            }
+            rendered.add(argument(argument, declared, mode));
         }
         return declared(javaName, rendered);
     }
 
     /**
-     * One type argument, with the wildcard Kotlin's JVM signature gives it in a parameter.
+     * One type argument, with the wildcard Kotlin's JVM signature gives it.
      *
      * <p>{@code @JvmSuppressWildcards} on the argument applies to the argument's own wildcard as
      * well as to everything inside it ({@code Map<String, @JvmSuppressWildcards List<Base>>} is
-     * {@code Map<String,List<Base>>}); {@code @JvmWildcard} forces the wildcard even on a final class
-     * and even where suppression is in force. Both measured against kapt ({@code StubParityTest}).
+     * {@code Map<String,List<Base>>}); {@code @JvmWildcard} forces the argument's own wildcard, also on
+     * a final class and where suppression is in force, and changes nothing inside it.
      */
-    private TypeMirror argument(KSTypeArgument argument, Variance declared, Scope scope, Mode mode) {
-        Variance use = argument.getVariance();
-        KSTypeReference reference = argument.getType();
-        if (use == Variance.STAR || reference == null) {
-            return mode.wildcards() ? new KTypeMirror.Wildcard(null, null) : declared(OBJECT, List.of());
+    private TypeMirror argument(Argument argument, Variance declared, Mode mode) {
+        Expanded type = argument.expanded();
+        if (type == null || (declared == Variance.CONTRAVARIANT && KotlinTypes.isNothing(type))) {
+            return new KTypeMirror.Wildcard(null, null);
         }
-        Boolean own = suppression(reference);
+        Boolean own = suppression(argument.type());
         if (own == null) {
-            own = suppression(argument);
+            own = suppression(argument.written());
         }
-        Mode inner = own == null ? mode : mode.suppressing(own);
-        boolean forced = mode.parameter() && (forcesWildcard(reference) || forcesWildcard(argument));
-        KSType type = reference.resolve();
-        TypeMirror rendered = render(type, Position.ARGUMENT, scope, inner);
-        if (!forced && !inner.wildcards()) {
-            return rendered;
-        }
-        return switch (effective(use, declared)) {
+        boolean forced = own == null && (forcesWildcard(argument.type()) || forcesWildcard(argument.written()));
+        Wildcards wildcards = forced ? Wildcards.ALWAYS : mode.wildcards().under(own);
+        Mode inside = forced ? mode
+            : new Mode(wildcards, mode.boxed()).inside(KotlinTypes.effective(declared, argument.variance()));
+        TypeMirror rendered = render(type, Position.ARGUMENT, inside);
+        return switch (wildcard(argument.variance(), declared, type, wildcards)) {
             case CONTRAVARIANT -> new KTypeMirror.Wildcard(null, rendered);
-            case COVARIANT -> forced || !isFinal(expandAliases(type))
-                ? new KTypeMirror.Wildcard(rendered, null) : rendered;
+            case COVARIANT -> new KTypeMirror.Wildcard(rendered, null);
             default -> rendered;
         };
     }
 
-    /** The variance written at the use when there is one, and otherwise the parameter's own. */
-    private static Variance effective(Variance use, Variance declared) {
-        return use == Variance.INVARIANT ? declared : use;
+    /** The wildcard of an argument written with {@code use}; invariant for none. */
+    private static Variance wildcard(Variance use, Variance declared, Expanded type, Wildcards wildcards) {
+        if (declared == Variance.INVARIANT) {
+            return use;
+        }
+        if (wildcards.omitted()) {
+            return Variance.INVARIANT;
+        }
+        Variance effective = KotlinTypes.effective(declared, use);
+        if (wildcards == Wildcards.ALWAYS || effective != declared) {
+            return effective;
+        }
+        boolean useful = declared == Variance.COVARIANT ? KotlinTypes.hasSubtypes(type) : !KotlinTypes.isAny(type);
+        return useful ? declared : Variance.INVARIANT;
     }
 
-    /**
-     * Whether Kotlin treats {@code type}'s class as final for wildcard purposes. A type parameter
-     * is not; an interface, abstract, open or sealed class is not; everything else is, including
-     * the primitives, {@code String} and a Kotlin {@code object}.
-     */
-    private static boolean isFinal(KSType type) {
-        KSDeclaration declaration = type.getDeclaration();
-        if (!(declaration instanceof KSClassDeclaration cls)) {
-            return false;
-        }
-        if ("kotlin.Any".equals(qualifiedName(cls))) {
-            return false;
-        }
-        return cls.getClassKind() != ClassKind.INTERFACE && !UtilsKt.isOpen(cls);
+    /** What a parameter of a type alias or a value class stands for, and the scope that was written in. */
+    record Binding(KSTypeArgument argument, Scope scope) {
     }
 
     /** Type parameters in scope for a declaration: its own, then its enclosing class's. */
     static final class Scope {
         private final Map<String, KTypeParameterElement> parameters;
+        private final Map<String, KSTypeArgument> bound;
         private final @Nullable Scope outer;
 
         Scope(Map<String, KTypeParameterElement> parameters, @Nullable Scope outer) {
+            this(parameters, Map.of(), outer);
+        }
+
+        private Scope(Map<String, KTypeParameterElement> parameters, Map<String, KSTypeArgument> bound,
+                      @Nullable Scope outer) {
             this.parameters = parameters;
+            this.bound = bound;
             this.outer = outer;
+        }
+
+        /** Inside a type alias or a value class used in {@code outer} with {@code arguments}. */
+        static Scope binding(List<KSTypeParameter> parameters, List<KSTypeArgument> arguments, Scope outer) {
+            Map<String, KSTypeArgument> bound = new HashMap<>();
+            for (int i = 0; i < Math.min(parameters.size(), arguments.size()); i++) {
+                bound.put(parameters.get(i).getName().asString(), arguments.get(i));
+            }
+            return new Scope(Map.of(), bound, outer);
+        }
+
+        /** What {@code name} stands for when this is the scope of an alias or a value class, or null. */
+        @Nullable Binding binding(String name) {
+            KSTypeArgument argument = bound.get(name);
+            return argument == null || outer == null ? null : new Binding(argument, outer);
         }
 
         static Scope empty() {

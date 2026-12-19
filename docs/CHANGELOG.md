@@ -67,6 +67,12 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   on the line after its property was left out of the property's range, so the line the lock is
   written on was not protected; so was a setter after a getter with a `{ }` body. The range of a
   property, and of a locked accessor in it, now runs to the last accessor.
+- **The KSP front end spells parameter types as the Kotlin compiler does (#1330).** An element's path
+  includes its parameter types, so a function with one of these shapes had another path under KSP
+  than under kapt: a generic type alias (the path named the alias's own type variable), a nullable or
+  generic value class, `Array<in T>`, nested generics, an enum or `Any` as a type argument, `Nothing`,
+  and `@JvmSuppressWildcards` on a property or with `false`. **Migration:** such a path changes in the
+  generated files on the next build. A test now compares 70 signatures with those kotlinc writes.
 
 ## [1.5.0] - 2026-12-01
 
