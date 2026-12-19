@@ -35,7 +35,6 @@ CLASS public final com.sm.Solo extends com.sm.Animal implements [java.io.Seriali
 CLASS public final com.sm.Nothingness extends java.lang.Object implements [] at Classes.kt:20-20
   @AILocked(reason=data object)
     CONSTRUCTOR public final <init> returns void at Classes.kt:20-20
-    METHOD public final copy returns com.sm.Nothingness at Classes.kt:20-20
 CLASS public com.sm.Tree extends java.lang.Object implements [] at Classes.kt:21-21
   @AILocked(reason=sealed)
     CONSTRUCTOR public final <init> returns void at Classes.kt:21-21
@@ -53,9 +52,6 @@ CLASS public com.sm.Tree extends java.lang.Object implements [] at Classes.kt:21
         METHOD public getR returns com.sm.Tree at Classes.kt:21-21
         METHOD public final component1 returns com.sm.Tree at Classes.kt:21-21
         METHOD public final component2 returns com.sm.Tree at Classes.kt:21-21
-        METHOD public final copy returns com.sm.Tree.Node at Classes.kt:21-21
-            PARAMETER l of com.sm.Tree
-            PARAMETER r of com.sm.Tree
         METHOD public final copy returns com.sm.Tree.Node at Classes.kt:21-21
             PARAMETER l of com.sm.Tree
             PARAMETER r of com.sm.Tree
@@ -137,12 +133,6 @@ CLASS public final com.sm.Copied extends java.lang.Object implements [] at Class
         PARAMETER b of java.util.List<? extends com.sm.Animal>
         PARAMETER c of java.lang.String
           @AILoadBearing(breaksIf=, invariant=private copied, suppressAudit=false)
-    METHOD public final copy returns com.sm.Copied at Classes.kt:43-48
-        PARAMETER a of int
-          @AILoadBearing(breaksIf=, invariant=copied, suppressAudit=false)
-        PARAMETER b of java.util.List<? extends com.sm.Animal>
-        PARAMETER c of java.lang.String
-          @AILoadBearing(breaksIf=, invariant=private copied, suppressAudit=false)
 CLASS public final com.sm.Amount extends java.lang.Object implements [] at Classes.kt:49-51
   @JvmInline()
   @AILocked(reason=value class)
@@ -195,8 +185,8 @@ CLASS public final com.sm.Dog extends com.sm.Animal implements [] at Properties.
 CLASS public final com.sm.Uid extends java.lang.Object implements [] at Properties.kt:9-9
   @JvmInline()
     FIELD private final raw of java.lang.String at Properties.kt:9-9
-CLASS public abstract com.sm.Props extends java.lang.Object implements [] at Properties.kt:22-62
-    CONSTRUCTOR public final <init> returns void at Properties.kt:22-62
+CLASS public abstract com.sm.Props extends java.lang.Object implements [] at Properties.kt:22-63
+    CONSTRUCTOR public final <init> returns void at Properties.kt:22-63
         PARAMETER a of int
         PARAMETER b of java.util.List<? extends com.sm.Animal>
           @AILoadBearing(breaksIf=, invariant=ctor var, suppressAudit=false)
@@ -244,6 +234,7 @@ CLASS public abstract com.sm.Props extends java.lang.Object implements [] at Pro
     METHOD public getLazily returns java.lang.String at Properties.kt:35-35
       @AILocked(reason=delegated getter)
     FIELD private final onDelegate$delegate of java.lang.String at Properties.kt:36-36
+      @AILocked(reason=delegate target)
     METHOD public getOnDelegate returns java.lang.String at Properties.kt:36-36
     FIELD private hidden of int at Properties.kt:37-37
       @AILocked(reason=private)
@@ -278,99 +269,99 @@ CLASS public abstract com.sm.Props extends java.lang.Object implements [] at Pro
       @AILocked(reason=on the setter)
         PARAMETER p0 of int
           @AILoadBearing(breaksIf=, invariant=on the parameter, suppressAudit=false)
-    METHOD public getNoField returns int at Properties.kt:48-48
-    METHOD public abstract getOpen returns int at Properties.kt:49-49
+    METHOD public getNoField returns int at Properties.kt:49-49
+    METHOD public abstract getOpen returns int at Properties.kt:50-50
       @AILocked(reason=abstract getter)
-    METHOD public abstract setOpen returns void at Properties.kt:49-49
+    METHOD public abstract setOpen returns void at Properties.kt:50-50
       @AILocked(reason=abstract setter)
         PARAMETER p0 of int
-    FIELD private renamed of int at Properties.kt:50-50
-    METHOD public fetch returns int at Properties.kt:50-50
+    FIELD private renamed of int at Properties.kt:51-51
+    METHOD public fetch returns int at Properties.kt:51-51
       @AILocked(reason=renamed getter)
       @JvmName(name=fetch)
-    METHOD public store returns void at Properties.kt:50-50
+    METHOD public store returns void at Properties.kt:51-51
       @JvmName(name=store)
         PARAMETER p0 of int
-    FIELD private uid of java.lang.String at Properties.kt:51-51
-    FIELD private quiet of java.util.List<com.sm.Animal> at Properties.kt:52-52
-    METHOD public getQuiet returns java.util.List<com.sm.Animal> at Properties.kt:52-52
+    FIELD private uid of java.lang.String at Properties.kt:52-52
+    FIELD private quiet of java.util.List<com.sm.Animal> at Properties.kt:53-53
+    METHOD public getQuiet returns java.util.List<com.sm.Animal> at Properties.kt:53-53
       @AILocked(reason=suppressed)
-    METHOD public setQuiet returns void at Properties.kt:52-52
+    METHOD public setQuiet returns void at Properties.kt:53-53
         PARAMETER p0 of java.util.List<? extends com.sm.Animal>
-    FIELD private loud of java.util.List<com.sm.Animal> at Properties.kt:53-53
-    METHOD public getLoud returns java.util.List<com.sm.Animal> at Properties.kt:53-53
-    METHOD public setLoud returns void at Properties.kt:53-53
+    FIELD private loud of java.util.List<com.sm.Animal> at Properties.kt:54-54
+    METHOD public getLoud returns java.util.List<com.sm.Animal> at Properties.kt:54-54
+    METHOD public setLoud returns void at Properties.kt:54-54
       @AILocked(reason=wildcard)
         PARAMETER p0 of java.util.List<? extends com.sm.Animal>
-    CLASS public final com.sm.Props.Named nested extends java.lang.Object implements [] at Properties.kt:55-61
-        CONSTRUCTOR public final <init> returns void at Properties.kt:55-61
-        METHOD public getHoisted returns int at Properties.kt:56-56
-        METHOD public getStatic returns int at Properties.kt:59-59
+    CLASS public final com.sm.Props.Named nested extends java.lang.Object implements [] at Properties.kt:56-62
+        CONSTRUCTOR public final <init> returns void at Properties.kt:56-62
+        METHOD public getHoisted returns int at Properties.kt:57-57
+        METHOD public getStatic returns int at Properties.kt:60-60
           @AILocked(reason=static getter)
-        METHOD public setStatic returns void at Properties.kt:59-59
+        METHOD public setStatic returns void at Properties.kt:60-60
           @AILocked(reason=static setter)
             PARAMETER p0 of int
-        METHOD public getComputed returns int at Properties.kt:60-60
+        METHOD public getComputed returns int at Properties.kt:61-61
           @AILocked(reason=not static)
-    FIELD private static final hoisted of int at Properties.kt:56-56
+    FIELD private static final hoisted of int at Properties.kt:57-57
       @AILocked(reason=companion val)
-    FIELD public static final CONST of int at Properties.kt:57-57
+    FIELD public static final CONST of int at Properties.kt:58-58
       @AILocked(reason=companion const)
-    FIELD public static final jvmField of int at Properties.kt:58-58
+    FIELD public static final jvmField of int at Properties.kt:59-59
       @JvmField()
       @AILocked(reason=companion JvmField)
-    FIELD private static static of int at Properties.kt:59-59
-    METHOD public static getStatic returns int at Properties.kt:59-59
+    FIELD private static static of int at Properties.kt:60-60
+    METHOD public static getStatic returns int at Properties.kt:60-60
       @AILocked(reason=static getter)
-    METHOD public static setStatic returns void at Properties.kt:59-59
+    METHOD public static setStatic returns void at Properties.kt:60-60
       @AILocked(reason=static setter)
         PARAMETER p0 of int
-CLASS public final com.sm.Single extends java.lang.Object implements [] at Properties.kt:64-68
-    CONSTRUCTOR public final <init> returns void at Properties.kt:64-68
-    FIELD private static final one of int at Properties.kt:65-65
+CLASS public final com.sm.Single extends java.lang.Object implements [] at Properties.kt:65-69
+    CONSTRUCTOR public final <init> returns void at Properties.kt:65-69
+    FIELD private static final one of int at Properties.kt:66-66
       @AILocked(reason=object val)
-    METHOD public getOne returns int at Properties.kt:65-65
-    FIELD private static two of int at Properties.kt:66-66
-    METHOD public getTwo returns int at Properties.kt:66-66
+    METHOD public getOne returns int at Properties.kt:66-66
+    FIELD private static two of int at Properties.kt:67-67
+    METHOD public getTwo returns int at Properties.kt:67-67
       @AILocked(reason=object JvmStatic)
-    METHOD public setTwo returns void at Properties.kt:66-66
+    METHOD public setTwo returns void at Properties.kt:67-67
         PARAMETER p0 of int
-    FIELD public static final THREE of int at Properties.kt:67-67
+    FIELD public static final THREE of int at Properties.kt:68-68
       @AILocked(reason=object const)
-INTERFACE public abstract com.sm.HasProps extends none implements [] at Properties.kt:70-80
-    METHOD public abstract getNeeded returns int at Properties.kt:71-71
+INTERFACE public abstract com.sm.HasProps extends none implements [] at Properties.kt:71-81
+    METHOD public abstract getNeeded returns int at Properties.kt:72-72
       @AILocked(reason=abstract in an interface)
-    METHOD public getGiven returns java.lang.String default at Properties.kt:72-74
+    METHOD public getGiven returns java.lang.String default at Properties.kt:73-75
       @AILocked(reason=default getter)
-    METHOD public setGiven returns void default at Properties.kt:72-74
+    METHOD public setGiven returns void default at Properties.kt:73-75
       @AILocked(reason=default setter)
         PARAMETER p0 of java.lang.String
           @AILoadBearing(breaksIf=, invariant=default p, suppressAudit=false)
-    CLASS public final com.sm.HasProps.Companion nested extends java.lang.Object implements [] at Properties.kt:75-79
-        CONSTRUCTOR public final <init> returns void at Properties.kt:75-79
-        FIELD private final kept of int at Properties.kt:76-76
+    CLASS public final com.sm.HasProps.Companion nested extends java.lang.Object implements [] at Properties.kt:76-80
+        CONSTRUCTOR public final <init> returns void at Properties.kt:76-80
+        FIELD private final kept of int at Properties.kt:77-77
           @AILocked(reason=interface companion val)
-        METHOD public getKept returns int at Properties.kt:76-76
-        METHOD public getShared returns int at Properties.kt:78-78
+        METHOD public getKept returns int at Properties.kt:77-77
+        METHOD public getShared returns int at Properties.kt:79-79
           @AILocked(reason=interface companion static)
-    FIELD public static final MOVED of int at Properties.kt:77-77
+    FIELD public static final MOVED of int at Properties.kt:78-78
       @AILocked(reason=interface companion const)
-    METHOD public static getShared returns int at Properties.kt:78-78
+    METHOD public static getShared returns int at Properties.kt:79-79
       @AILocked(reason=interface companion static)
-INTERFACE public abstract com.sm.HasFields extends none implements [] at Properties.kt:82-86
-    CLASS public final com.sm.HasFields.Companion nested extends java.lang.Object implements [] at Properties.kt:83-85
-        CONSTRUCTOR public final <init> returns void at Properties.kt:83-85
-    FIELD public static final movedField of int at Properties.kt:84-84
+INTERFACE public abstract com.sm.HasFields extends none implements [] at Properties.kt:83-87
+    CLASS public final com.sm.HasFields.Companion nested extends java.lang.Object implements [] at Properties.kt:84-86
+        CONSTRUCTOR public final <init> returns void at Properties.kt:84-86
+    FIELD public static final movedField of int at Properties.kt:85-85
       @JvmField()
       @AILocked(reason=interface companion JvmField)
-CLASS public final com.sm.Boxed extends java.lang.Object implements [] at Properties.kt:88-92
+CLASS public final com.sm.Boxed extends java.lang.Object implements [] at Properties.kt:89-93
   @OptIn(markerClass=[ClassValue[qualifiedName=kotlin.ExperimentalStdlibApi]])
-    CONSTRUCTOR public final <init> returns void at Properties.kt:88-92
-    FIELD private one of java.lang.String at Properties.kt:90-90
-    FIELD private final two of java.lang.String at Properties.kt:91-91
-CLASS public final com.sm.Wrapped extends java.lang.Object implements [] at Properties.kt:94-98
+    CONSTRUCTOR public final <init> returns void at Properties.kt:89-93
+    FIELD private one of java.lang.String at Properties.kt:91-91
+    FIELD private final two of java.lang.String at Properties.kt:92-92
+CLASS public final com.sm.Wrapped extends java.lang.Object implements [] at Properties.kt:95-99
   @JvmInline()
-    FIELD private final inside of long at Properties.kt:94-98
+    FIELD private final inside of long at Properties.kt:95-99
       @AILocked(reason=in a value class)
 CLASS public final com.sm.PropertiesKt extends none implements []
     FIELD private static final topVal of int at Properties.kt:11-11
@@ -1044,6 +1035,8 @@ dropped:
   @AILocked on constructor of com.sm.Amount reaches no guardrail file: a value class compiles its constructors to a synthetic pair, which has no Java stub; @JvmExposeBoxed gives it one.
   @AILocked on the setter of property topUid in com.sm.PropertiesKt reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
   @AILocked on the getter of property size in com.sm.PropertiesKt reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
+  @AILocked on the setter of property readOnly in com.sm.Props reaches no guardrail file: accessors of a const or @JvmField property, and private ones, are left out; move the guardrail to the class.
+  @AILocked on the getter of property unseen in com.sm.Props reaches no guardrail file: accessors of a const or @JvmField property, and private ones, are left out; move the guardrail to the class.
   @AILocked on the getter of property uid in com.sm.Props reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
   @AILocked on the setter of property uid in com.sm.Props reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
   @AILoadBearing on the setter parameter of property uid in com.sm.Props reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.

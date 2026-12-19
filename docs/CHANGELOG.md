@@ -87,7 +87,7 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 - **A KSP lock range covers wrapped lists (#1327, #1328).** The range of a class ended at a line break
   around a comma in its supertypes, before the class body, and the range of a constructor property
   ended at the first line of type arguments that wrap.
-- **The KSP front end places a guardrail on a delegate, and reports one it has no accessor for (#1331).**
+- **The KSP front end places a guardrail on a delegate, and reports the accessor ones it drops (#1331).**
   `@delegate:AILocked` went nowhere; it is now on the delegate's field. A guardrail on a private
   setter, or on an accessor of a private, `const` or `@JvmField` property, is still dropped, but with
   the warning every other dropped guardrail gets.

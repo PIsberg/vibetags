@@ -189,10 +189,9 @@ final class StubBuilder {
         List<KSDeclaration> members = KspGuardrailProcessor.list(cls.getDeclarations().iterator());
         Set<String> constructorProperties = constructorProperties(primary);
 
-        KExecutableElement primaryElement = null;
         ElementKind kind = owner.type().getKind();
         if (primary != null && kind != ElementKind.INTERFACE && kind != ElementKind.ANNOTATION_TYPE) {
-            primaryElement = functions.constructor(primary, owner, propertyUses(members, constructorProperties));
+            functions.constructor(primary, owner, propertyUses(members, constructorProperties));
         }
         for (KSDeclaration member : members) {
             if (member instanceof KSClassDeclaration nested) {
@@ -202,9 +201,6 @@ final class StubBuilder {
             } else if (member instanceof KSPropertyDeclaration property) {
                 properties.property(property, owner, constructorProperties.contains(property.getSimpleName().asString()));
             }
-        }
-        if (primaryElement != null && cls.getModifiers().contains(com.google.devtools.ksp.symbol.Modifier.DATA)) {
-            functions.copyMethod(primaryElement, owner);
         }
     }
 

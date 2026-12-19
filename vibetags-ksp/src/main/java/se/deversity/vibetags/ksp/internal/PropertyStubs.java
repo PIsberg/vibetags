@@ -6,6 +6,7 @@ import com.google.devtools.ksp.symbol.KSPropertyDeclaration;
 import com.google.devtools.ksp.symbol.KSPropertyGetter;
 import com.google.devtools.ksp.symbol.KSPropertySetter;
 import org.jspecify.annotations.Nullable;
+import se.deversity.vibetags.processor.model.SourceLocation;
 
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.Modifier;
@@ -23,8 +24,8 @@ final class PropertyStubs {
     private static final String JVM_STATIC = "kotlin.jvm.JvmStatic";
     private static final String MANGLED =
         "a value class in its signature mangles its JVM name, which has no Java stub";
-    private static final String NO_ACCESSOR =
-        "a private, const or @JvmField one has no accessor to put it on; move the guardrail to the property";
+    private static final String NOT_MODELLED =
+        "accessors of a const or @JvmField property, and private ones, are left out; move the guardrail to the class";
 
     private final StubContext context;
     private final AnnotationPlacer annotations;
@@ -37,8 +38,8 @@ final class PropertyStubs {
         this.paramProperty = paramProperty;
     }
 
-    /** A property's annotations, by the stub element they land on. */
-    private record Uses(List<AnnotationReader.Use> field, List<AnnotationReader.Use> getter,
+    /** Where a property is, and its annotations by the stub element they land on. */
+    private record Uses(@Nullable SourceLocation where, List<AnnotationReader.Use> field, List<AnnotationReader.Use> getter,
                         List<AnnotationReader.Use> setter, List<AnnotationReader.Use> setterParameter) {
     }
 
@@ -48,13 +49,14 @@ final class PropertyStubs {
         boolean isPublicField = isConst || annotations.has(property, JVM_FIELD);
         if ((property.getHasBackingField() || property.isDelegated()) && owner.kind() != StubOwner.Kind.INTERFACE) {
             KVariableElement field = field(property, owner, isConst, isPublicField);
-            field.locate(context.lines.locate(property, constructorProperty));
+            field.locate(uses.where());
             uses.field().forEach(use -> field.annotate(use.data()));
         }
         if (isPublicField || has(property, com.google.devtools.ksp.symbol.Modifier.PRIVATE)) {
-            // No accessors: a const, a @JvmField, or a private property read directly.
-            noteDropped(uses.getter(), "getter", property, owner, NO_ACCESSOR);
-            noteSetterDropped(uses, property, owner, NO_ACCESSOR);
+            // A const or a @JvmField has no accessors. A private property has one only when it is written
+            // with a body or delegated, which is not modelled.
+            noteDropped(uses.getter(), "getter", property, owner, NOT_MODELLED);
+            noteSetterDropped(uses, property, owner, NOT_MODELLED);
             return;
         }
         boolean exposed = owner.exposeBoxed() || annotations.has(property, JvmNames.EXPOSE_BOXED);
@@ -68,7 +70,7 @@ final class PropertyStubs {
     }
 
     private Uses uses(KSPropertyDeclaration property, boolean constructorProperty) {
-        Uses uses = new Uses(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        Uses uses = new Uses(context.lines.locate(property, constructorProperty), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         for (AnnotationReader.Use use : annotations.read(property)) {
             AnnotationUseSiteTarget target = use.target();
             if (target == null) {
@@ -134,7 +136,7 @@ final class PropertyStubs {
             return;
         }
         String name = context.names.accessor(getter, "get", property.getSimpleName().asString());
-        accessor(new Accessor(property, name, null, spelling, uses.getter(), List.of()), owner);
+        accessor(new Accessor(property, uses.where(), name, null, spelling, uses.getter(), List.of()), owner);
     }
 
     private void setter(KSPropertyDeclaration property, StubOwner owner, StubOwner.Spelling spelling, Uses uses) {
@@ -143,7 +145,7 @@ final class PropertyStubs {
             return;
         }
         if (setter.getModifiers().contains(com.google.devtools.ksp.symbol.Modifier.PRIVATE)) {
-            noteSetterDropped(uses, property, owner, NO_ACCESSOR);
+            noteSetterDropped(uses, property, owner, NOT_MODELLED);
             return;
         }
         if (mangled(property, owner, spelling, ValueClasses.isValueClass(property.getType()))) {
@@ -152,7 +154,8 @@ final class PropertyStubs {
         }
         String name = context.names.accessor(setter, "set", property.getSimpleName().asString());
         TypeMirror value = context.parameterType(property.getType(), owner.scope(), spelling);
-        accessor(new Accessor(property, name, value, spelling, uses.setter(), uses.setterParameter()), owner);
+        accessor(new Accessor(property, uses.where(), name, value, spelling, uses.setter(), uses.setterParameter()),
+            owner);
     }
 
     private static boolean mangled(KSPropertyDeclaration property, StubOwner owner, StubOwner.Spelling spelling,
@@ -173,8 +176,8 @@ final class PropertyStubs {
     }
 
     /** A getter (when {@code value} is null) or a setter taking {@code value} as {@code p0}. */
-    private record Accessor(KSPropertyDeclaration property, String name, @Nullable TypeMirror value,
-                            StubOwner.Spelling spelling, List<AnnotationReader.Use> uses,
+    private record Accessor(KSPropertyDeclaration property, @Nullable SourceLocation where, String name,
+                            @Nullable TypeMirror value, StubOwner.Spelling spelling, List<AnnotationReader.Use> uses,
                             List<AnnotationReader.Use> parameterUses) {
     }
 
@@ -206,7 +209,7 @@ final class PropertyStubs {
         KSPropertyDeclaration property = accessor.property();
         KExecutableElement method = target.adopt(new KExecutableElement(ElementKind.METHOD, accessor.name(),
             modifiers, false, isDefault));
-        method.locate(context.lines.locate(property, false));
+        method.locate(accessor.where());
         TypeMirror value = accessor.value();
         method.setReturnType(value == null
             ? context.types.render(property.getType(), JvmTypes.Position.RETURN, scope)
