@@ -99,6 +99,9 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   `f(a: Boolean = 1 < 2, id: Id)` the `<` hid `id`, so a guardrail kapt drops was not reported.
 - **doctor reads on after a raw string that ends in a quote (#1319).** The fourth quote of
   `"""x""""` was taken for the start of a new string, which hid the rest of the line.
+- **`vibetags init` reports what it created when a later key fails (#1324).** A file that could not be
+  written ended the command, so files it had already created were never named. The key now counts as
+  refused, the remaining keys are still handled, and the exit code stays 1.
 
 ## [1.5.0] - 2026-12-01
 

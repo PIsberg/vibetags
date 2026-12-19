@@ -5,7 +5,6 @@ import se.deversity.vibetags.processor.internal.ServiceRegistry;
 
 import java.io.IOException;
 import java.io.PrintStream;
-import java.io.UncheckedIOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -148,8 +147,13 @@ final class InitCommand {
             err.println("error: refusing " + key + " — " + dir.relativize(path) + refusal);
             return Outcome.REFUSED;
         }
-        if (!create(key, path)) {
-            return Outcome.ALREADY_ACTIVE;
+        try {
+            if (!create(key, path)) {
+                return Outcome.ALREADY_ACTIVE;
+            }
+        } catch (IOException e) {
+            err.println("error: could not create " + dir.relativize(path) + ": " + e.getMessage());
+            return Outcome.REFUSED;
         }
         if (!deprecation(key).isEmpty()) {
             err.println("warning: " + key + " is deprecated: VibeTags stops writing " + dir.relativize(path)
@@ -176,22 +180,18 @@ final class InitCommand {
      * Creates the directory or empty file {@code key} opts in with. False when a file appeared since
      * the caller looked: someone else's opt-in, which is the same thing as already active.
      */
-    private static boolean create(String key, Path path) {
-        try {
-            if (ServiceRegistry.writesDirectory(key)) {
-                Files.createDirectories(path);
-                return true;
-            }
-            // One getParent() call, not two: the guard has to test the same reference the
-            // createDirectories call dereferences, or it is not a guard.
-            Path parent = path.getParent();
-            if (parent != null) {
-                Files.createDirectories(parent);
-            }
-            return createFile(path);
-        } catch (IOException e) {
-            throw new UncheckedIOException("could not create " + path, e);
+    private static boolean create(String key, Path path) throws IOException {
+        if (ServiceRegistry.writesDirectory(key)) {
+            Files.createDirectories(path);
+            return true;
         }
+        // One getParent() call, not two: the guard has to test the same reference the
+        // createDirectories call dereferences, or it is not a guard.
+        Path parent = path.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        return createFile(path);
     }
 
     private static boolean createFile(Path path) throws IOException {

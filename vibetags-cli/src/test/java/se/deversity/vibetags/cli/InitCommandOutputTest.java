@@ -141,4 +141,17 @@ class InitCommandOutputTest {
         assertEquals(List.of("error: init does not understand: extra --list"), lines(stderr));
         assertEquals(List.of(), lines(stdout));
     }
+
+    @Test
+    void aKeyThatCannotBeWrittenIsRefusedAndTheRestIsReported() throws Exception {
+        Files.writeString(dir.resolve(".github"), "a file where a directory goes");
+
+        assertEquals(1, init("--platforms", "claude,copilot,cursor"));
+        assertEquals(join(List.of(
+            "created:        claude (CLAUDE.md)",
+            "created:        cursor (.cursorrules)"), NEXT_STEPS), lines(stdout));
+        assertEquals(1, lines(stderr).size(), stderr::toString);
+        assertTrue(lines(stderr).get(0).startsWith("error: could not create .github/copilot-instructions.md: "),
+            stderr::toString);
+    }
 }
