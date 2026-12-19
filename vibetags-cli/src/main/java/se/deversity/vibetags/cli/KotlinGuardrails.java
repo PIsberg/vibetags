@@ -9,15 +9,15 @@ import java.util.Set;
 final class KotlinGuardrails {
 
     static final Set<String> FUNCTION =
-        Set.copyOf(DoctorCommand.guardrailsTargeting(ElementType.METHOD));
+        Set.copyOf(GuardrailTargets.namesFor(ElementType.METHOD));
     static final Set<String> PARAMETER =
-        Set.copyOf(DoctorCommand.guardrailsTargeting(ElementType.PARAMETER));
+        Set.copyOf(GuardrailTargets.namesFor(ElementType.PARAMETER));
     static final Set<String> CONSTRUCTOR =
-        Set.copyOf(DoctorCommand.guardrailsTargeting(ElementType.CONSTRUCTOR));
+        Set.copyOf(GuardrailTargets.namesFor(ElementType.CONSTRUCTOR));
     static final Set<String> TYPE =
-        Set.copyOf(DoctorCommand.guardrailsTargeting(ElementType.TYPE));
+        Set.copyOf(GuardrailTargets.namesFor(ElementType.TYPE));
     static final Set<String> FIELD =
-        Set.copyOf(DoctorCommand.guardrailsTargeting(ElementType.FIELD));
+        Set.copyOf(GuardrailTargets.namesFor(ElementType.FIELD));
 
     private static final String ANNOTATIONS_PACKAGE = "se.deversity.vibetags.annotations";
 
