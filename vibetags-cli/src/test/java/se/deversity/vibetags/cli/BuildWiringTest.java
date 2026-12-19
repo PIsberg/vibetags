@@ -295,4 +295,38 @@ class BuildWiringTest {
         assertEquals(List.of("processor wired: yes",
             "annotations dep: yes (through the vibetags-processor dependency)"), wiring());
     }
+
+    @Test
+    void aModulesKotlinBuildFileWinsOverItsGroovyOne() throws Exception {
+        write("settings.gradle", "include 'a'\n");
+        write("build.gradle", "");
+        write("a/build.gradle", "api 'se.deversity.vibetags:vibetags-processor:1'\n");
+        write("a/build.gradle.kts", "");
+        usesAnnotations("a");
+        assertEquals(List.of("reactor: 1 module(s) listed in the Gradle settings file",
+            "modules: 1 use the annotations, 1 not wired",
+            "module a: neither vibetags-processor nor vibetags-ksp is in a/build.gradle.kts or the root build.gradle"
+                + " — nothing regenerates its guardrails",
+            "module a: vibetags-annotations is not in a/build.gradle.kts — its @AI* annotations will not compile"),
+            wiring());
+    }
+
+    @Test
+    void aggregatorsAreFollowedMoreThanOneLevelDown() throws Exception {
+        write("pom.xml", pom(PROCESSOR, modules("a")));
+        write("a/pom.xml", pom(modules("b")));
+        write("a/b/pom.xml", pom(modules("c")));
+        write("a/b/c/pom.xml", pom(modules("d")));
+        assertEquals(List.of("reactor: 4 module(s) listed in pom.xml", "modules: none imports the annotations"), wiring());
+    }
+
+    /** A plugin's own dependencies reach no module, whatever they do for the root. */
+    @Test
+    void annotationsInTheRootsBuildSectionReachNoModule() throws Exception {
+        write("pom.xml", pom("<build>" + PROCESSOR + ANNOTATIONS + "</build>", modules("a")));
+        write("a/pom.xml", pom());
+        usesAnnotations("a");
+        assertEquals(List.of("reactor: 1 module(s) listed in pom.xml", "modules: 1 use the annotations, 1 not wired",
+            "module a: vibetags-annotations is not in a/pom.xml — its @AI* annotations will not compile"), wiring());
+    }
 }
