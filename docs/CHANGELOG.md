@@ -55,6 +55,10 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   `pom.xml` in six places. `MavenPom` and `GradleBuild` now each read their own kind behind `BuildFile`,
   `BuildModules` finds the modules, and `BuildWiring` keeps the verdict. The report is identical on
   20,000 generated Maven and Gradle builds.
+- **`DoctorCommand` runs the checks and no longer holds them.** `GroovyFieldScan` finds the guardrails
+  groovyc drops, `ProjectSources` decides which files are the project's own, and `GuardrailTargets`
+  reads what each annotation can sit on. The report is identical on 15,000 generated projects, and
+  `GroovyFieldScanTest` covers the Groovy check on its own.
 
 ### Fixed
 

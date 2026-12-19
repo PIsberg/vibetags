@@ -6,11 +6,8 @@ import se.deversity.vibetags.processor.internal.ServiceRegistry;
 
 import java.io.IOException;
 import java.io.PrintStream;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -18,8 +15,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * {@code vibetags doctor} — reports the project's VibeTags health without compiling anything.
@@ -39,11 +34,7 @@ final class DoctorCommand {
     private final Path dir;
     private final List<Path> classpath;
     private final List<String> problems = new ArrayList<>();
-
-    /** Every developer-authored file under {@code dir}, walked once on first use; see {@link #sources}. */
-    private List<Path> projectFiles = List.of();
-
-    private boolean projectWalked;
+    private final ProjectSources sources;
 
     /**
      * @param classpath jars and class directories to read Kotlin value classes from, for value
@@ -53,6 +44,7 @@ final class DoctorCommand {
         this.out = out;
         this.dir = dir;
         this.classpath = List.copyOf(classpath);
+        this.sources = new ProjectSources(dir, problems);
     }
 
     int run() {
@@ -163,29 +155,24 @@ final class DoctorCommand {
      * (<a href="https://github.com/PIsberg/vibetags/issues/494">issue #494</a>). The processor
      * cannot warn: the annotation never reaches it. Doctor can still read the {@code .groovy}
      * source, so this is the tool that names the specific annotations being lost, without adding
-     * a diagnostic to anyone's build.
-     *
-     * <p>The scan is a line heuristic, not a parser: a {@code @AI*} annotation whose annotated
-     * declaration has no parameter list before any {@code =} is read as a field. Only annotations
-     * that both exist in {@code GuardrailAnnotations.ALL} and target {@code FIELD} count, so a
-     * method-level {@code @AILocked} or somebody else's {@code @Autowired} never trips it.
+     * a diagnostic to anyone's build. {@link GroovyFieldScan} does the reading.
      */
     private void checkGroovyFieldGuardrails() {
-        List<Path> sources = groovySources();
-        if (sources.isEmpty()) {
+        List<Path> files = sources.endingWith(".groovy");
+        if (files.isEmpty()) {
             return;
         }
         List<String> dropped = new ArrayList<>();
-        for (Path file : sources) {
+        for (Path file : files) {
             Optional<String> read = tryRead(file);
             if (read.isEmpty()) {
                 problems.add("could not read " + dir.relativize(file)
                     + " (permissions? not UTF-8?) — cannot check it for field-level guardrails");
                 continue;
             }
-            scanGroovySource(file, read.get(), dropped);
+            dropped.addAll(GroovyFieldScan.dropped(dir.relativize(file).toString(), read.get()));
         }
-        out.println("groovy sources:  " + sources.size() + " file(s); "
+        out.println("groovy sources:  " + files.size() + " file(s); "
             + (dropped.isEmpty()
                 ? "no field-level guardrails found"
                 : dropped.size() + " field-level guardrail(s) will be dropped by groovyc"));
@@ -203,16 +190,16 @@ final class DoctorCommand {
      * (<a href="https://github.com/PIsberg/vibetags/issues/688">#688</a>).
      */
     private void checkKotlinValueClassGuardrails() {
-        List<Path> files = sources(".kt");
+        List<Path> files = sources.endingWith(".kt");
         if (files.isEmpty()) {
             return;
         }
         // -Xjvm-expose-boxed gives value-class functions a boxed, unmangled variant, which kapt's stub
         // carries, so under a build file passing it only what the option does not expose is reported
         // (#692). The option set somewhere doctor does not read, a convention plugin, is not seen.
-        List<Path> buildFiles = new ArrayList<>(sources("pom.xml"));
-        buildFiles.addAll(sources("build.gradle"));
-        buildFiles.addAll(sources("build.gradle.kts"));
+        List<Path> buildFiles = new ArrayList<>(sources.endingWith("pom.xml"));
+        buildFiles.addAll(sources.endingWith("build.gradle"));
+        buildFiles.addAll(sources.endingWith("build.gradle.kts"));
         List<Path> exposeBoxedRoots = new ArrayList<>();
         for (Path buildFile : buildFiles) {
             if (tryRead(buildFile).map(text -> text.contains("-Xjvm-expose-boxed")).orElse(false)) {
@@ -262,163 +249,6 @@ final class DoctorCommand {
             + ", or reached through a typealias, is not seen, so no finding here is not proof that "
             + "nothing is lost");
         problems.addAll(lost);
-    }
-
-    /** Developer-authored {@code .groovy} files: everything outside build output directories. */
-    private List<Path> groovySources() {
-        return sources(".groovy");
-    }
-
-    /**
-     * Developer-authored files with the given extension: outside build output directories, and
-     * outside any other checkout below {@code dir}. A directory holding {@code .git}, as a file (a
-     * worktree) or a directory (a nested clone), is a separate copy of some repository. Claude Code
-     * keeps full worktrees under {@code .claude/worktrees/}, and scanning them reported one Groovy
-     * example 36 times over (#842).
-     *
-     * <p>The tree is walked once, and a directory doctor cannot list is reported once and walked
-     * past. Walking per extension and stopping at the first such directory turned the Groovy and
-     * Kotlin checks off for the whole project, and reported the directory once per extension (#922).
-     */
-    private List<Path> sources(String extension) {
-        if (!projectWalked) {
-            projectFiles = walkProject();
-            projectWalked = true;
-        }
-        return projectFiles.stream()
-            .filter(file -> String.valueOf(file.getFileName()).endsWith(extension))
-            .toList();
-    }
-
-    private List<Path> walkProject() {
-        List<Path> files = new ArrayList<>();
-        Set<String> buildDirs = Set.of("build", "target", ".gradle", ".git");
-        try {
-            Files.walkFileTree(dir, new SimpleFileVisitor<>() {
-                @Override
-                public FileVisitResult preVisitDirectory(Path d, BasicFileAttributes attrs) {
-                    if (d.equals(dir)) {
-                        return FileVisitResult.CONTINUE;
-                    }
-                    boolean skip = buildDirs.contains(String.valueOf(d.getFileName()))
-                        || Files.exists(d.resolve(".git"));
-                    return skip ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
-                }
-
-                @Override
-                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-                    if (attrs.isRegularFile()) {
-                        files.add(file);
-                    }
-                    return FileVisitResult.CONTINUE;
-                }
-
-                @Override
-                public FileVisitResult visitFileFailed(Path file, IOException e) {
-                    problems.add("could not read directory " + dir.relativize(file) + " (" + e.getMessage()
-                        + "): Groovy and Kotlin sources under it were not checked");
-                    return FileVisitResult.CONTINUE;
-                }
-            });
-        } catch (IOException e) {
-            problems.add("could not walk " + dir + " for sources: " + e.getMessage());
-        }
-        files.sort(java.util.Comparator.comparing(Path::toString));
-        return files;
-    }
-
-    private void scanGroovySource(Path file, String text, List<String> dropped) {
-        List<String> lines = text.lines().toList();
-        Pattern annotation = Pattern.compile(
-            "@(?:se\\.deversity\\.vibetags\\.annotations\\.)?(" +
-                String.join("|", guardrailsTargeting(java.lang.annotation.ElementType.FIELD)) + ")\\b");
-        for (int i = 0; i < lines.size(); i++) {
-            String stripped = lines.get(i).strip();
-            if (stripped.startsWith("//") || stripped.startsWith("*") || stripped.startsWith("/*")) {
-                continue;   // an annotation in a comment binds nothing
-            }
-            Matcher m = annotation.matcher(lines.get(i));
-            while (m.find()) {
-                String name = m.group(1);
-                Optional<String> declaration = declarationAfter(lines, i, m.end());
-                if (declaration.isEmpty() || !looksLikeField(declaration.get())) {
-                    continue;
-                }
-                dropped.add(dir.relativize(file) + ":" + (i + 1) + " @" + name + " on field '"
-                    + fieldName(declaration.get()) + "' — groovyc's Java stubs carry no fields, so this "
-                    + "guardrail is dropped before any processor sees it. Move it to the class or "
-                    + "an accessor, or see USAGE.md's Groovy section");
-            }
-        }
-    }
-
-    /** Simple names of every guardrail annotation that can sit on the given kind of element. */
-    static List<String> guardrailsTargeting(java.lang.annotation.ElementType elementType) {
-        List<String> names = new ArrayList<>();
-        for (Class<? extends java.lang.annotation.Annotation> type
-                : se.deversity.vibetags.processor.model.GuardrailAnnotations.ALL) {
-            java.lang.annotation.Target target =
-                type.getAnnotation(java.lang.annotation.Target.class);
-            if (target == null) {
-                continue;
-            }
-            for (java.lang.annotation.ElementType t : target.value()) {
-                if (t == elementType) {
-                    names.add(type.getSimpleName());
-                    break;
-                }
-            }
-        }
-        return names;
-    }
-
-    /**
-     * The declaration the annotation at {@code (line, col)} binds: the rest of its own line if
-     * non-blank, else the next line that is not blank, a comment, or another annotation. Empty
-     * when the file ends first.
-     */
-    private static Optional<String> declarationAfter(List<String> lines, int line, int col) {
-        String rest = lines.get(line).substring(col)
-            .replaceFirst("^\\s*\\([^)]*\\)", "")   // the annotation's own argument list
-            .strip();
-        if (!rest.isEmpty() && !rest.startsWith("@")) {
-            return Optional.of(rest);
-        }
-        Optional<String> declaration = Optional.empty();
-        for (int i = line + 1; i < lines.size() && declaration.isEmpty(); i++) {
-            String candidate = lines.get(i).strip();
-            if (!skippableBeforeDeclaration(candidate)) {
-                declaration = Optional.of(candidate);
-            }
-        }
-        return declaration;
-    }
-
-    /** Blank lines, further annotations and comments sit between an annotation and its target. */
-    private static boolean skippableBeforeDeclaration(String candidate) {
-        return candidate.isEmpty() || candidate.startsWith("@") || candidate.startsWith("//")
-            || candidate.startsWith("*") || candidate.startsWith("/*");
-    }
-
-    /**
-     * A field declaration has no parameter list before any initializer: {@code String email} and
-     * {@code def token = make()} are fields, {@code def charge(amount)} and
-     * {@code class Customer} are not.
-     */
-    private static boolean looksLikeField(String declaration) {
-        String beforeInitializer = declaration.split("=", 2)[0];
-        if (beforeInitializer.contains("(")) {
-            return false;
-        }
-        String first = beforeInitializer.strip().split("\\s+")[0];
-        return !Set.of("class", "interface", "enum", "trait", "record", "import", "package")
-            .contains(first);
-    }
-
-    /** The last identifier before the initializer, which is the field's name. */
-    private static String fieldName(String declaration) {
-        String[] words = declaration.split("=", 2)[0].strip().split("\\s+");
-        return words[words.length - 1];
     }
 
     /** The file's text, or empty when it cannot be read as UTF-8. */
