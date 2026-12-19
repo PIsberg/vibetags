@@ -37,6 +37,9 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 - **The CLI has no method over the complexity threshold left.** `init`, `doctor --context` and the
   argument dispatch are split into the steps they already had, and doctor's reading of the build files
   is its own class, `BuildWiring`. What each prints is pinned line by line and did not change.
+- **The KSP range scan is two classes.** `KotlinCursor` steps over comments, strings and character
+  literals; `KotlinExtent` decides where a declaration ends. Same ranges in `.vibetags-locks` as
+  before, on 72,661 real and mutated Kotlin texts.
 
 ### Fixed
 

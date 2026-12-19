@@ -118,4 +118,136 @@ class KotlinExtentTest {
         assertEquals(99, extent.end(99, false));
         assertEquals(35, extent.start(99));
     }
+
+    /** The last line of the declaration on line 1 of {@code lines}. */
+    private static int endOfFirst(boolean listItem, String... lines) {
+        return new KotlinExtent(String.join("\n", lines)).end(1, listItem);
+    }
+
+    @Test
+    void aLineThatEndsUnfinishedContinues() {
+        for (String end : new String[]{"=", "->", ".", "(", "[", ":", "&&", "||", "+", "-", "*", "/", "%", "?:"}) {
+            // A bracket is closed again so that only the line's end decides.
+            String rest = "(".equals(end) ? "b)" : "[".equals(end) ? "b]" : "b";
+            assertEquals(2, endOfFirst(false, "val a = x " + end, rest, "val c = 1"), end);
+        }
+        for (String end : new String[]{"i++", "i--", "i!!", "", "Int?", "a, b", "i ++", "i --"}) {
+            assertEquals(1, endOfFirst(false, "val a = " + end + " ok".repeat(end.isEmpty() ? 1 : 0), "b", "val c = 1"), end);
+        }
+    }
+
+    @Test
+    void aNextLineThatStartsWithAContinuationIsIncluded() {
+        for (String start : new String[]{".b()", "?.b()", "?: b", "&& b", "|| b", "= b", ": B", "-> b", "+ b", "- b",
+                "* b", "/ b", "where T : B", "by b", "get() = 1", "get(", "set(v) = Unit", "private set",
+                "internal set", "protected set", "public set"}) {
+            String code = "get(".equals(start) ? "get() = 1" : start;
+            assertEquals(2, endOfFirst(false, "val a: B", code, "val c = 1"), start);
+            assertEquals(4, endOfFirst(false, "val a: B", "", "  ", code, "val c = 1"), "blank lines before " + start);
+        }
+        for (String start : new String[]{"val b = 1", "whereabouts()", "bypass()", "getter()", "private val b = 1",
+                "% b", "@A"}) {
+            assertEquals(1, endOfFirst(false, "val a: B", start, "val c = 1"), start);
+        }
+    }
+
+    @Test
+    void theNextLineIsReadWithoutItsTrailingComment() {
+        assertEquals(1, endOfFirst(false, "val a = 1 // and =", "// = nothing", "val b = 2"));
+        assertEquals(2, endOfFirst(false, "val a = // the value", "    1", "val b = 2"));
+        assertEquals(1, endOfFirst(false, "val a = \"// =\"", "val b = 2"), "not a comment inside a string");
+        assertEquals(1, endOfFirst(false, "val a = 1", "", ""), "nothing follows");
+    }
+
+    @Test
+    void aBodyOnTheNextLineBelongsToTheDeclaration() {
+        assertEquals(4, endOfFirst(false, "fun f()", "{", "  g()", "}", "val b = 2"));
+        assertEquals(2, endOfFirst(false, "class A", "    : Base(1), Other {}", "val b = 2"));
+        assertEquals(3, endOfFirst(false, "@A(1)", "@B", "class C", "val b = 2"));
+    }
+
+    @Test
+    void bracketsKeepADeclarationOpenAndOnlyABraceMakesABody() {
+        assertEquals(3, endOfFirst(false, "val a = f(", "  1", ")", "val b = 2"));
+        assertEquals(3, endOfFirst(false, "val a = b[", "  1", "]", "val b = 2"));
+        assertEquals(5, endOfFirst(false, "fun f(", "  g: () -> Unit = { }", ") {", "  if (a) { b[1] }", "}", "val b = 2"));
+        assertEquals(1, endOfFirst(false, "fun f() { g() } val b = {", "}"), "the first body ends it");
+        assertEquals(2, endOfFirst(false, "fun f() {", "  g()"), "an unclosed body runs to the end of the text");
+    }
+
+    @Test
+    void aClosingBracketOfTheEnclosingScopeIsNotPartOfTheDeclaration() {
+        for (String close : new String[]{")", "]", "}"}) {
+            assertEquals(1, endOfFirst(true, "val a: Int", close + " val b = 2"), close);
+            assertEquals(1, endOfFirst(true, "val a: Int" + close, "val b = 2"), close);
+            assertEquals(1, endOfFirst(false, "val a =", close), "nothing after the operator, " + close);
+        }
+    }
+
+    @Test
+    void onlyAListItemEndsAtACommaOrSemicolon() {
+        for (String end : new String[]{",", ";"}) {
+            assertEquals(1, endOfFirst(true, "val a: Int =" + end, "1", "val b"), end);
+            assertEquals(2, endOfFirst(false, "val a: Int =" + end + " =", "1", "val b"), end);
+            assertEquals(2, endOfFirst(true, "val a: Map<A" + end + " B> =", "    f()" + end, "val b"), end);
+            assertEquals(2, endOfFirst(true, "val a: Map<A<B>" + end + " C> =", "    f()" + end, "val b"), end);
+            assertEquals(1, endOfFirst(true, "val a: List<A>" + end + " val b =", "    1" + end, "val c"), end);
+            assertEquals(2, endOfFirst(true, "val a: A = f(1" + end, "    2)" + end, "val b"), end);
+        }
+        assertEquals(3, endOfFirst(true, "RED {", "  override val a = 1;", "},", "GREEN,"), "its body hides them");
+        assertEquals(1, endOfFirst(true, "val a: A>,", "val b"), "a stray > closes nothing");
+    }
+
+    @Test
+    void commentsAreSkippedWithEverythingInThem() {
+        assertEquals(3, endOfFirst(false, "fun f() { // }", "  /* } /* } */ } */", "}", "val b = 2"));
+        assertEquals(4, endOfFirst(false, "fun f() { /*", " } */ g() /**/", " /", "}", "val b = 2"));
+        assertEquals(2, endOfFirst(false, "fun f() { /* never closed", "}"));
+        assertEquals(2, endOfFirst(false, "fun f() { // at the end of the text", "} // }"));
+    }
+
+    @Test
+    void charactersAreSkippedWithTheirEscapes() {
+        assertEquals(2, endOfFirst(false, "fun f() { g('}', '\\'', '}', '\\\\', '{')", "}", "val b = 2"));
+        assertEquals(2, endOfFirst(false, "fun f() { g('", "}", "val b = 2"), "an unclosed one ends with its line");
+    }
+
+    @Test
+    void plainStringsAreSkippedWithTheirEscapesAndTemplates() {
+        assertEquals(2, endOfFirst(false, "fun f() { g(\"}\", \"\\\"}\", \"\\\\\", \"\")", "}", "val b = 2"));
+        assertEquals(2, endOfFirst(false, "fun f() { g(\"${h(\"}\") { \"${'}'}\" }} }\", \"$a}\", \"$\")", "}", "val b = 2"));
+        assertEquals(4, endOfFirst(false, "fun f() { g(\"${", "  if (a) { /* } */ 1 } else { 2 }", "}}\")", "}", "val b = 2"));
+    }
+
+    @Test
+    void rawStringsHaveNoEscapesAndMayEndInExtraQuotes() {
+        String q = "\"\"\"";
+        assertEquals(2, endOfFirst(false, "fun f() { g(" + q + "}\\" + q + ")", "}", "val b = 2"));
+        assertEquals(2, endOfFirst(false, "fun f() { g(" + q + "a \"}\" b\"" + q + ")", "}", "val b = 2"));
+        assertEquals(2, endOfFirst(false, "fun f() { g(" + q + "${\"}\"}}" + q + ")", "}", "val b = 2"));
+        assertEquals(4, endOfFirst(false, "val a = " + q, " }", " ${ b { 1 } }", q, "val b = 2"));
+    }
+
+    @Test
+    void theStartStopsAtTheFirstLineThatIsNotAnAnnotation() {
+        KotlinExtent annotated = new KotlinExtent("@A\n@B(1) @C // why\n@file:D\n\n@E\n@F fun f()\nfun g()");
+        assertEquals(1, annotated.start(3));
+        assertEquals(1, annotated.start(1));
+        assertEquals(1, annotated.start(0));
+        assertEquals(5, annotated.start(6), "a blank line separates");
+        assertEquals(7, annotated.start(7), "an annotated declaration is not an annotation line");
+        assertEquals(7, annotated.lineCount());
+        assertEquals(0, annotated.end(0, false));
+        assertEquals(8, annotated.end(8, false));
+    }
+
+    @Test
+    void whatCountsAsAnAnnotationLine() {
+        for (String line : new String[]{"@A", " @A\t@B ", "@A()", "@A(b = [1, (2)])", "@A(\"\\\")\")", "@A(\")\")@B", "@A@B"}) {
+            assertTrue(KotlinExtent.isAnnotationOnly(line), line);
+        }
+        for (String line : new String[]{"   ", "@", "@ A", "@A(", "@A(\")", "@A(1) x", "@A)", "@A ()", "a@A", "@A(1))"}) {
+            assertFalse(KotlinExtent.isAnnotationOnly(line), line);
+        }
+    }
 }

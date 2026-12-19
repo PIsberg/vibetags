@@ -1,6 +1,7 @@
 package se.deversity.vibetags.ksp.internal;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -70,209 +71,92 @@ final class KotlinExtent {
         if (line < 1 || line > lineCount()) {
             return line;
         }
-        Cursor c = new Cursor(lineStarts.get(line - 1), line);
-        int depth = 0;
-        int angles = 0;
-        boolean body = false;
-        int lastCode = line;
-        while (c.pos < source.length()) {
-            char ch = source.charAt(c.pos);
-            if (ch == '\n') {
-                if (depth == 0 && !body && !continuesAfter(c.line)) {
+        return new EndScan(line, listItem).end();
+    }
+
+    /** One walk from a declaration's first line to its last, matching brackets on the way. */
+    private final class EndScan {
+        private final KotlinCursor cursor;
+        private final boolean listItem;
+        private int depth;
+        private int angles;
+        /** Whether a brace opened at the declaration's own level, which makes it the body. */
+        private boolean body;
+        private int lastCode;
+
+        EndScan(int line, boolean listItem) {
+            this.cursor = new KotlinCursor(source, lineStarts.get(line - 1), line);
+            this.listItem = listItem;
+            this.lastCode = line;
+        }
+
+        int end() {
+            while (!cursor.atEnd()) {
+                char ch = cursor.current();
+                if (ch == '\n' && depth == 0 && !body && !continuesAfter(cursor.line())) {
                     return lastCode;
                 }
-                c.line++;
-                c.pos++;
-                continue;
+                if (cursor.skipNonCode()) {
+                    lastCode = cursor.line();
+                } else if (Character.isWhitespace(ch)) {
+                    cursor.advance();
+                } else if (closesEnclosingScope(ch)) {
+                    return lastCode;
+                } else {
+                    lastCode = cursor.line();
+                    if (endsDeclaration(ch)) {
+                        return lastCode;
+                    }
+                    cursor.advance();
+                }
             }
-            if (skipNonCode(c)) {
-                lastCode = c.line;
-                continue;
-            }
-            if (Character.isWhitespace(ch)) {
-                c.pos++;
-                continue;
-            }
-            int before = lastCode;
-            lastCode = c.line;
+            return lastCode;
+        }
+
+        /** Counts a closing bracket; true when it matches none the declaration opened. */
+        private boolean closesEnclosingScope(char ch) {
+            return ")]}".indexOf(ch) >= 0 && --depth < 0;
+        }
+
+        /** Counts any other bracket; true when {@code ch} is the declaration's last character. */
+        private boolean endsDeclaration(char ch) {
             switch (ch) {
                 case '(', '[' -> depth++;
                 case '{' -> {
-                    if (depth == 0) {
-                        body = true;
-                    }
+                    body |= depth == 0;
                     depth++;
                 }
-                case ')', ']' -> {
-                    depth--;
-                    if (depth < 0) {
-                        return before;
-                    }
-                }
-                case '}' -> {
-                    depth--;
-                    if (depth < 0) {
-                        return before;
-                    }
-                    if (body && depth == 0) {
-                        return c.line;
-                    }
-                }
-                case '<' -> {
-                    if (listItem) {
-                        angles++;
-                    }
-                }
+                case '<' -> angles++;
                 case '>' -> {
-                    if (listItem && angles > 0) {
-                        angles--;
-                    }
-                }
-                case ',', ';' -> {
-                    if (listItem && depth == 0 && angles == 0 && !body) {
-                        return c.line;
-                    }
+                    angles = Math.max(0, angles - 1);
                 }
                 default -> { }
             }
-            c.pos++;
-        }
-        return lastCode;
-    }
-
-    /** A position in the text and the 1-based line it is on. */
-    private static final class Cursor {
-        int pos;
-        int line;
-
-        Cursor(int pos, int line) {
-            this.pos = pos;
-            this.line = line;
-        }
-    }
-
-    /** Skips a comment, string or character literal at the cursor; false when there is none. */
-    private boolean skipNonCode(Cursor c) {
-        char ch = source.charAt(c.pos);
-        char next = c.pos + 1 < source.length() ? source.charAt(c.pos + 1) : '\0';
-        if (ch == '/' && next == '/') {
-            while (c.pos < source.length() && source.charAt(c.pos) != '\n') {
-                c.pos++;
+            if (depth > 0) {
+                return false;
             }
-            return true;
+            return body ? ch == '}' : listItem && angles == 0 && (ch == ',' || ch == ';');
         }
-        if (ch == '/' && next == '*') {
-            skipBlockComment(c);
-            return true;
-        }
-        if (ch == '"') {
-            skipString(c);
-            return true;
-        }
-        if (ch == '\'') {
-            c.pos++;
-            while (c.pos < source.length() && source.charAt(c.pos) != '\'' && source.charAt(c.pos) != '\n') {
-                c.pos += source.charAt(c.pos) == '\\' ? 2 : 1;
-            }
-            c.pos++;
-            return true;
-        }
-        return false;
-    }
-
-    /** Kotlin block comments nest. */
-    private void skipBlockComment(Cursor c) {
-        int nesting = 0;
-        while (c.pos < source.length()) {
-            if (source.startsWith("/*", c.pos)) {
-                nesting++;
-                c.pos += 2;
-            } else if (source.startsWith("*/", c.pos)) {
-                nesting--;
-                c.pos += 2;
-                if (nesting == 0) {
-                    return;
-                }
-            } else {
-                advance(c);
-            }
-        }
-    }
-
-    /** A plain or raw string, with {@code ${...}} templates, whose braces may nest strings again. */
-    private void skipString(Cursor c) {
-        boolean raw = source.startsWith("\"\"\"", c.pos);
-        c.pos += raw ? 3 : 1;
-        while (c.pos < source.length()) {
-            char ch = source.charAt(c.pos);
-            if (raw && source.startsWith("\"\"\"", c.pos)) {
-                c.pos += 3;
-                while (c.pos < source.length() && source.charAt(c.pos) == '"') {
-                    c.pos++; // a raw string may end in more quotes than three
-                }
-                return;
-            }
-            if (!raw && ch == '"') {
-                c.pos++;
-                return;
-            }
-            if (!raw && ch == '\\') {
-                c.pos += 2;
-            } else if (ch == '$' && c.pos + 1 < source.length() && source.charAt(c.pos + 1) == '{') {
-                c.pos += 2;
-                skipTemplate(c);
-            } else {
-                advance(c);
-            }
-        }
-    }
-
-    private void skipTemplate(Cursor c) {
-        int depth = 1;
-        while (c.pos < source.length() && depth > 0) {
-            if (skipNonCode(c)) {
-                continue;
-            }
-            char ch = source.charAt(c.pos);
-            if (ch == '{') {
-                depth++;
-            } else if (ch == '}') {
-                depth--;
-            }
-            advance(c);
-        }
-    }
-
-    private void advance(Cursor c) {
-        if (source.charAt(c.pos) == '\n') {
-            c.line++;
-        }
-        c.pos++;
     }
 
     /** Whether the declaration carries on past the end of {@code line}. */
     private boolean continuesAfter(int line) {
         String code = code(line);
-        if (code.isEmpty() || isAnnotationOnly(code)) {
+        if (code.isEmpty() || isAnnotationOnly(code) || endsUnfinished(code)) {
             return true;
-        }
-        for (String end : CONTINUES_AT_END) {
-            if (code.endsWith(end) && !code.endsWith("++") && !code.endsWith("--")) {
-                return true;
-            }
         }
         for (int next = line + 1; next <= lineCount(); next++) {
             String following = code(next);
             if (!following.isEmpty()) {
-                for (String start : CONTINUES_AT_START) {
-                    if (following.startsWith(start)) {
-                        return true;
-                    }
-                }
-                return false;
+                return Arrays.stream(CONTINUES_AT_START).anyMatch(following::startsWith);
             }
         }
         return false;
+    }
+
+    private static boolean endsUnfinished(String code) {
+        return !code.endsWith("++") && !code.endsWith("--")
+            && Arrays.stream(CONTINUES_AT_END).anyMatch(code::endsWith);
     }
 
     /** The trimmed text of {@code line} with a trailing {@code //} comment removed. */
@@ -298,35 +182,39 @@ final class KotlinExtent {
      * {@code @a.b.Name}, each optionally with a balanced argument list.
      */
     static boolean isAnnotationOnly(String code) {
-        int i = 0;
-        boolean any = false;
-        while (i < code.length()) {
-            char ch = code.charAt(i);
-            if (Character.isWhitespace(ch)) {
-                i++;
-                continue;
-            }
-            if (ch != '@') {
-                return false;
-            }
-            i++;
-            int nameStart = i;
-            while (i < code.length() && (Character.isJavaIdentifierPart(code.charAt(i))
-                    || code.charAt(i) == '.' || code.charAt(i) == ':')) {
-                i++;
-            }
-            if (i == nameStart) {
-                return false;
-            }
-            if (i < code.length() && code.charAt(i) == '(') {
-                i = closingParen(code, i);
-                if (i < 0) {
-                    return false;
-                }
-            }
-            any = true;
+        int i = skipWhitespace(code, 0);
+        if (i == code.length()) {
+            return false;
         }
-        return any;
+        while (i < code.length()) {
+            int end = code.charAt(i) == '@' ? annotationEnd(code, i + 1) : -1;
+            if (end < 0) {
+                return false;
+            }
+            i = skipWhitespace(code, end);
+        }
+        return true;
+    }
+
+    private static int skipWhitespace(String code, int from) {
+        int i = from;
+        while (i < code.length() && Character.isWhitespace(code.charAt(i))) {
+            i++;
+        }
+        return i;
+    }
+
+    /** The index after the annotation whose name starts at {@code from}, or -1 when it is not one. */
+    private static int annotationEnd(String code, int from) {
+        int i = from;
+        while (i < code.length() && (Character.isJavaIdentifierPart(code.charAt(i))
+                || code.charAt(i) == '.' || code.charAt(i) == ':')) {
+            i++;
+        }
+        if (i == from) {
+            return -1;
+        }
+        return i < code.length() && code.charAt(i) == '(' ? closingParen(code, i) : i;
     }
 
     /** The index after the {@code )} matching the {@code (} at {@code open}, or -1. */
