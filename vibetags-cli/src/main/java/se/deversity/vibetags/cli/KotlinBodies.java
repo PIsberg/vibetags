@@ -50,6 +50,11 @@ final class KotlinBodies {
         return scopes.element();
     }
 
+    /** How many bodies the walk is inside, the file itself included. */
+    int depth() {
+        return scopes.size();
+    }
+
     /** A class header was read: the next brace at this depth opens {@code opens}. */
     void expect(Scope opens) {
         headers.push(new Header(opens, parens, scopes.size(), false));

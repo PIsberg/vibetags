@@ -119,4 +119,15 @@ class KotlinTextTest {
         assertEquals(2, KotlinText.lineOf("a\nb\n", 2));
         assertEquals(3, KotlinText.lineOf("a\nb\n", 4));
     }
+
+    /** A name in backticks stays one identifier, whatever is written in it (#1347). */
+    @Test
+    void aNameInBackticksIsOneIdentifier() {
+        assertEquals("fun `a___b`() {}", KotlinText.blankCommentsAndStrings("fun `a { b`() {}"));
+        assertEquals("`_____` x", KotlinText.blankCommentsAndStrings("`\"//'(` x"));
+        assertEquals("a  b\nc `d`", KotlinText.blankCommentsAndStrings("a `b\nc `d`"));   // no name spans lines
+        assertEquals(8, KotlinText.identifierEnd("f `a_b_`.c", 2));
+        assertEquals("`a_b`", KotlinText.wordAt(" `a_b` c", 0));
+        assertTrue(KotlinText.startsIdentifier("`a`", 0));
+    }
 }

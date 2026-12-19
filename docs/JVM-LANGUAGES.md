@@ -213,7 +213,9 @@ left every #692 result unchanged.
 | Top-level `@set:` or `@setparam:` | lost | kept | reports |
 | Member `@get:`, `@set:` or `@setparam:` (class, object, companion, constructor `val`) | lost | kept | reports |
 | Interface, `open` or `abstract` member `@get:` | lost | lost | reports |
-| `@get:JvmName` or `@set:JvmName` on the property | kept | kept | silent |
+| `@get:JvmName` or `@set:JvmName` on the property, or `@JvmName` on the accessor | kept | kept | silent |
+| A guardrail on the accessor itself (`@AILocked get()`, `set(@AILoadBearing v)`; names read from kotlinc 2.5.0, #1348) | as `@get:`, `@set:` or `@setparam:` on the property | | follows those rows |
+| Function, or a property's accessors, with a value class as a context parameter (`ctxOnly-Bj0nuMk`; names read from kotlinc 2.5.0, #1349) | lost | not checked | reports |
 | Extension property `@get:` with a value-class receiver (`val AccountId.label`, `AccountId?`), top-level or member | lost | kept | reports |
 | Extension property `@set:` or `@setparam:` with a value-class receiver or type, top-level or member | lost | kept | reports |
 | Top-level extension property `@get:` with a plain receiver returning one (`val String.asId: AccountId`) | kept | kept | silent |

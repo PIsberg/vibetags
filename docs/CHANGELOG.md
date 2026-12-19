@@ -151,6 +151,16 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   jar. It is now one unreadable class file, as in a directory.
 - **doctor says why a class file that ends early could not be read (#1339).** The reason was printed as
   `(null)`.
+- **doctor reads Kotlin names in backticks (#1347).** A brace in one (``fun `a { b`()``) was taken for a body,
+  so a guardrail kapt drops from a later member of the class was not reported, and neither was one on a
+  function that writes its value class as `` `Id` ``. The suggested `@JvmName` leaves the backticks out.
+- **doctor reads a guardrail written on a Kotlin property accessor (#1348).** `@AILocked get() = ...` is now
+  reported like `@get:AILocked` on the property, the setter and its parameter likewise, and a
+  `@JvmName` on the accessor now silences the finding, since it keeps the method.
+- **doctor knows Kotlin context parameters (#1349).** `@AILocked context(c: Ctx) fun f(id: Id)` was not
+  reported, nor a function or property whose context parameter is the value class.
+- **doctor reads a Kotlin type past its annotations (#1350).** `id: @Foo Id` was not recognised as a value
+  class; nor was an annotated receiver or return type.
 
 ## [1.5.0] - 2026-12-01
 

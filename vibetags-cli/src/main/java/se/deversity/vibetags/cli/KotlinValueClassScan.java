@@ -40,6 +40,10 @@ import java.util.regex.Pattern;
  *   <li>Every guardrail in an anonymous object, an enum entry's body or a local class, and on the
  *       local class itself: kapt's stubs carry none of them, whatever their signature
  *       (<a href="https://github.com/PIsberg/vibetags/issues/713">#713</a>).</li>
+ *   <li>A context parameter counts like any other parameter
+ *       (<a href="https://github.com/PIsberg/vibetags/issues/1349">#1349</a>), and an annotation on an
+ *       accessor like one on the property with that use-site target
+ *       (<a href="https://github.com/PIsberg/vibetags/issues/1348">#1348</a>).</li>
  *   <li>{@code @JvmName} (or {@code @get:}/{@code @set:JvmName}) and {@code @JvmExposeBoxed} on the
  *       declaration keep it. {@code @JvmExposeBoxed} on a class, or {@code -Xjvm-expose-boxed} on
  *       the module ({@link Source#exposeBoxedModule()}), keeps what they expose; what they do not
@@ -105,7 +109,7 @@ final class KotlinValueClassScan {
         // enclosing classes, so a first pass with nothing known collects them (#714).
         KotlinDeclarationWalk.Nested nested = new KotlinDeclarationWalk.Nested();
         for (KotlinFile file : files) {
-            Matcher m = DECLARATION.matcher(file.code());
+            Matcher m = DECLARATION.matcher(KotlinText.unquoted(file.code()));
             while (m.find()) {
                 (m.group(1) == null ? otherTypes : valueClasses).add(file.qualify(m.group(2)));
             }

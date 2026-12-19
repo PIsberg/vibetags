@@ -19,7 +19,9 @@ final class KotlinText {
     /**
      * The source with every comment and the inside of every string and character literal replaced
      * by spaces, newlines kept, so offsets and line numbers still match the file and nothing a
-     * comment or a {@code reason = "..."} says can look like a declaration.
+     * comment or a {@code reason = "..."} says can look like a declaration. A name in backticks keeps
+     * its quotes, and what is no identifier character in it becomes a {@code _}: {@code `a { b`} opens
+     * no body (#1347).
      */
     static String blankCommentsAndStrings(String text) {
         StringBuilder sb = new StringBuilder(text.length());
@@ -35,6 +37,8 @@ final class KotlinText {
                 i = blankRawString(text, i, sb);
             } else if (c == '"' || c == '\'') {
                 i = blankQuoted(text, i, c, sb);
+            } else if (c == '`') {
+                i = joinBackticked(text, i, sb);
             } else {
                 sb.append(c);
                 i++;
@@ -94,6 +98,24 @@ final class KotlinText {
         return i;
     }
 
+    /** A name in backticks as one identifier between them; a backtick without another on its line is blanked. */
+    private static int joinBackticked(String text, int start, StringBuilder sb) {
+        int end = start + 1;
+        while (end < text.length() && text.charAt(end) != '`' && text.charAt(end) != '\n') {
+            end++;
+        }
+        if (!startsWith(text, end, '`')) {
+            return blank(text, start, start + 1, sb);
+        }
+        sb.append('`');
+        for (int i = start + 1; i < end; i++) {
+            char c = text.charAt(i);
+            sb.append(Character.isJavaIdentifierPart(c) ? c : '_');
+        }
+        sb.append('`');
+        return end + 1;
+    }
+
     /** Appends {@code [from, to)} as spaces, newlines kept; returns {@code to}. */
     private static int blank(String text, int from, int to, StringBuilder sb) {
         for (int i = from; i < to; i++) {
@@ -102,8 +124,11 @@ final class KotlinText {
         return to;
     }
 
-    /** End of the identifier starting at {@code from}. */
+    /** End of the identifier starting at {@code from}, its backticks included. */
     static int identifierEnd(String code, int from) {
+        if (startsWith(code, from, '`')) {
+            return code.indexOf('`', from + 1) + 1;   // blanking left only pairs
+        }
         int i = from;
         while (i < code.length() && Character.isJavaIdentifierPart(code.charAt(i))) {
             i++;
@@ -114,10 +139,12 @@ final class KotlinText {
     /** The identifier starting at {@code from}, after any whitespace, or empty. */
     static String wordAt(String code, int from) {
         int i = skipWhitespace(code, from);
-        if (i >= code.length() || !Character.isJavaIdentifierStart(code.charAt(i))) {
-            return "";
-        }
-        return code.substring(i, identifierEnd(code, i));
+        return startsIdentifier(code, i) ? code.substring(i, identifierEnd(code, i)) : "";
+    }
+
+    /** {@code name}, one or more identifiers, without the backticks it may be written in. */
+    static String unquoted(String name) {
+        return name.replace("`", "");
     }
 
     /** End of an annotation name: identifier characters, dots, and a use-site target's colon. */
@@ -140,6 +167,17 @@ final class KotlinText {
             return closing(code, i, '(', ')') + 1;
         }
         return i;
+    }
+
+    /** Where code continues after the annotations, if any, written at {@code from}, whitespace skipped. */
+    static int afterAnnotations(String code, int from) {
+        int i = skipWhitespace(code, from);
+        while (startsWith(code, i, '@')) {
+            int list = nameEnd(code, i + 1);
+            i = skipWhitespace(code, startsWith(code, list, '[')
+                ? closing(code, list, '[', ']') + 1 : annotationEnd(code, i + 1));
+        }
+        return Math.min(i, code.length());
     }
 
     /**
@@ -250,9 +288,9 @@ final class KotlinText {
         return at < code.length() && code.charAt(at) == expected;
     }
 
-    /** Whether an identifier starts at {@code at}; false past the end. */
+    /** Whether an identifier, in backticks or not, starts at {@code at}; false past the end. */
     static boolean startsIdentifier(String code, int at) {
-        return at < code.length() && Character.isJavaIdentifierStart(code.charAt(at));
+        return startsWith(code, at, '`') || at < code.length() && Character.isJavaIdentifierStart(code.charAt(at));
     }
 
     /** The 1-based line {@code offset} is on. */
