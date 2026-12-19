@@ -1,0 +1,859 @@
+INTERFACE public abstract com.sm.Marker extends none implements [] at Classes.kt:8-8
+  @AILocked(reason=marker)
+INTERFACE public abstract com.sm.Both<T> extends none implements [com.sm.Marker, java.lang.Comparable<T>] at Classes.kt:9-9
+  is also [com.sm.Marker]
+ANNOTATION_TYPE public final com.sm.Note extends none implements [java.lang.annotation.Annotation] at Classes.kt:10-10
+  @AILocked(reason=annotation)
+    FIELD private final value of java.lang.String at Classes.kt:10-10
+    METHOD public value returns java.lang.String at Classes.kt:10-10
+ENUM public final com.sm.Level extends java.lang.Enum<com.sm.Level> implements [com.sm.Marker] at Classes.kt:11-18
+  is also [com.sm.Marker]
+  @AILocked(reason=enum)
+    CONSTRUCTOR private final <init> returns void at Classes.kt:11-18
+        PARAMETER n of int
+    FIELD private final n of int at Classes.kt:11-18
+    METHOD public getN returns int at Classes.kt:11-18
+    METHOD public weight returns int at Classes.kt:16-16
+      @AILocked(reason=enum fun)
+    ENUM_CONSTANT public static final LOW of com.sm.Level at Classes.kt:12-12
+      @AILocked(reason=entry)
+    ENUM_CONSTANT public static final HIGH of com.sm.Level at Classes.kt:13-15
+      @AILoadBearing(breaksIf=, invariant=entry with a body, suppressAudit=false)
+    METHOD public static final values returns com.sm.Level[] at Classes.kt:11-18
+    METHOD public static final valueOf returns com.sm.Level at Classes.kt:11-18
+        PARAMETER value of java.lang.String
+    METHOD public getEntries returns kotlin.enums.EnumEntries<com.sm.Level> at Classes.kt:11-18
+    CLASS public final com.sm.Level.Companion nested extends java.lang.Object implements [] at Classes.kt:17-17
+        CONSTRUCTOR public final <init> returns void at Classes.kt:17-17
+        METHOD public getFirst returns com.sm.Level at Classes.kt:17-17
+    FIELD private static final first of com.sm.Level at Classes.kt:17-17
+      @AILocked(reason=enum companion)
+CLASS public final com.sm.Solo extends com.sm.Animal implements [java.io.Serializable] at Classes.kt:19-19
+  is also [com.sm.Animal]
+  @AILocked(reason=object)
+    CONSTRUCTOR public final <init> returns void at Classes.kt:19-19
+CLASS public final com.sm.Nothingness extends java.lang.Object implements [] at Classes.kt:20-20
+  @AILocked(reason=data object)
+    CONSTRUCTOR public final <init> returns void at Classes.kt:20-20
+    METHOD public final copy returns com.sm.Nothingness at Classes.kt:20-20
+CLASS public com.sm.Tree extends java.lang.Object implements [] at Classes.kt:21-21
+  @AILocked(reason=sealed)
+    CONSTRUCTOR public final <init> returns void at Classes.kt:21-21
+    CLASS public final com.sm.Tree.Leaf nested extends com.sm.Tree implements [] at Classes.kt:21-21
+      is also [com.sm.Tree]
+        CONSTRUCTOR public final <init> returns void at Classes.kt:21-21
+    CLASS public final com.sm.Tree.Node nested extends com.sm.Tree implements [] at Classes.kt:21-21
+      is also [com.sm.Tree]
+        CONSTRUCTOR public final <init> returns void at Classes.kt:21-21
+            PARAMETER l of com.sm.Tree
+            PARAMETER r of com.sm.Tree
+        FIELD private final l of com.sm.Tree at Classes.kt:21-21
+        METHOD public getL returns com.sm.Tree at Classes.kt:21-21
+        FIELD private final r of com.sm.Tree at Classes.kt:21-21
+        METHOD public getR returns com.sm.Tree at Classes.kt:21-21
+        METHOD public final component1 returns com.sm.Tree at Classes.kt:21-21
+        METHOD public final component2 returns com.sm.Tree at Classes.kt:21-21
+        METHOD public final copy returns com.sm.Tree.Node at Classes.kt:21-21
+            PARAMETER l of com.sm.Tree
+            PARAMETER r of com.sm.Tree
+        METHOD public final copy returns com.sm.Tree.Node at Classes.kt:21-21
+            PARAMETER l of com.sm.Tree
+            PARAMETER r of com.sm.Tree
+INTERFACE public abstract com.sm.Closed extends none implements [] at Classes.kt:22-22
+  @AILocked(reason=sealed interface)
+CLASS private final com.sm.Hidden extends java.lang.Object implements [com.sm.Closed] at Classes.kt:23-23
+  is also [com.sm.Closed]
+  @AILocked(reason=private class)
+    CONSTRUCTOR public final <init> returns void at Classes.kt:23-23
+CLASS com.sm.Inside extends java.lang.Object implements [] at Classes.kt:24-24
+  @AILocked(reason=internal class)
+    CONSTRUCTOR public final <init> returns void at Classes.kt:24-24
+CLASS public final com.sm.Broken extends error.NonExistentClass implements [com.sm.Marker] at Classes.kt:25-25
+  is also [com.sm.Marker]
+  @AILocked(reason=unresolved)
+    CONSTRUCTOR public final <init> returns void at Classes.kt:25-25
+CLASS public abstract com.sm.Generic<T,R> extends java.lang.Object implements [com.sm.Both<java.util.List<T>>, kotlin.jvm.functions.Function1<java.lang.Integer,R>] at Classes.kt:26-26
+  is also [com.sm.Marker, com.sm.Both]
+  @AILocked(reason=generic super)
+    CONSTRUCTOR public final <init> returns void at Classes.kt:26-26
+CLASS public com.sm.Made extends java.lang.Object implements [] at Classes.kt:28-29
+  @AILocked(reason=constructors)
+    CONSTRUCTOR protected final <init> returns void varargs at Classes.kt:30-38
+      @AILocked(reason=primary)
+      @JvmOverloads()
+        PARAMETER one of int
+          @AILoadBearing(breaksIf=, invariant=one, suppressAudit=false)
+        PARAMETER two of java.lang.String
+          @AILoadBearing(breaksIf=, invariant=two, suppressAudit=false)
+        PARAMETER rest of com.sm.Animal[]
+    CONSTRUCTOR protected final <init> returns void at Classes.kt:30-38
+      @AILocked(reason=primary)
+      @JvmOverloads()
+        PARAMETER one of int
+          @AILoadBearing(breaksIf=, invariant=one, suppressAudit=false)
+        PARAMETER rest of com.sm.Animal[]
+    CONSTRUCTOR protected final <init> returns void at Classes.kt:30-38
+      @AILocked(reason=primary)
+      @JvmOverloads()
+        PARAMETER rest of com.sm.Animal[]
+    FIELD private final one of int at Classes.kt:31-31
+      @AILoadBearing(breaksIf=, invariant=one, suppressAudit=false)
+    METHOD public getOne returns int at Classes.kt:31-31
+    FIELD private final rest of com.sm.Animal[] at Classes.kt:33-33
+    METHOD public getRest returns com.sm.Animal[] at Classes.kt:33-33
+    CONSTRUCTOR public final <init> returns void at Classes.kt:35-35
+      @AILocked(reason=secondary)
+        PARAMETER one of double
+          @AILoadBearing(breaksIf=, invariant=s, suppressAudit=false)
+    CONSTRUCTOR private final <init> returns void at Classes.kt:36-36
+      @AILocked(reason=private secondary)
+        PARAMETER one of long
+CLASS public final com.sm.MadeBoxed extends java.lang.Object implements [] at Classes.kt:39-42
+  @OptIn(markerClass=[ClassValue[qualifiedName=kotlin.ExperimentalStdlibApi]])
+    CONSTRUCTOR public final <init> returns void at Classes.kt:41-41
+      @AILocked(reason=exposed constructor)
+      @JvmExposeBoxed(jvmName=)
+        PARAMETER one of com.sm.Uid
+          @AILoadBearing(breaksIf=, invariant=boxed, suppressAudit=false)
+CLASS public final com.sm.Copied extends java.lang.Object implements [] at Classes.kt:43-48
+  @AILocked(reason=data)
+    CONSTRUCTOR public final <init> returns void at Classes.kt:43-48
+        PARAMETER a of int
+          @AILoadBearing(breaksIf=, invariant=copied, suppressAudit=false)
+        PARAMETER b of java.util.List<? extends com.sm.Animal>
+        PARAMETER c of java.lang.String
+          @AILoadBearing(breaksIf=, invariant=private copied, suppressAudit=false)
+    FIELD private final a of int at Classes.kt:45-45
+      @AILoadBearing(breaksIf=, invariant=copied, suppressAudit=false)
+    METHOD public getA returns int at Classes.kt:45-45
+    FIELD private final b of java.util.List<com.sm.Animal> at Classes.kt:46-46
+      @AILocked(reason=field only)
+    METHOD public getB returns java.util.List<com.sm.Animal> at Classes.kt:46-46
+    FIELD private final c of java.lang.String at Classes.kt:47-47
+      @AILoadBearing(breaksIf=, invariant=private copied, suppressAudit=false)
+    METHOD public final component1 returns int at Classes.kt:45-45
+    METHOD public final component2 returns java.util.List<com.sm.Animal> at Classes.kt:46-46
+    METHOD private final component3 returns java.lang.String at Classes.kt:47-47
+    METHOD public final copy returns com.sm.Copied at Classes.kt:43-48
+        PARAMETER a of int
+          @AILoadBearing(breaksIf=, invariant=copied, suppressAudit=false)
+        PARAMETER b of java.util.List<? extends com.sm.Animal>
+        PARAMETER c of java.lang.String
+          @AILoadBearing(breaksIf=, invariant=private copied, suppressAudit=false)
+    METHOD public final copy returns com.sm.Copied at Classes.kt:43-48
+        PARAMETER a of int
+          @AILoadBearing(breaksIf=, invariant=copied, suppressAudit=false)
+        PARAMETER b of java.util.List<? extends com.sm.Animal>
+        PARAMETER c of java.lang.String
+          @AILoadBearing(breaksIf=, invariant=private copied, suppressAudit=false)
+CLASS public final com.sm.Amount extends java.lang.Object implements [] at Classes.kt:49-51
+  @JvmInline()
+  @AILocked(reason=value class)
+    FIELD private final n of int at Classes.kt:49-51
+CLASS public final com.sm.NoConstructor extends java.lang.Object implements [] at Classes.kt:52-52
+    CONSTRUCTOR public final <init> returns void at Classes.kt:52-52
+CLASS public abstract com.sm.Outer extends java.lang.Object implements [] at Classes.kt:53-57
+    CONSTRUCTOR public final <init> returns void at Classes.kt:53-57
+    CLASS protected final com.sm.Outer.Nested nested extends java.lang.Object implements [] at Classes.kt:54-54
+      @AILocked(reason=nested)
+        CONSTRUCTOR public final <init> returns void at Classes.kt:54-54
+        CLASS public final com.sm.Outer.Nested.Deep nested extends java.lang.Object implements [] at Classes.kt:54-54
+            CONSTRUCTOR public final <init> returns void at Classes.kt:54-54
+            FIELD private final v of int at Classes.kt:54-54
+              @AILocked(reason=deep)
+            METHOD public getV returns int at Classes.kt:54-54
+    CLASS public final com.sm.Outer.Inside nested extends java.lang.Object implements [] at Classes.kt:55-55
+      @AILocked(reason=nested object)
+        CONSTRUCTOR public final <init> returns void at Classes.kt:55-55
+    INTERFACE public abstract com.sm.Outer.Port nested extends none implements [] at Classes.kt:56-56
+      @AILocked(reason=nested interface)
+        METHOD public use returns void default at Classes.kt:56-56
+        CLASS public static final com.sm.Outer.Port.DefaultImpls nested extends none implements []
+            METHOD public static use returns void at Classes.kt:56-56
+                PARAMETER $this of com.sm.Outer.Port
+CLASS public final com.sm.Quiet extends java.lang.Object implements [] at Classes.kt:58-62
+  @JvmSuppressWildcards(suppress=true)
+    CONSTRUCTOR public final <init> returns void at Classes.kt:58-62
+        PARAMETER a of java.util.List<com.sm.Animal>
+          @AILoadBearing(breaksIf=, invariant=quiet, suppressAudit=false)
+    FIELD private final a of java.util.List<com.sm.Animal> at Classes.kt:58-62
+      @AILoadBearing(breaksIf=, invariant=quiet, suppressAudit=false)
+    METHOD public getA returns java.util.List<com.sm.Animal> at Classes.kt:58-62
+    METHOD public final f returns void at Classes.kt:59-59
+      @AILocked(reason=inherits suppression)
+        PARAMETER a of java.util.List<com.sm.Animal>
+    CLASS public final com.sm.Quiet.Nested nested extends java.lang.Object implements [] at Classes.kt:60-60
+        CONSTRUCTOR public final <init> returns void at Classes.kt:60-60
+        METHOD public final f returns void at Classes.kt:60-60
+          @AILocked(reason=inherits it twice)
+            PARAMETER a of java.util.List<com.sm.Animal>
+    CLASS public final com.sm.Quiet.Loud nested extends java.lang.Object implements [] at Classes.kt:61-61
+      @JvmSuppressWildcards(suppress=false)
+        CONSTRUCTOR public final <init> returns void at Classes.kt:61-61
+        METHOD public final f returns void at Classes.kt:61-61
+          @AILocked(reason=turned off)
+            PARAMETER a of java.util.List<? extends com.sm.Animal>
+            PARAMETER b of java.util.List<com.sm.Animal>
+CLASS public com.sm.Animal extends java.lang.Object implements [] at Properties.kt:7-7
+    CONSTRUCTOR public final <init> returns void at Properties.kt:7-7
+CLASS public final com.sm.Dog extends com.sm.Animal implements [] at Properties.kt:8-8
+  is also [com.sm.Animal]
+    CONSTRUCTOR public final <init> returns void at Properties.kt:8-8
+CLASS public final com.sm.Uid extends java.lang.Object implements [] at Properties.kt:9-9
+  @JvmInline()
+    FIELD private final raw of java.lang.String at Properties.kt:9-9
+CLASS public abstract com.sm.Props extends java.lang.Object implements [] at Properties.kt:22-62
+    CONSTRUCTOR public final <init> returns void at Properties.kt:22-62
+        PARAMETER a of int
+        PARAMETER b of java.util.List<? extends com.sm.Animal>
+          @AILoadBearing(breaksIf=, invariant=ctor var, suppressAudit=false)
+        PARAMETER c of java.lang.String
+          @AILoadBearing(breaksIf=, invariant=param target, suppressAudit=false)
+        PARAMETER d of java.lang.String
+        PARAMETER e of java.lang.String
+        PARAMETER f of java.lang.String
+          @AILoadBearing(breaksIf=, invariant=private ctor val, suppressAudit=false)
+        PARAMETER g of java.lang.String
+          @AILoadBearing(breaksIf=, invariant=no property, suppressAudit=false)
+        PARAMETER h of java.lang.String
+    FIELD private final a of int at Properties.kt:23-23
+      @AILocked(reason=ctor val)
+    METHOD public getA returns int at Properties.kt:23-23
+    FIELD private b of java.util.List<com.sm.Animal> at Properties.kt:24-24
+      @AILoadBearing(breaksIf=, invariant=ctor var, suppressAudit=false)
+    METHOD public getB returns java.util.List<com.sm.Animal> at Properties.kt:24-24
+    METHOD public setB returns void at Properties.kt:24-24
+        PARAMETER p0 of java.util.List<? extends com.sm.Animal>
+    FIELD private final c of java.lang.String at Properties.kt:25-25
+    METHOD public getC returns java.lang.String at Properties.kt:25-25
+    FIELD private final d of java.lang.String at Properties.kt:26-26
+      @AILocked(reason=field target)
+    METHOD public getD returns java.lang.String at Properties.kt:26-26
+    FIELD private final e of java.lang.String at Properties.kt:27-27
+    METHOD public getE returns java.lang.String at Properties.kt:27-27
+      @AILocked(reason=get target)
+    FIELD private final f of java.lang.String at Properties.kt:28-28
+      @AILoadBearing(breaksIf=, invariant=private ctor val, suppressAudit=false)
+    FIELD private final h of java.lang.String at Properties.kt:30-30
+    METHOD public getH returns java.lang.String at Properties.kt:30-30
+    FIELD private final plain of int at Properties.kt:32-32
+      @AILocked(reason=val)
+    METHOD public getPlain returns int at Properties.kt:32-32
+    FIELD private mutable of com.sm.Dog at Properties.kt:33-33
+      @AILocked(reason=var)
+    METHOD public getMutable returns com.sm.Dog at Properties.kt:33-33
+    METHOD public setMutable returns void at Properties.kt:33-33
+        PARAMETER p0 of com.sm.Dog
+    FIELD private late of java.lang.String at Properties.kt:34-34
+      @AILocked(reason=lateinit)
+    METHOD public getLate returns java.lang.String at Properties.kt:34-34
+    METHOD public setLate returns void at Properties.kt:34-34
+        PARAMETER p0 of java.lang.String
+    FIELD private final lazily$delegate of java.lang.String at Properties.kt:35-35
+    METHOD public getLazily returns java.lang.String at Properties.kt:35-35
+      @AILocked(reason=delegated getter)
+    FIELD private final onDelegate$delegate of java.lang.String at Properties.kt:36-36
+    METHOD public getOnDelegate returns java.lang.String at Properties.kt:36-36
+    FIELD private hidden of int at Properties.kt:37-37
+      @AILocked(reason=private)
+    FIELD private guarded of int at Properties.kt:38-38
+      @AILocked(reason=protected)
+    METHOD public getGuarded returns int at Properties.kt:38-38
+    METHOD public setGuarded returns void at Properties.kt:38-38
+        PARAMETER p0 of int
+    FIELD private inner of int at Properties.kt:39-39
+      @AILocked(reason=internal)
+    METHOD public getInner$main returns int at Properties.kt:39-39
+    METHOD public setInner$main returns void at Properties.kt:39-39
+        PARAMETER p0 of int
+    FIELD public final fieldVal of int at Properties.kt:40-40
+      @JvmField()
+      @AILocked(reason=JvmField val)
+    FIELD public fieldVar of int at Properties.kt:41-41
+      @JvmField()
+      @AILocked(reason=JvmField var)
+    FIELD private readOnly of int at Properties.kt:42-43
+    METHOD public getReadOnly returns int at Properties.kt:42-43
+      @AILocked(reason=its getter)
+    FIELD private written of java.lang.String at Properties.kt:44-44
+    METHOD public getWritten returns java.lang.String at Properties.kt:44-44
+    METHOD public setWritten returns void at Properties.kt:44-44
+      @AILocked(reason=set)
+        PARAMETER p0 of java.lang.String
+          @AILoadBearing(breaksIf=, invariant=setparam, suppressAudit=false)
+    METHOD public getAccessors returns int at Properties.kt:45-45
+      @AILocked(reason=on the getter)
+    METHOD public setAccessors returns void at Properties.kt:45-45
+      @AILocked(reason=on the setter)
+        PARAMETER p0 of int
+          @AILoadBearing(breaksIf=, invariant=on the parameter, suppressAudit=false)
+    METHOD public getNoField returns int at Properties.kt:48-48
+    METHOD public abstract getOpen returns int at Properties.kt:49-49
+      @AILocked(reason=abstract getter)
+    METHOD public abstract setOpen returns void at Properties.kt:49-49
+      @AILocked(reason=abstract setter)
+        PARAMETER p0 of int
+    FIELD private renamed of int at Properties.kt:50-50
+    METHOD public fetch returns int at Properties.kt:50-50
+      @AILocked(reason=renamed getter)
+      @JvmName(name=fetch)
+    METHOD public store returns void at Properties.kt:50-50
+      @JvmName(name=store)
+        PARAMETER p0 of int
+    FIELD private uid of java.lang.String at Properties.kt:51-51
+    FIELD private quiet of java.util.List<com.sm.Animal> at Properties.kt:52-52
+    METHOD public getQuiet returns java.util.List<com.sm.Animal> at Properties.kt:52-52
+      @AILocked(reason=suppressed)
+    METHOD public setQuiet returns void at Properties.kt:52-52
+        PARAMETER p0 of java.util.List<com.sm.Animal>
+    FIELD private loud of java.util.List<com.sm.Animal> at Properties.kt:53-53
+    METHOD public getLoud returns java.util.List<com.sm.Animal> at Properties.kt:53-53
+    METHOD public setLoud returns void at Properties.kt:53-53
+      @AILocked(reason=wildcard)
+        PARAMETER p0 of java.util.List<? extends com.sm.Animal>
+    CLASS public final com.sm.Props.Named nested extends java.lang.Object implements [] at Properties.kt:55-61
+        CONSTRUCTOR public final <init> returns void at Properties.kt:55-61
+        METHOD public getHoisted returns int at Properties.kt:56-56
+        METHOD public getStatic returns int at Properties.kt:59-59
+          @AILocked(reason=static getter)
+        METHOD public setStatic returns void at Properties.kt:59-59
+          @AILocked(reason=static setter)
+            PARAMETER p0 of int
+        METHOD public getComputed returns int at Properties.kt:60-60
+          @AILocked(reason=not static)
+    FIELD private static final hoisted of int at Properties.kt:56-56
+      @AILocked(reason=companion val)
+    FIELD public static final CONST of int at Properties.kt:57-57
+      @AILocked(reason=companion const)
+    FIELD public static final jvmField of int at Properties.kt:58-58
+      @JvmField()
+      @AILocked(reason=companion JvmField)
+    FIELD private static static of int at Properties.kt:59-59
+    METHOD public static getStatic returns int at Properties.kt:59-59
+      @AILocked(reason=static getter)
+    METHOD public static setStatic returns void at Properties.kt:59-59
+      @AILocked(reason=static setter)
+        PARAMETER p0 of int
+CLASS public final com.sm.Single extends java.lang.Object implements [] at Properties.kt:64-68
+    CONSTRUCTOR public final <init> returns void at Properties.kt:64-68
+    FIELD private static final one of int at Properties.kt:65-65
+      @AILocked(reason=object val)
+    METHOD public getOne returns int at Properties.kt:65-65
+    FIELD private static two of int at Properties.kt:66-66
+    METHOD public getTwo returns int at Properties.kt:66-66
+      @AILocked(reason=object JvmStatic)
+    METHOD public setTwo returns void at Properties.kt:66-66
+        PARAMETER p0 of int
+    FIELD public static final THREE of int at Properties.kt:67-67
+      @AILocked(reason=object const)
+INTERFACE public abstract com.sm.HasProps extends none implements [] at Properties.kt:70-80
+    METHOD public abstract getNeeded returns int at Properties.kt:71-71
+      @AILocked(reason=abstract in an interface)
+    METHOD public getGiven returns java.lang.String default at Properties.kt:72-74
+      @AILocked(reason=default getter)
+    CLASS public static final com.sm.HasProps.DefaultImpls nested extends none implements []
+        METHOD public static getGiven returns java.lang.String at Properties.kt:72-74
+          @AILocked(reason=default getter)
+            PARAMETER $this of com.sm.HasProps
+        METHOD public static setGiven returns void at Properties.kt:72-74
+          @AILocked(reason=default setter)
+            PARAMETER $this of com.sm.HasProps
+            PARAMETER p0 of java.lang.String
+              @AILoadBearing(breaksIf=, invariant=default p, suppressAudit=false)
+    METHOD public setGiven returns void default at Properties.kt:72-74
+      @AILocked(reason=default setter)
+        PARAMETER p0 of java.lang.String
+          @AILoadBearing(breaksIf=, invariant=default p, suppressAudit=false)
+    CLASS public final com.sm.HasProps.Companion nested extends java.lang.Object implements [] at Properties.kt:75-79
+        CONSTRUCTOR public final <init> returns void at Properties.kt:75-79
+        FIELD private final kept of int at Properties.kt:76-76
+          @AILocked(reason=interface companion val)
+        METHOD public getKept returns int at Properties.kt:76-76
+        METHOD public getShared returns int at Properties.kt:78-78
+          @AILocked(reason=interface companion static)
+    FIELD public static final MOVED of int at Properties.kt:77-77
+      @AILocked(reason=interface companion const)
+    METHOD public static getShared returns int at Properties.kt:78-78
+      @AILocked(reason=interface companion static)
+INTERFACE public abstract com.sm.HasFields extends none implements [] at Properties.kt:82-86
+    CLASS public final com.sm.HasFields.Companion nested extends java.lang.Object implements [] at Properties.kt:83-85
+        CONSTRUCTOR public final <init> returns void at Properties.kt:83-85
+    FIELD public static final movedField of int at Properties.kt:84-84
+      @JvmField()
+      @AILocked(reason=interface companion JvmField)
+CLASS public final com.sm.Boxed extends java.lang.Object implements [] at Properties.kt:88-92
+  @OptIn(markerClass=[ClassValue[qualifiedName=kotlin.ExperimentalStdlibApi]])
+    CONSTRUCTOR public final <init> returns void at Properties.kt:88-92
+    FIELD private one of java.lang.String at Properties.kt:90-90
+    FIELD private final two of java.lang.String at Properties.kt:91-91
+CLASS public final com.sm.Wrapped extends java.lang.Object implements [] at Properties.kt:94-98
+  @JvmInline()
+    FIELD private final inside of long at Properties.kt:94-98
+      @AILocked(reason=in a value class)
+CLASS public final com.sm.PropertiesKt extends none implements []
+    FIELD private static final topVal of int at Properties.kt:11-11
+      @AILocked(reason=top val)
+    METHOD public static getTopVal returns int at Properties.kt:11-11
+    FIELD private static topVar of java.lang.String at Properties.kt:12-12
+      @AILocked(reason=top var)
+    METHOD public static getTopVar returns java.lang.String at Properties.kt:12-12
+    METHOD public static setTopVar returns void at Properties.kt:12-12
+        PARAMETER p0 of java.lang.String
+    FIELD private static final topPrivate of int at Properties.kt:13-13
+      @AILocked(reason=top private)
+    FIELD public static final TOP of java.lang.String at Properties.kt:14-14
+      @AILocked(reason=top const)
+    METHOD public static getComputedTop returns long at Properties.kt:15-15
+      @AILocked(reason=top getter)
+    FIELD private static topUid of java.lang.String at Properties.kt:16-16
+    METHOD public static getTopUid returns java.lang.String at Properties.kt:16-16
+      @AILocked(reason=top value-class getter)
+    METHOD public static getTag returns java.lang.String at Properties.kt:17-19
+      @AILocked(reason=on an extension)
+        PARAMETER $this$tag of com.sm.Animal
+    METHOD public static setTag returns void at Properties.kt:17-19
+      @AILocked(reason=on an extension, set)
+        PARAMETER $this$tag of com.sm.Animal
+        PARAMETER p0 of java.lang.String
+CLASS public final com.sm.OfInt extends java.lang.Object implements [] at Types.kt:5-5
+  @JvmInline()
+    FIELD private final n of int at Types.kt:5-5
+CLASS public final com.sm.OfNullable extends java.lang.Object implements [] at Types.kt:6-6
+  @JvmInline()
+    FIELD private final n of java.lang.Integer at Types.kt:6-6
+CLASS public final com.sm.OfValue extends java.lang.Object implements [] at Types.kt:7-7
+  @JvmInline()
+    FIELD private final n of int at Types.kt:7-7
+CLASS public final com.sm.OfGeneric<T> extends java.lang.Object implements [] at Types.kt:8-8
+  @JvmInline()
+    FIELD private final n of T at Types.kt:8-8
+CLASS public final com.sm.OfList extends java.lang.Object implements [] at Types.kt:9-9
+  @JvmInline()
+    FIELD private final n of java.util.List<com.sm.Animal> at Types.kt:9-9
+CLASS public final com.sm.Inv<T> extends java.lang.Object implements [] at Types.kt:10-10
+    CONSTRUCTOR public final <init> returns void at Types.kt:10-10
+CLASS public final com.sm.Out<T> extends java.lang.Object implements [] at Types.kt:10-10
+    CONSTRUCTOR public final <init> returns void at Types.kt:10-10
+CLASS public final com.sm.In<T> extends java.lang.Object implements [] at Types.kt:10-10
+    CONSTRUCTOR public final <init> returns void at Types.kt:10-10
+CLASS public final com.sm.Two<A,B> extends java.lang.Object implements [] at Types.kt:10-10
+    CONSTRUCTOR public final <init> returns void at Types.kt:10-10
+CLASS public abstract com.sm.Types<T,U> extends java.lang.Object implements [] at Types.kt:12-44
+    CONSTRUCTOR public final <init> returns void at Types.kt:12-44
+    METHOD public abstract primitives returns int at Types.kt:13-13
+        PARAMETER a of byte
+        PARAMETER b of short
+        PARAMETER c of int
+        PARAMETER d of long
+        PARAMETER e of char
+        PARAMETER f of boolean
+        PARAMETER g of float
+        PARAMETER h of double
+    METHOD public abstract nullable returns java.lang.Integer at Types.kt:14-14
+        PARAMETER a of java.lang.Byte
+        PARAMETER b of java.lang.Short
+        PARAMETER c of java.lang.Integer
+        PARAMETER d of java.lang.Long
+        PARAMETER e of java.lang.Character
+        PARAMETER f of java.lang.Boolean
+        PARAMETER g of java.lang.Float
+        PARAMETER h of java.lang.Double
+    METHOD public abstract boxedInside returns java.util.List<java.lang.Integer> at Types.kt:15-15
+        PARAMETER a of java.util.List<java.lang.Integer>
+        PARAMETER b of java.util.Map<java.lang.Long,java.lang.Character>
+        PARAMETER c of com.sm.Out<java.lang.Byte>
+    METHOD public abstract arrays returns void at Types.kt:16-16
+        PARAMETER a of byte[]
+        PARAMETER b of short[]
+        PARAMETER c of int[]
+        PARAMETER d of long[]
+        PARAMETER e of char[]
+        PARAMETER f of boolean[]
+        PARAMETER g of float[]
+        PARAMETER h of double[]
+    METHOD public abstract objectArrays returns U[] at Types.kt:17-17
+        PARAMETER a of java.lang.String[]
+        PARAMETER b of java.lang.Integer[]
+        PARAMETER c of com.sm.Animal[]
+        PARAMETER d of com.sm.Dog[]
+        PARAMETER e of java.lang.Object[]
+        PARAMETER f of int[][]
+        PARAMETER g of java.util.List<? extends com.sm.Animal>[][]
+        PARAMETER h of T[]
+    METHOD public abstract mapped returns void at Types.kt:18-18
+        PARAMETER a of java.lang.Object
+        PARAMETER b of java.lang.Object
+        PARAMETER c of java.lang.String
+        PARAMETER d of java.lang.CharSequence
+        PARAMETER e of java.lang.Number
+        PARAMETER f of java.lang.Throwable
+        PARAMETER g of java.lang.Comparable<? super com.sm.Dog>
+        PARAMETER h of java.lang.Enum<?>
+        PARAMETER i of java.lang.annotation.Annotation
+        PARAMETER j of java.lang.Cloneable
+        PARAMETER k of java.lang.Void
+    METHOD public abstract collections returns void at Types.kt:19-19
+        PARAMETER a of java.lang.Iterable<? extends com.sm.Animal>
+        PARAMETER b of java.lang.Iterable<? extends com.sm.Animal>
+        PARAMETER c of java.util.Iterator<? extends com.sm.Animal>
+        PARAMETER d of java.util.Collection<? extends com.sm.Animal>
+        PARAMETER e of java.util.Collection<com.sm.Animal>
+        PARAMETER f of java.util.List<com.sm.Animal>
+        PARAMETER g of java.util.Set<? extends com.sm.Animal>
+        PARAMETER h of java.util.Set<com.sm.Animal>
+        PARAMETER i of java.util.Map<com.sm.Animal,? extends com.sm.Animal>
+        PARAMETER j of java.util.Map<com.sm.Animal,com.sm.Animal>
+        PARAMETER k of java.util.Map.Entry<? extends com.sm.Animal,? extends com.sm.Animal>
+        PARAMETER l of java.util.Map.Entry<com.sm.Animal,com.sm.Animal>
+        PARAMETER m of java.util.ListIterator<? extends com.sm.Animal>
+    METHOD public abstract declaredVariance returns com.sm.Out<com.sm.Animal> at Types.kt:20-20
+        PARAMETER a of com.sm.Inv<com.sm.Animal>
+        PARAMETER b of com.sm.Out<? extends com.sm.Animal>
+        PARAMETER c of com.sm.In<? super com.sm.Animal>
+        PARAMETER d of com.sm.Two<? super com.sm.Animal,? extends com.sm.Animal>
+        PARAMETER e of com.sm.Out<com.sm.Dog>
+        PARAMETER f of com.sm.In<? super com.sm.Dog>
+        PARAMETER g of com.sm.Out<? extends java.lang.Object>
+        PARAMETER h of com.sm.Out<? extends com.sm.Marker>
+        PARAMETER i of com.sm.Out<com.sm.Level>
+        PARAMETER j of com.sm.Out<com.sm.Solo>
+    METHOD public abstract useVariance returns com.sm.Inv<com.sm.Animal> at Types.kt:21-21
+        PARAMETER a of com.sm.Inv<? extends com.sm.Animal>
+        PARAMETER b of com.sm.Inv<? super com.sm.Animal>
+        PARAMETER c of com.sm.Inv<?>
+        PARAMETER d of com.sm.Out<?>
+        PARAMETER e of com.sm.Out<? extends com.sm.Animal>
+        PARAMETER f of com.sm.Inv<com.sm.Dog>
+        PARAMETER g of com.sm.Inv<? super com.sm.Dog>
+        PARAMETER h of com.sm.In<?>
+    METHOD public abstract nestedVariance returns void at Types.kt:22-22
+        PARAMETER a of com.sm.Out<com.sm.Out<? extends com.sm.Animal>>
+        PARAMETER b of com.sm.In<? super com.sm.In<? super com.sm.Animal>>
+        PARAMETER c of com.sm.Out<com.sm.In<? super com.sm.Dog>>
+        PARAMETER d of com.sm.Inv<com.sm.Out<? extends com.sm.Animal>>
+        PARAMETER e of com.sm.Out<com.sm.Animal[]>
+        PARAMETER f of com.sm.Out<com.sm.Inv<com.sm.Out<? extends com.sm.Animal>>>
+    METHOD public abstract functions returns kotlin.jvm.functions.Function1<com.sm.Animal,com.sm.Animal> at Types.kt:23-23
+        PARAMETER a of kotlin.jvm.functions.Function0<kotlin.Unit>
+        PARAMETER b of kotlin.jvm.functions.Function1<? super com.sm.Animal,? extends com.sm.Animal>
+        PARAMETER c of kotlin.jvm.functions.Function2<? super com.sm.Animal,? super java.lang.Integer,com.sm.Dog>
+        PARAMETER d of kotlin.jvm.functions.Function2<? super java.lang.String,? super java.lang.Integer,kotlin.Unit>
+        PARAMETER e of kotlin.jvm.functions.Function1<? super kotlin.jvm.functions.Function1<? super com.sm.Animal,kotlin.Unit>,kotlin.Unit>
+        PARAMETER f of kotlin.jvm.functions.Function0<kotlin.Unit>
+        PARAMETER g of kotlin.Function<? extends com.sm.Animal>
+    METHOD public abstract suspending returns kotlin.jvm.functions.Function2<java.lang.Integer,kotlin.coroutines.Continuation<kotlin.Unit>,java.lang.Object> at Types.kt:24-24
+        PARAMETER a of kotlin.jvm.functions.Function1<? super kotlin.coroutines.Continuation<? super kotlin.Unit>,? extends java.lang.Object>
+        PARAMETER b of kotlin.jvm.functions.Function2<? super com.sm.Animal,? super kotlin.coroutines.Continuation<? super com.sm.Animal>,? extends java.lang.Object>
+        PARAMETER c of kotlin.jvm.functions.Function3<? super com.sm.Animal,? super java.lang.Integer,? super kotlin.coroutines.Continuation<? super com.sm.Dog>,? extends java.lang.Object>
+        PARAMETER d of kotlin.jvm.functions.Function1<? super kotlin.coroutines.Continuation<? super java.util.List<? extends com.sm.Animal>>,? extends java.lang.Object>
+    METHOD public abstract aliases returns kotlin.jvm.functions.Function1<T,kotlin.Unit> at Types.kt:25-25
+        PARAMETER a of kotlin.jvm.functions.Function1<? super T,kotlin.Unit>
+        PARAMETER b of kotlin.jvm.functions.Function1<? super T,kotlin.Unit>
+        PARAMETER c of kotlin.jvm.functions.Function1<? super T,kotlin.Unit>
+        PARAMETER d of java.util.List<? extends kotlin.jvm.functions.Function1<? super T,kotlin.Unit>>
+    METHOD public abstract results returns java.lang.Object at Types.kt:26-26
+        PARAMETER a of java.lang.Object
+        PARAMETER b of java.lang.Object
+        PARAMETER c of java.util.List<kotlin.Result<? extends com.sm.Animal>>
+    METHOD public abstract variables returns T at Types.kt:27-27
+        PARAMETER a of T
+        PARAMETER b of T
+        PARAMETER c of U
+        PARAMETER d of java.util.List<? extends T>
+        PARAMETER e of java.util.List<? extends U>
+        PARAMETER f of java.util.Map<T,? extends U>
+    METHOD public abstract [V] ownVariables returns V at Types.kt:28-28
+        PARAMETER a of V
+        PARAMETER b of com.sm.Out<? extends V>
+        PARAMETER c of kotlin.jvm.functions.Function1<? super V,? extends V>
+    METHOD public abstract units returns void at Types.kt:29-29
+        PARAMETER a of kotlin.Unit
+        PARAMETER b of com.sm.Out<kotlin.Unit>
+        PARAMETER c of kotlin.Unit
+    METHOD public abstract unitOrNull returns void at Types.kt:30-30
+    METHOD public abstract never returns java.lang.Void at Types.kt:31-31
+    METHOD public abstract missing returns error.NonExistentClass at Types.kt:32-32
+        PARAMETER a of error.NonExistentClass
+        PARAMETER b of java.util.List<error.NonExistentClass>
+        PARAMETER c of com.sm.Out<error.NonExistentClass>
+    METHOD public abstract nestedNames returns void at Types.kt:33-33
+        PARAMETER a of com.sm.Outer.Port
+        PARAMETER b of java.util.List<com.sm.Tree.Leaf>
+        PARAMETER c of java.util.Locale
+        PARAMETER d of java.util.List<java.util.Locale>
+    METHOD public final values returns int at Types.kt:34-34
+      @JvmName(name=values)
+        PARAMETER a of int
+        PARAMETER b of java.lang.Integer
+        PARAMETER c of int
+        PARAMETER d of T
+        PARAMETER e of java.util.List<? extends com.sm.Animal>
+        PARAMETER f of int
+        PARAMETER g of java.util.List<com.sm.OfInt>
+        PARAMETER h of com.sm.OfInt[]
+        PARAMETER i of int
+        PARAMETER j of long
+    METHOD public abstract suppressed returns void at Types.kt:35-35
+        PARAMETER a of com.sm.Out<com.sm.Animal>
+        PARAMETER b of com.sm.Out<com.sm.Out<com.sm.Animal>>
+        PARAMETER c of com.sm.Out<? extends com.sm.Animal>
+        PARAMETER d of com.sm.Out<com.sm.Out<? extends com.sm.Animal>>
+        PARAMETER e of kotlin.jvm.functions.Function1<com.sm.Animal,com.sm.Animal>
+        PARAMETER f of com.sm.Inv<java.lang.Object>
+        PARAMETER g of kotlin.jvm.functions.Function2<com.sm.Animal,kotlin.coroutines.Continuation<com.sm.Animal>,java.lang.Object>
+    METHOD public abstract forced returns com.sm.Out<com.sm.Dog> at Types.kt:36-36
+        PARAMETER a of com.sm.Out<? extends com.sm.Dog>
+        PARAMETER b of com.sm.In<? super com.sm.Dog>
+        PARAMETER c of com.sm.Inv<com.sm.Dog>
+        PARAMETER d of com.sm.In<? super com.sm.Dog>
+        PARAMETER e of com.sm.Out<? extends com.sm.Animal>
+        PARAMETER f of com.sm.Inv<? super com.sm.Dog>
+    METHOD public abstract onFunction returns void at Types.kt:37-37
+      @JvmSuppressWildcards(suppress=true)
+        PARAMETER a of com.sm.Out<com.sm.Animal>
+        PARAMETER b of com.sm.In<com.sm.Animal>
+        PARAMETER c of kotlin.jvm.functions.Function1<com.sm.Animal,com.sm.Animal>
+        PARAMETER d of com.sm.Inv<java.lang.Object>
+        PARAMETER e of kotlin.jvm.functions.Function1<kotlin.coroutines.Continuation<kotlin.Unit>,java.lang.Object>
+    METHOD public abstract offOnFunction returns void at Types.kt:38-38
+      @JvmSuppressWildcards(suppress=false)
+        PARAMETER a of com.sm.Out<? extends com.sm.Animal>
+    METHOD public final defaults returns com.sm.Out<com.sm.Animal> at Types.kt:39-39
+      @JvmOverloads()
+        PARAMETER a of com.sm.Out<? extends com.sm.Animal>
+        PARAMETER b of int
+        PARAMETER c of T
+    METHOD public final defaults returns com.sm.Out<com.sm.Animal> at Types.kt:39-39
+      @JvmOverloads()
+        PARAMETER a of com.sm.Out<? extends com.sm.Animal>
+        PARAMETER b of int
+    METHOD public final defaults returns com.sm.Out<com.sm.Animal> at Types.kt:39-39
+      @JvmOverloads()
+        PARAMETER a of com.sm.Out<? extends com.sm.Animal>
+    FIELD private final field of com.sm.Out<com.sm.Animal> at Types.kt:40-40
+    METHOD public getField returns com.sm.Out<com.sm.Animal> at Types.kt:40-40
+    FIELD private mutable of kotlin.jvm.functions.Function1<com.sm.Animal,kotlin.Unit> at Types.kt:41-41
+    METHOD public getMutable returns kotlin.jvm.functions.Function1<com.sm.Animal,kotlin.Unit> at Types.kt:41-41
+    METHOD public setMutable returns void at Types.kt:41-41
+        PARAMETER p0 of kotlin.jvm.functions.Function1<? super com.sm.Animal,kotlin.Unit>
+    FIELD private final array of com.sm.Animal[] at Types.kt:42-42
+    METHOD public getArray returns com.sm.Animal[] at Types.kt:42-42
+    FIELD private final value of int at Types.kt:43-43
+CLASS public com.sm.Functions<A> extends java.lang.Object implements [] at lowercase.kt:19-41
+    CONSTRUCTOR public final <init> returns void at lowercase.kt:19-41
+        PARAMETER a of A
+    FIELD private final a of A at lowercase.kt:19-41
+    METHOD public getA returns A at lowercase.kt:19-41
+    METHOD public public returns A at lowercase.kt:20-20
+      @AILocked(reason=public)
+        PARAMETER a of A
+        PARAMETER b of int
+          @AILoadBearing(breaksIf=, invariant=p, suppressAudit=false)
+    METHOD final internal$main returns void at lowercase.kt:21-21
+      @AILocked(reason=internal)
+    METHOD protected final protected returns void at lowercase.kt:22-22
+      @AILocked(reason=protected)
+    METHOD private final private returns void at lowercase.kt:23-23
+      @AILocked(reason=private)
+    METHOD public final [A] shadow returns A at lowercase.kt:24-24
+      @AILocked(reason=shadowed type parameter)
+        PARAMETER a of A
+    METHOD public final synchronized synchronized returns void at lowercase.kt:25-25
+      @AILocked(reason=synchronized)
+      @Synchronized()
+    METHOD public final javaName returns void at lowercase.kt:26-26
+      @AILocked(reason=JvmName)
+      @JvmName(name=javaName)
+    METHOD public final kept returns void at lowercase.kt:31-31
+      @JvmName(name=kept)
+      @AILocked(reason=renamed, so kept)
+        PARAMETER a of java.lang.String
+    METHOD public final lambda returns void at lowercase.kt:32-32
+      @AILocked(reason=unnamed lambda parameter)
+        PARAMETER f of kotlin.jvm.functions.Function2<? super java.lang.Integer,? super com.sm.Uid,kotlin.Unit>
+    CLASS public final com.sm.Functions.Inner nested extends java.lang.Object implements [] at lowercase.kt:33-33
+        CONSTRUCTOR public final <init> returns void at lowercase.kt:33-33
+        METHOD public final outer returns A at lowercase.kt:33-33
+          @AILocked(reason=outer type parameter)
+            PARAMETER a of A
+    CLASS public final com.sm.Functions.Nested<A> nested extends java.lang.Object implements [] at lowercase.kt:34-34
+        CONSTRUCTOR public final <init> returns void at lowercase.kt:34-34
+        METHOD public final own returns com.sm.Functions.Nested<A> at lowercase.kt:34-34
+          @AILocked(reason=own type parameter)
+            PARAMETER a of A
+    CLASS public final com.sm.Functions.Companion nested extends java.lang.Object implements [] at lowercase.kt:35-40
+        CONSTRUCTOR public final <init> returns void at lowercase.kt:35-40
+        METHOD public static final static returns int at lowercase.kt:36-36
+          @JvmStatic()
+          @AILocked(reason=static)
+            PARAMETER a of int
+        METHOD public static final defaults returns void at lowercase.kt:37-37
+          @JvmStatic()
+          @JvmOverloads()
+          @AILocked(reason=static overloads)
+            PARAMETER a of int
+        METHOD public static final defaults returns void at lowercase.kt:37-37
+          @JvmStatic()
+          @JvmOverloads()
+          @AILocked(reason=static overloads)
+        METHOD public final companionOnly returns void at lowercase.kt:38-38
+          @AILocked(reason=companion only)
+        METHOD private static final hidden returns void at lowercase.kt:39-39
+          @JvmStatic()
+          @AILocked(reason=private static)
+    METHOD public static final static returns int at lowercase.kt:36-36
+      @JvmStatic()
+      @AILocked(reason=static)
+        PARAMETER a of int
+    METHOD public static final defaults returns void at lowercase.kt:37-37
+      @JvmStatic()
+      @JvmOverloads()
+      @AILocked(reason=static overloads)
+        PARAMETER a of int
+    METHOD private static final hidden returns void at lowercase.kt:39-39
+      @JvmStatic()
+      @AILocked(reason=private static)
+CLASS public final com.sm.Overrides extends com.sm.Functions<com.sm.Dog> implements [] at lowercase.kt:43-45
+  is also [com.sm.Functions]
+    CONSTRUCTOR public final <init> returns void at lowercase.kt:43-45
+    METHOD public public returns com.sm.Dog at lowercase.kt:44-44
+      overrides [com.sm.Functions.public(A,int)]
+      @AILocked(reason=override)
+        PARAMETER a of com.sm.Dog
+        PARAMETER b of int
+INTERFACE public abstract com.sm.Calls extends none implements [] at lowercase.kt:47-52
+    METHOD public abstract needed returns java.util.List<com.sm.Animal> at lowercase.kt:48-48
+      @AILocked(reason=abstract)
+        PARAMETER a of java.util.List<? extends com.sm.Animal>
+    METHOD public given returns com.sm.Calls varargs default at lowercase.kt:49-49
+      @AILocked(reason=default)
+        PARAMETER a of java.util.List<? extends com.sm.Animal>
+        PARAMETER b of int[]
+    CLASS public static final com.sm.Calls.DefaultImpls nested extends none implements []
+        METHOD public static given returns com.sm.Calls varargs at lowercase.kt:49-49
+          @AILocked(reason=default)
+            PARAMETER $this of com.sm.Calls
+            PARAMETER a of java.util.List<? extends com.sm.Animal>
+            PARAMETER b of int[]
+        METHOD public static [T] generic returns T at lowercase.kt:50-50
+          @AILocked(reason=generic default)
+            PARAMETER $this of com.sm.Calls
+            PARAMETER a of T
+        METHOD public static waits returns java.lang.Object at lowercase.kt:51-51
+          @AILocked(reason=suspending default)
+            PARAMETER $this of com.sm.Calls
+            PARAMETER a of int
+            PARAMETER $completion of kotlin.coroutines.Continuation<? super kotlin.Unit>
+    METHOD public [T] generic returns T default at lowercase.kt:50-50
+      @AILocked(reason=generic default)
+        PARAMETER a of T
+    METHOD public waits returns java.lang.Object default at lowercase.kt:51-51
+      @AILocked(reason=suspending default)
+        PARAMETER a of int
+        PARAMETER $completion of kotlin.coroutines.Continuation<? super kotlin.Unit>
+CLASS public abstract com.sm.CallsImpl extends java.lang.Object implements [com.sm.Calls] at lowercase.kt:54-56
+  is also [com.sm.Calls]
+    CONSTRUCTOR public final <init> returns void at lowercase.kt:54-56
+    METHOD public given returns com.sm.Calls varargs at lowercase.kt:55-55
+      overrides [com.sm.Calls.given(java.util.List<? extends com.sm.Animal>,int[])]
+        PARAMETER a of java.util.List<? extends com.sm.Animal>
+        PARAMETER b of int[]
+CLASS public final com.sm.CallsLeaf extends com.sm.CallsImpl implements [] at lowercase.kt:57-60
+  is also [com.sm.Calls, com.sm.CallsImpl]
+    CONSTRUCTOR public final <init> returns void at lowercase.kt:57-60
+    METHOD public needed returns java.util.List<com.sm.Animal> at lowercase.kt:58-58
+      overrides [com.sm.Calls.needed(java.util.List<? extends com.sm.Animal>)]
+        PARAMETER a of java.util.List<? extends com.sm.Animal>
+    METHOD public given returns com.sm.Calls varargs at lowercase.kt:59-59
+      overrides [com.sm.Calls.given(java.util.List<? extends com.sm.Animal>,int[]), com.sm.CallsImpl.given(java.util.List<? extends com.sm.Animal>,int[])]
+        PARAMETER a of java.util.List<? extends com.sm.Animal>
+        PARAMETER b of int[]
+CLASS public final com.sm.Exposed extends java.lang.Object implements [] at lowercase.kt:62-67
+  @OptIn(markerClass=[ClassValue[qualifiedName=kotlin.ExperimentalStdlibApi]])
+  @JvmExposeBoxed(jvmName=)
+    CONSTRUCTOR public final <init> returns void at lowercase.kt:62-67
+    METHOD public final take returns java.lang.String at lowercase.kt:65-65
+      @AILocked(reason=exposed by its class)
+        PARAMETER a of com.sm.Uid
+    METHOD public final named returns void at lowercase.kt:66-66
+      @JvmExposeBoxed(jvmName=named)
+      @AILocked(reason=exposed by name)
+        PARAMETER a of com.sm.Uid
+CLASS public final com.sm.Renamed extends none implements []
+    METHOD public static final simple returns void at lowercase.kt:8-8
+      @AILocked(reason=simple)
+    METHOD public static final [T] extended returns T varargs at lowercase.kt:9-9
+      @AILocked(reason=extension)
+        PARAMETER $this$extended of java.util.List<? extends T>
+        PARAMETER a of T
+        PARAMETER rest of T[]
+    METHOD public static final suspending returns java.lang.Object at lowercase.kt:10-10
+      @AILocked(reason=suspending)
+        PARAMETER a of int
+        PARAMETER rest of java.lang.String[]
+        PARAMETER $completion of kotlin.coroutines.Continuation<? super java.util.List<com.sm.Animal>>
+    METHOD public static final suspendingUnit returns java.lang.Object at lowercase.kt:11-11
+      @AILocked(reason=suspending Unit)
+        PARAMETER $completion of kotlin.coroutines.Continuation<? super kotlin.Unit>
+    METHOD public static final [T] inlined returns void at lowercase.kt:13-13
+      @AILocked(reason=inline, not reified)
+        PARAMETER a of T
+        PARAMETER f of kotlin.jvm.functions.Function1<? super T,kotlin.Unit>
+    METHOD public static final uid returns java.lang.String at lowercase.kt:14-14
+      @AILocked(reason=top-level returns a value class)
+    METHOD public static final overloaded returns void at lowercase.kt:16-16
+      @AILocked(reason=JvmOverloads)
+      @JvmOverloads()
+        PARAMETER $this$overloaded of java.lang.String
+        PARAMETER a of int
+          @AILoadBearing(breaksIf=, invariant=first, suppressAudit=false)
+        PARAMETER b of int
+        PARAMETER c of java.lang.String
+        PARAMETER d of java.util.List<? extends com.sm.Animal>
+    METHOD public static final overloaded returns void at lowercase.kt:16-16
+      @AILocked(reason=JvmOverloads)
+      @JvmOverloads()
+        PARAMETER $this$overloaded of java.lang.String
+        PARAMETER a of int
+          @AILoadBearing(breaksIf=, invariant=first, suppressAudit=false)
+        PARAMETER b of int
+        PARAMETER c of java.lang.String
+    METHOD public static final overloaded returns void at lowercase.kt:16-16
+      @AILocked(reason=JvmOverloads)
+      @JvmOverloads()
+        PARAMETER $this$overloaded of java.lang.String
+        PARAMETER a of int
+          @AILoadBearing(breaksIf=, invariant=first, suppressAudit=false)
+        PARAMETER c of java.lang.String
+    METHOD public static final result returns java.lang.Object at lowercase.kt:17-17
+      @AILocked(reason=result)
+        PARAMETER a of java.lang.Object
+CLASS public final InRoot extends java.lang.Object implements [] at noPackage.kt:4-4
+  @AILocked(reason=class in no package)
+    CONSTRUCTOR public final <init> returns void at noPackage.kt:4-4
+    CLASS public final InRoot.Nested nested extends java.lang.Object implements [] at noPackage.kt:4-4
+        CONSTRUCTOR public final <init> returns void at noPackage.kt:4-4
+CLASS public final NoPackageKt extends none implements []
+    METHOD public static final unpackaged returns void at noPackage.kt:3-3
+      @AILocked(reason=no package)
+        PARAMETER a of InRoot
+dropped:
+  @AILocked on constructor of com.sm.Made reaches no guardrail file: a value class compiles its constructors to a synthetic pair, which has no Java stub; @JvmExposeBoxed gives it one.
+  @AILocked on constructor of com.sm.Amount reaches no guardrail file: a value class compiles its constructors to a synthetic pair, which has no Java stub; @JvmExposeBoxed gives it one.
+  @AILocked on constructor of com.sm.Amount reaches no guardrail file: a value class compiles its constructors to a synthetic pair, which has no Java stub; @JvmExposeBoxed gives it one.
+  @AILocked on the setter of property topUid in com.sm.PropertiesKt reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
+  @AILocked on the getter of property size in com.sm.PropertiesKt reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
+  @AILocked on the getter of property uid in com.sm.Props reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
+  @AILocked on the setter of property uid in com.sm.Props reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
+  @AILoadBearing on the setter parameter of property uid in com.sm.Props reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
+  @AILocked on the getter of property one in com.sm.Boxed reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
+  @AILocked on the setter of property one in com.sm.Boxed reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
+  @AILocked on the getter of property two in com.sm.Boxed reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
+  @AILocked on the getter of property member in com.sm.Wrapped reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
+  @AILocked on the setter of property member in com.sm.Wrapped reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
+  @AILocked on fun reified in com.sm.Renamed reaches no guardrail file: it is inline with a reified type parameter, which has no Java stub.
+  @AILocked on fun takesUid in com.sm.Renamed reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub; give it a @JvmName or @JvmExposeBoxed, or move the guardrail to the class.
+  @AILocked on fun returnsUid in com.sm.Functions reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub; give it a @JvmName or @JvmExposeBoxed, or move the guardrail to the class.
+  @AILocked on fun takesUid in com.sm.Functions reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub; give it a @JvmName or @JvmExposeBoxed, or move the guardrail to the class.
+  @AILocked on fun onUid in com.sm.Functions reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub; give it a @JvmName or @JvmExposeBoxed, or move the guardrail to the class.
+  @AILoadBearing on fun dropped in com.sm.Functions reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub; give it a @JvmName or @JvmExposeBoxed, or move the guardrail to the class.
