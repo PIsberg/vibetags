@@ -1,5 +1,6 @@
 package com.sm
 
+import se.deversity.vibetags.annotations.AILoadBearing
 import se.deversity.vibetags.annotations.AILocked
 
 typealias Pair2<A, B> = Two<A, B>
@@ -73,3 +74,19 @@ abstract class Results {
 }
 @AILocked(reason = "top level returns Result") fun topLevelResult(): Result<Animal> = TODO()
 @AILocked(reason = "top level suspend") suspend fun topLevelResultLater(): Result<Animal> = TODO()
+class WrittenAccessors {
+    @get:AILocked(reason = "private, no method") private val plain: Int = 1
+    @get:AILocked(reason = "private getter") private val written: Int get() = 1
+    @get:AILocked(reason = "private delegated getter") private val delegated: Int by lazy { 1 }
+    var bare: Int = 1
+        @AILocked(reason = "private set, no method") private set
+    var body: Int = 1
+        @AILocked(reason = "private setter") private set(@AILoadBearing(invariant = "its parameter") v) { field = v }
+    fun use() = plain + written + delegated
+}
+@get:AILocked(reason = "private top level getter") private val topLevelWritten: Int get() = 1
+interface HasPrivate {
+    @get:AILocked(reason = "private in an interface") private val secret: Int get() = 1
+    @AILocked(reason = "private function in an interface") private fun hidden() = 1
+    fun use() = secret + hidden()
+}

@@ -276,8 +276,10 @@ CLASS public abstract com.sm.Props extends java.lang.Object implements [] at Pro
       @AILocked(reason=on the getter)
     METHOD public setAccessors returns void at Properties.kt:45-47
       @AILocked(reason=on the setter)
-        PARAMETER p0 of int
+        PARAMETER value of int
           @AILoadBearing(breaksIf=, invariant=on the parameter, suppressAudit=false)
+    METHOD private getUnseen returns int at Properties.kt:48-48
+      @AILocked(reason=private getter)
     METHOD public getNoField returns int at Properties.kt:49-49
     METHOD public abstract getOpen returns int at Properties.kt:50-50
       @AILocked(reason=abstract getter)
@@ -349,11 +351,11 @@ INTERFACE public abstract com.sm.HasProps extends none implements [] at Properti
         METHOD public static setGiven returns void at Properties.kt:73-75
           @AILocked(reason=default setter)
             PARAMETER $this of com.sm.HasProps
-            PARAMETER p0 of java.lang.String
+            PARAMETER value of java.lang.String
               @AILoadBearing(breaksIf=, invariant=default p, suppressAudit=false)
     METHOD public setGiven returns void default at Properties.kt:73-75
       @AILocked(reason=default setter)
-        PARAMETER p0 of java.lang.String
+        PARAMETER value of java.lang.String
           @AILoadBearing(breaksIf=, invariant=default p, suppressAudit=false)
     CLASS public final com.sm.HasProps.Companion nested extends java.lang.Object implements [] at Properties.kt:76-80
         CONSTRUCTOR public final <init> returns void at Properties.kt:76-80
@@ -405,47 +407,47 @@ CLASS public final com.sm.PropertiesKt extends none implements []
     METHOD public static setTag returns void at Properties.kt:17-19
       @AILocked(reason=on an extension, set)
         PARAMETER $this$tag of com.sm.Animal
-        PARAMETER p0 of java.lang.String
-CLASS public final com.sm.OfBound<T> extends java.lang.Object implements [] at Signatures.kt:12-12
-  @JvmInline()
-    FIELD private final n of T at Signatures.kt:12-12
-CLASS public final com.sm.OfLoose<T> extends java.lang.Object implements [] at Signatures.kt:13-13
+        PARAMETER v of java.lang.String
+CLASS public final com.sm.OfBound<T> extends java.lang.Object implements [] at Signatures.kt:13-13
   @JvmInline()
     FIELD private final n of T at Signatures.kt:13-13
-CLASS public final com.sm.OfGenericList<T> extends java.lang.Object implements [] at Signatures.kt:14-14
+CLASS public final com.sm.OfLoose<T> extends java.lang.Object implements [] at Signatures.kt:14-14
   @JvmInline()
-    FIELD private final n of java.util.List<T> at Signatures.kt:14-14
-CLASS public final com.sm.OfText extends java.lang.Object implements [] at Signatures.kt:15-15
+    FIELD private final n of T at Signatures.kt:14-14
+CLASS public final com.sm.OfGenericList<T> extends java.lang.Object implements [] at Signatures.kt:15-15
   @JvmInline()
-    FIELD private final n of java.lang.String at Signatures.kt:15-15
-CLASS public final com.sm.OfDeepText extends java.lang.Object implements [] at Signatures.kt:16-16
+    FIELD private final n of java.util.List<T> at Signatures.kt:15-15
+CLASS public final com.sm.OfText extends java.lang.Object implements [] at Signatures.kt:16-16
   @JvmInline()
     FIELD private final n of java.lang.String at Signatures.kt:16-16
-CLASS public final com.sm.OfDeepNullable extends java.lang.Object implements [] at Signatures.kt:17-17
+CLASS public final com.sm.OfDeepText extends java.lang.Object implements [] at Signatures.kt:17-17
   @JvmInline()
-    FIELD private final n of com.sm.OfInt at Signatures.kt:17-17
-CLASS public final com.sm.OfAliased extends java.lang.Object implements [] at Signatures.kt:18-18
+    FIELD private final n of java.lang.String at Signatures.kt:17-17
+CLASS public final com.sm.OfDeepNullable extends java.lang.Object implements [] at Signatures.kt:18-18
   @JvmInline()
-    FIELD private final n of java.lang.Integer at Signatures.kt:18-18
-CLASS public abstract com.sm.Signatures<T> extends java.lang.Object implements [] at Signatures.kt:21-48
-    CONSTRUCTOR public final <init> returns void at Signatures.kt:21-48
-    METHOD public abstract any returns void at Signatures.kt:22-22
+    FIELD private final n of com.sm.OfInt at Signatures.kt:18-18
+CLASS public final com.sm.OfAliased extends java.lang.Object implements [] at Signatures.kt:19-19
+  @JvmInline()
+    FIELD private final n of java.lang.Integer at Signatures.kt:19-19
+CLASS public abstract com.sm.Signatures<T> extends java.lang.Object implements [] at Signatures.kt:22-49
+    CONSTRUCTOR public final <init> returns void at Signatures.kt:22-49
+    METHOD public abstract any returns void at Signatures.kt:23-23
         PARAMETER a of com.sm.In<java.lang.Object>
         PARAMETER b of com.sm.In<java.lang.Object>
         PARAMETER c of kotlin.jvm.functions.Function1<java.lang.Object,kotlin.Unit>
         PARAMETER d of java.lang.Comparable<java.lang.Object>
         PARAMETER e of com.sm.Two<java.lang.Object,? extends java.lang.Object>
-    METHOD public abstract nothing returns void at Signatures.kt:23-23
+    METHOD public abstract nothing returns void at Signatures.kt:24-24
         PARAMETER a of com.sm.In<?>
         PARAMETER b of com.sm.Out
         PARAMETER c of com.sm.Inv
         PARAMETER d of kotlin.jvm.functions.Function1<?,kotlin.Unit>
         PARAMETER e of com.sm.Out
-    METHOD public abstract conflicting returns void at Signatures.kt:24-24
+    METHOD public abstract conflicting returns void at Signatures.kt:25-25
         PARAMETER a of com.sm.Out<com.sm.Dog>
         PARAMETER b of com.sm.In<? super com.sm.Dog>
         PARAMETER c of com.sm.Out<? extends com.sm.Animal>
-    METHOD public abstract rows returns void at Signatures.kt:25-25
+    METHOD public abstract rows returns void at Signatures.kt:26-26
         PARAMETER a of java.util.List<com.sm.Animal>[]
         PARAMETER b of java.util.List<? extends com.sm.Animal>[]
         PARAMETER c of com.sm.Out<com.sm.Out<com.sm.Animal>>[]
@@ -453,7 +455,7 @@ CLASS public abstract com.sm.Signatures<T> extends java.lang.Object implements [
         PARAMETER e of kotlin.jvm.functions.Function1<com.sm.Animal,com.sm.Animal>[]
         PARAMETER f of com.sm.In<com.sm.Animal>[]
         PARAMETER g of com.sm.Inv<com.sm.Out<com.sm.Animal>>[]
-    METHOD public abstract invariants returns void at Signatures.kt:26-26
+    METHOD public abstract invariants returns void at Signatures.kt:27-27
         PARAMETER a of com.sm.Inv<com.sm.In<com.sm.Animal>>
         PARAMETER b of com.sm.Inv<com.sm.In<com.sm.Out<? extends com.sm.Animal>>>
         PARAMETER c of com.sm.Inv<kotlin.jvm.functions.Function1<com.sm.Animal,com.sm.Animal>>
@@ -464,7 +466,7 @@ CLASS public abstract com.sm.Signatures<T> extends java.lang.Object implements [
         PARAMETER h of com.sm.In<? super com.sm.Inv<com.sm.Out<com.sm.Animal>>>
         PARAMETER i of com.sm.Inv<? extends com.sm.Out<? extends com.sm.Animal>>
         PARAMETER j of com.sm.Inv<? super com.sm.Out<? extends com.sm.Animal>>
-    METHOD public abstract precise returns void at Signatures.kt:27-27
+    METHOD public abstract precise returns void at Signatures.kt:28-28
         PARAMETER a of com.sm.Out<com.sm.Out<com.sm.Dog>>
         PARAMETER b of com.sm.Out<com.sm.Inv<com.sm.Animal>>
         PARAMETER c of com.sm.Out<? extends com.sm.Inv<?>>
@@ -481,7 +483,7 @@ CLASS public abstract com.sm.Signatures<T> extends java.lang.Object implements [
         PARAMETER n of com.sm.Out<int[]>
         PARAMETER o of com.sm.Out<com.sm.OfInt>
         PARAMETER p of com.sm.Out<com.sm.Inv<? super java.lang.Object>>
-    METHOD public abstract aliases returns void at Signatures.kt:28-28
+    METHOD public abstract aliases returns void at Signatures.kt:29-29
         PARAMETER a of com.sm.Two<? super com.sm.Animal,com.sm.Dog>
         PARAMETER b of com.sm.Animal[]
         PARAMETER c of com.sm.Animal[]
@@ -497,7 +499,7 @@ CLASS public abstract com.sm.Signatures<T> extends java.lang.Object implements [
         PARAMETER m of com.sm.Inv<? extends com.sm.Animal>
         PARAMETER n of com.sm.Two<? super com.sm.Animal,? extends T>
         PARAMETER o of kotlin.jvm.functions.Function1<com.sm.Animal,kotlin.Unit>[]
-    METHOD public final values returns void at Signatures.kt:29-29
+    METHOD public final values returns void at Signatures.kt:30-30
       @JvmName(name=values)
         PARAMETER a of com.sm.Animal
         PARAMETER b of java.lang.Object
@@ -516,65 +518,65 @@ CLASS public abstract com.sm.Signatures<T> extends java.lang.Object implements [
         PARAMETER o of java.util.List<? extends com.sm.Animal>
         PARAMETER p of kotlin.UInt
         PARAMETER q of java.util.List<? extends com.sm.Animal>
-    METHOD public final quietValues returns void at Signatures.kt:30-30
+    METHOD public final quietValues returns void at Signatures.kt:31-31
       @JvmName(name=quietValues)
       @JvmSuppressWildcards(suppress=true)
         PARAMETER a of java.util.List<? extends com.sm.Animal>
         PARAMETER b of com.sm.Out<com.sm.OfList>
         PARAMETER c of java.util.List<com.sm.Animal>
-    METHOD public abstract always returns void at Signatures.kt:31-31
+    METHOD public abstract always returns void at Signatures.kt:32-32
         PARAMETER a of com.sm.Out<? extends com.sm.Dog>
         PARAMETER b of com.sm.Inv<com.sm.Out<? extends com.sm.Dog>>
         PARAMETER c of com.sm.Inv<com.sm.Out<? extends com.sm.Dog>>
         PARAMETER d of com.sm.Out<? extends com.sm.Out<com.sm.Dog>>
         PARAMETER e of com.sm.Inv<com.sm.Out<? extends com.sm.Dog>>
         PARAMETER f of com.sm.In<? super java.lang.Object>
-    METHOD public abstract alwaysOnFunction returns void at Signatures.kt:32-32
+    METHOD public abstract alwaysOnFunction returns void at Signatures.kt:33-33
       @JvmSuppressWildcards(suppress=false)
         PARAMETER a of com.sm.Out<? extends com.sm.Dog>
         PARAMETER b of com.sm.Inv<com.sm.Out<? extends com.sm.Dog>>
         PARAMETER c of kotlin.jvm.functions.Function1<? super java.lang.Object,? extends com.sm.Dog>
         PARAMETER d of kotlin.jvm.functions.Function1<? super kotlin.coroutines.Continuation<? super com.sm.Dog>,? extends java.lang.Object>
-    METHOD public abstract suspending returns void at Signatures.kt:33-33
+    METHOD public abstract suspending returns void at Signatures.kt:34-34
         PARAMETER a of kotlin.jvm.functions.Function1<? super kotlin.coroutines.Continuation<java.lang.Object>,? extends java.lang.Object>
         PARAMETER b of kotlin.jvm.functions.Function2<java.lang.Object,? super kotlin.coroutines.Continuation<? super com.sm.Out<? extends com.sm.Animal>>,? extends java.lang.Object>
         PARAMETER c of com.sm.Inv<kotlin.jvm.functions.Function2<com.sm.Animal,kotlin.coroutines.Continuation<? super com.sm.Animal>,java.lang.Object>>
         PARAMETER d of com.sm.Out<? extends kotlin.jvm.functions.Function1<? super kotlin.coroutines.Continuation<? super kotlin.Unit>,? extends java.lang.Object>>
         PARAMETER e of kotlin.jvm.functions.Function1<? super kotlin.coroutines.Continuation<? super kotlin.Unit>,? extends java.lang.Object>
-    METHOD public abstract results returns void at Signatures.kt:34-34
+    METHOD public abstract results returns void at Signatures.kt:35-35
         PARAMETER a of java.lang.Object
         PARAMETER b of com.sm.Out<? extends kotlin.Result<? extends com.sm.Animal>>
         PARAMETER c of com.sm.Inv<kotlin.Result<com.sm.Animal>>
-    METHOD public abstract [V] bounded returns void varargs at Signatures.kt:35-35
+    METHOD public abstract [V] bounded returns void varargs at Signatures.kt:36-36
         PARAMETER a of com.sm.Out<? extends V>
         PARAMETER b of V
         PARAMETER c of V[]
         PARAMETER d of com.sm.Out<? extends com.sm.Animal>[]
-    METHOD public abstract receiver returns void at Signatures.kt:36-36
+    METHOD public abstract receiver returns void at Signatures.kt:37-37
         PARAMETER $this$receiver of com.sm.Out<? extends com.sm.Animal>
         PARAMETER a of com.sm.Out<? extends com.sm.Animal>
-    METHOD public abstract suspends returns java.lang.Object at Signatures.kt:37-37
+    METHOD public abstract suspends returns java.lang.Object at Signatures.kt:38-38
         PARAMETER a of com.sm.Out<? extends com.sm.Animal>
         PARAMETER $completion of kotlin.coroutines.Continuation<? super com.sm.Out<? extends com.sm.Animal>>
-    METHOD public abstract suspendsToAny returns java.lang.Object at Signatures.kt:38-38
+    METHOD public abstract suspendsToAny returns java.lang.Object at Signatures.kt:39-39
         PARAMETER $completion of kotlin.coroutines.Continuation<java.lang.Object>
-    METHOD public abstract suspendsToUnit returns java.lang.Object at Signatures.kt:39-39
+    METHOD public abstract suspendsToUnit returns java.lang.Object at Signatures.kt:40-40
         PARAMETER $completion of kotlin.coroutines.Continuation<? super kotlin.Unit>
-    METHOD public abstract suspendsToNothing returns java.lang.Object at Signatures.kt:40-40
+    METHOD public abstract suspendsToNothing returns java.lang.Object at Signatures.kt:41-41
         PARAMETER $completion of kotlin.coroutines.Continuation<?>
-    METHOD public abstract suspendsToInt returns java.lang.Object at Signatures.kt:41-41
+    METHOD public abstract suspendsToInt returns java.lang.Object at Signatures.kt:42-42
         PARAMETER $completion of kotlin.coroutines.Continuation<? super java.lang.Integer>
-    METHOD public abstract suspendsQuietly returns java.lang.Object at Signatures.kt:42-42
+    METHOD public abstract suspendsQuietly returns java.lang.Object at Signatures.kt:43-43
       @JvmSuppressWildcards(suppress=true)
         PARAMETER a of com.sm.Out<com.sm.Animal>
         PARAMETER $completion of kotlin.coroutines.Continuation<com.sm.Out<com.sm.Animal>>
-    METHOD public abstract suspendsLoudly returns java.lang.Object at Signatures.kt:43-43
+    METHOD public abstract suspendsLoudly returns java.lang.Object at Signatures.kt:44-44
       @JvmSuppressWildcards(suppress=false)
         PARAMETER a of com.sm.Out<? extends com.sm.Dog>
         PARAMETER $completion of kotlin.coroutines.Continuation<? super com.sm.Out<? extends com.sm.Dog>>
-    METHOD public abstract suspendsAnnotated returns java.lang.Object at Signatures.kt:44-44
+    METHOD public abstract suspendsAnnotated returns java.lang.Object at Signatures.kt:45-45
         PARAMETER $completion of kotlin.coroutines.Continuation<com.sm.Out<com.sm.Animal>>
-    METHOD public abstract nothings returns void at Signatures.kt:45-45
+    METHOD public abstract nothings returns void at Signatures.kt:46-46
         PARAMETER a of kotlin.jvm.functions.Function0
         PARAMETER b of kotlin.jvm.functions.Function1<? super kotlin.coroutines.Continuation<?>,? extends java.lang.Object>
         PARAMETER c of kotlin.jvm.functions.Function1
@@ -582,68 +584,96 @@ CLASS public abstract com.sm.Signatures<T> extends java.lang.Object implements [
         PARAMETER e of com.sm.Two<?,? extends com.sm.Animal>
         PARAMETER g of com.sm.Out<com.sm.Inv>
         PARAMETER h of com.sm.Inv
-    METHOD public abstract annotatedArrays returns void at Signatures.kt:46-46
+    METHOD public abstract annotatedArrays returns void at Signatures.kt:47-47
         PARAMETER a of com.sm.Out<com.sm.Animal>[]
         PARAMETER b of com.sm.Out<? extends com.sm.Animal>[]
         PARAMETER c of com.sm.Out<com.sm.Animal>[]
         PARAMETER d of com.sm.Dog[]
         PARAMETER e of com.sm.Out<? extends com.sm.Dog>[]
-    METHOD public abstract entries returns void at Signatures.kt:47-47
+    METHOD public abstract entries returns void at Signatures.kt:48-48
         PARAMETER a of java.util.Map.Entry<java.lang.String,? extends com.sm.Animal>
         PARAMETER b of java.util.Map<java.lang.String,? extends java.util.Map<java.lang.String,? extends com.sm.Animal>>
         PARAMETER c of com.sm.Out<? extends com.sm.Level>
         PARAMETER d of com.sm.Out<? extends java.lang.Comparable<? super com.sm.Dog>>
-CLASS public abstract com.sm.AllWildcards extends java.lang.Object implements [] at Signatures.kt:50-51
+CLASS public abstract com.sm.AllWildcards extends java.lang.Object implements [] at Signatures.kt:51-52
   @JvmSuppressWildcards(suppress=false)
-    CONSTRUCTOR public final <init> returns void at Signatures.kt:50-51
-    METHOD public abstract take returns void at Signatures.kt:50-51
+    CONSTRUCTOR public final <init> returns void at Signatures.kt:51-52
+    METHOD public abstract take returns void at Signatures.kt:51-52
         PARAMETER a of com.sm.Out<? extends com.sm.Dog>
-    FIELD private property of com.sm.Out<com.sm.Dog> at Signatures.kt:50-51
-    METHOD public getProperty returns com.sm.Out<com.sm.Dog> at Signatures.kt:50-51
-    METHOD public setProperty returns void at Signatures.kt:50-51
+    FIELD private property of com.sm.Out<com.sm.Dog> at Signatures.kt:51-52
+    METHOD public getProperty returns com.sm.Out<com.sm.Dog> at Signatures.kt:51-52
+    METHOD public setProperty returns void at Signatures.kt:51-52
         PARAMETER p0 of com.sm.Out<? extends com.sm.Dog>
-CLASS public abstract com.sm.NoWildcards extends java.lang.Object implements [] at Signatures.kt:53-59
+CLASS public abstract com.sm.NoWildcards extends java.lang.Object implements [] at Signatures.kt:54-60
   @JvmSuppressWildcards(suppress=true)
-    CONSTRUCTOR public final <init> returns void at Signatures.kt:53-59
-    METHOD public abstract take returns void at Signatures.kt:55-55
+    CONSTRUCTOR public final <init> returns void at Signatures.kt:54-60
+    METHOD public abstract take returns void at Signatures.kt:56-56
         PARAMETER a of com.sm.Out<com.sm.Animal>
-    METHOD public abstract loud returns void at Signatures.kt:56-56
+    METHOD public abstract loud returns void at Signatures.kt:57-57
       @JvmSuppressWildcards(suppress=false)
         PARAMETER a of com.sm.Out<? extends com.sm.Animal>
-    FIELD private property of com.sm.Out<com.sm.Animal> at Signatures.kt:57-57
-    METHOD public getProperty returns com.sm.Out<com.sm.Animal> at Signatures.kt:57-57
-    METHOD public setProperty returns void at Signatures.kt:57-57
+    FIELD private property of com.sm.Out<com.sm.Animal> at Signatures.kt:58-58
+    METHOD public getProperty returns com.sm.Out<com.sm.Animal> at Signatures.kt:58-58
+    METHOD public setProperty returns void at Signatures.kt:58-58
         PARAMETER p0 of com.sm.Out<com.sm.Animal>
-    CLASS public abstract com.sm.NoWildcards.Nested nested extends java.lang.Object implements [] at Signatures.kt:58-58
-        CONSTRUCTOR public final <init> returns void at Signatures.kt:58-58
-        METHOD public abstract inherited returns void at Signatures.kt:58-58
+    CLASS public abstract com.sm.NoWildcards.Nested nested extends java.lang.Object implements [] at Signatures.kt:59-59
+        CONSTRUCTOR public final <init> returns void at Signatures.kt:59-59
+        METHOD public abstract inherited returns void at Signatures.kt:59-59
             PARAMETER a of com.sm.Out<com.sm.Animal>
-CLASS public abstract com.sm.Accessors extends java.lang.Object implements [] at Signatures.kt:61-65
-    CONSTRUCTOR public final <init> returns void at Signatures.kt:61-65
-    FIELD private onProperty of com.sm.Out<com.sm.Animal> at Signatures.kt:62-62
-    METHOD public getOnProperty returns com.sm.Out<com.sm.Animal> at Signatures.kt:62-62
-    METHOD public setOnProperty returns void at Signatures.kt:62-62
+CLASS public abstract com.sm.Accessors extends java.lang.Object implements [] at Signatures.kt:62-66
+    CONSTRUCTOR public final <init> returns void at Signatures.kt:62-66
+    FIELD private onProperty of com.sm.Out<com.sm.Animal> at Signatures.kt:63-63
+    METHOD public getOnProperty returns com.sm.Out<com.sm.Animal> at Signatures.kt:63-63
+    METHOD public setOnProperty returns void at Signatures.kt:63-63
         PARAMETER p0 of com.sm.Out<? extends com.sm.Animal>
-    FIELD private onType of com.sm.Out<com.sm.Animal> at Signatures.kt:63-63
-    METHOD public getOnType returns com.sm.Out<com.sm.Animal> at Signatures.kt:63-63
-    METHOD public setOnType returns void at Signatures.kt:63-63
+    FIELD private onType of com.sm.Out<com.sm.Animal> at Signatures.kt:64-64
+    METHOD public getOnType returns com.sm.Out<com.sm.Animal> at Signatures.kt:64-64
+    METHOD public setOnType returns void at Signatures.kt:64-64
         PARAMETER p0 of com.sm.Out<com.sm.Animal>
-    METHOD public getOnReceiver returns int at Signatures.kt:64-64
+    METHOD public getOnReceiver returns int at Signatures.kt:65-65
         PARAMETER $this$onReceiver of com.sm.Out<? extends com.sm.Animal>
-CLASS public abstract com.sm.Results extends java.lang.Object implements [] at Signatures.kt:67-73
-    CONSTRUCTOR public final <init> returns void at Signatures.kt:67-73
-    METHOD public abstract setLast returns void at Signatures.kt:71-71
+CLASS public abstract com.sm.Results extends java.lang.Object implements [] at Signatures.kt:68-74
+    CONSTRUCTOR public final <init> returns void at Signatures.kt:68-74
+    METHOD public abstract setLast returns void at Signatures.kt:72-72
       @AILocked(reason=setter)
         PARAMETER p0 of java.lang.Object
-    METHOD public final named returns java.lang.Object at Signatures.kt:72-72
+    METHOD public final named returns java.lang.Object at Signatures.kt:73-73
       @JvmName(name=named)
       @AILocked(reason=named)
+CLASS public final com.sm.WrittenAccessors extends java.lang.Object implements [] at Signatures.kt:77-86
+    CONSTRUCTOR public final <init> returns void at Signatures.kt:77-86
+    FIELD private final plain of int at Signatures.kt:78-78
+    METHOD private getWritten returns int at Signatures.kt:79-79
+      @AILocked(reason=private getter)
+    FIELD private final delegated$delegate of int at Signatures.kt:80-80
+    METHOD private getDelegated returns int at Signatures.kt:80-80
+      @AILocked(reason=private delegated getter)
+    FIELD private bare of int at Signatures.kt:81-82
+    METHOD public getBare returns int at Signatures.kt:81-82
+    FIELD private body of int at Signatures.kt:83-84
+    METHOD public getBody returns int at Signatures.kt:83-84
+    METHOD private setBody returns void at Signatures.kt:83-84
+      @AILocked(reason=private setter)
+        PARAMETER v of int
+          @AILoadBearing(breaksIf=, invariant=its parameter, suppressAudit=false)
+    METHOD public final use returns int at Signatures.kt:85-85
+INTERFACE public abstract com.sm.HasPrivate extends none implements [] at Signatures.kt:88-92
+    METHOD private getSecret returns int at Signatures.kt:89-89
+      @AILocked(reason=private in an interface)
+    METHOD private hidden returns int at Signatures.kt:90-90
+      @AILocked(reason=private function in an interface)
+    METHOD public use returns int default at Signatures.kt:91-91
+    CLASS public static final com.sm.HasPrivate.DefaultImpls nested extends none implements []
+        METHOD public static use returns int at Signatures.kt:91-91
+            PARAMETER $this of com.sm.HasPrivate
 CLASS public final com.sm.SignaturesKt extends none implements []
-    METHOD public static final topLevelResult returns java.lang.Object at Signatures.kt:74-74
+    METHOD public static final topLevelResult returns java.lang.Object at Signatures.kt:75-75
       @AILocked(reason=top level returns Result)
-    METHOD public static final topLevelResultLater returns java.lang.Object at Signatures.kt:75-75
+    METHOD public static final topLevelResultLater returns java.lang.Object at Signatures.kt:76-76
       @AILocked(reason=top level suspend)
         PARAMETER $completion of kotlin.coroutines.Continuation<? super kotlin.Result<? extends com.sm.Animal>>
+    METHOD private static getTopLevelWritten returns int at Signatures.kt:87-87
+      @AILocked(reason=private top level getter)
 CLASS public final com.sm.OfInt extends java.lang.Object implements [] at Types.kt:5-5
   @JvmInline()
     FIELD private final n of int at Types.kt:5-5
@@ -1068,8 +1098,7 @@ dropped:
   @AILocked on constructor of com.sm.Amount reaches no guardrail file: a value class compiles its constructors to a synthetic pair, which has no Java stub; @JvmExposeBoxed gives it one.
   @AILocked on the setter of property topUid in com.sm.PropertiesKt reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
   @AILocked on the getter of property size in com.sm.PropertiesKt reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
-  @AILocked on the setter of property readOnly in com.sm.Props reaches no guardrail file: accessors of a const or @JvmField property, and private ones, are left out; move the guardrail to the class.
-  @AILocked on the getter of property unseen in com.sm.Props reaches no guardrail file: accessors of a const or @JvmField property, and private ones, are left out; move the guardrail to the class.
+  @AILocked on the setter of property readOnly in com.sm.Props reaches no guardrail file: the compiler writes no such accessor, the property is read and written directly; move the guardrail to the property.
   @AILocked on the getter of property uid in com.sm.Props reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
   @AILocked on the setter of property uid in com.sm.Props reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
   @AILoadBearing on the setter parameter of property uid in com.sm.Props reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
@@ -1081,6 +1110,8 @@ dropped:
   @AILocked on fun load in com.sm.Results reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub; give it a @JvmName or @JvmExposeBoxed, or move the guardrail to the class.
   @AILocked on fun loadLater in com.sm.Results reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub; give it a @JvmName or @JvmExposeBoxed, or move the guardrail to the class.
   @AILocked on the getter of property last in com.sm.Results reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub.
+  @AILocked on the getter of property plain in com.sm.WrittenAccessors reaches no guardrail file: the compiler writes no such accessor, the property is read and written directly; move the guardrail to the property.
+  @AILocked on the setter of property bare in com.sm.WrittenAccessors reaches no guardrail file: the compiler writes no such accessor, the property is read and written directly; move the guardrail to the property.
   @AILocked on fun reified in com.sm.Renamed reaches no guardrail file: it is inline with a reified type parameter, which has no Java stub.
   @AILocked on fun takesUid in com.sm.Renamed reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub; give it a @JvmName or @JvmExposeBoxed, or move the guardrail to the class.
   @AILocked on fun returnsUid in com.sm.Functions reaches no guardrail file: a value class in its signature mangles its JVM name, which has no Java stub; give it a @JvmName or @JvmExposeBoxed, or move the guardrail to the class.

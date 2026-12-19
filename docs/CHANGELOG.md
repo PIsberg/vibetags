@@ -102,6 +102,12 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 - **`vibetags init` reports what it created when a later key fails (#1324).** A file that could not be
   written ended the command, so files it had already created were never named. The key now counts as
   refused, the remaining keys are still handled, and the exit code stays 1.
+- **The KSP front end keeps a guardrail on a private accessor (#1337).** kapt has a method for a private
+  getter or setter that is written with a body or belongs to a delegated property. The KSP front end
+  now has it too; only an accessor the compiler does not write is reported as dropped.
+- **The KSP front end names a written setter's parameter as the source does.** A guardrail on `v` in
+  `set(v) { ... }` had the path `setX(int)#p0`; kapt's is `setX(int)#v`. A private member of an interface
+  no longer gets a copy on `DefaultImpls`, which kapt does not write either.
 
 ## [1.5.0] - 2026-12-01
 

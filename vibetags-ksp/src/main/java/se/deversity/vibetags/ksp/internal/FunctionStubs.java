@@ -84,7 +84,9 @@ final class FunctionStubs {
         if (owner.kind() == StubOwner.Kind.FACADE) {
             modifiers.add(Modifier.STATIC);
         }
-        boolean isDefault = owner.kind() == StubOwner.Kind.INTERFACE && !function.isAbstract();
+        // A private member of an interface is neither a default method nor copied to DefaultImpls.
+        boolean isDefault = owner.kind() == StubOwner.Kind.INTERFACE && !function.isAbstract()
+            && !modifiers.contains(Modifier.PRIVATE);
         KExecutableElement method = method(function, owner, spelling,
             new Shape(owner.type(), name, modifiers, isDefault, null));
         methods.computeIfAbsent(function, key -> new ArrayList<>()).add(method);

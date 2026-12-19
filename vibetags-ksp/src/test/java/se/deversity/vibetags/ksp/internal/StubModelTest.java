@@ -45,7 +45,8 @@ class StubModelTest {
 
     /**
      * Every parameter type is the one the compiler writes into the class file (#1330), which is what
-     * kapt's stubs follow. Recorded with {@code javap -p} from kotlinc 2.5.0 for the classes that declare
+     * kapt's stubs follow: those of kapt 2.4.10 gave the same list when this was recorded. Recorded with
+     * {@code javap -p} from kotlinc 2.5.0 for the classes that declare
      * a type rule; a function that names a missing type is left out, kotlinc rejects it.
      */
     @Test
