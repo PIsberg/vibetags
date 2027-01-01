@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/EvidenceBasedShowcase.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: EvidenceBasedShowcase
 

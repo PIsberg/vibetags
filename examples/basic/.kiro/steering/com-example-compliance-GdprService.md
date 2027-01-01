@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/GdprService.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: GdprService
 

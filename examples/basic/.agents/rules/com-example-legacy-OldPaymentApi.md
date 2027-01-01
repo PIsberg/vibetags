@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/OldPaymentApi.java"
+description: "AI rules for com.example.legacy.OldPaymentApi"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for OldPaymentApi
 

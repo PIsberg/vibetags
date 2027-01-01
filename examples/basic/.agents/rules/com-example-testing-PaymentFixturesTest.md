@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/PaymentFixturesTest.java"
+description: "AI rules for com.example.testing.PaymentFixturesTest"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for PaymentFixturesTest
 

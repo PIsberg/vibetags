@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/LegacyBridgeService.java
+globs: "**/LegacyBridgeService.java"
 ---
 
 <!-- VIBETAGS-START -->

@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/I18nMessageHelper.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: I18nMessageHelper
 

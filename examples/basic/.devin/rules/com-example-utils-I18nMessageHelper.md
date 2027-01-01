@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/I18nMessageHelper.java
+globs: "**/I18nMessageHelper.java"
 ---
 
 <!-- VIBETAGS-START -->

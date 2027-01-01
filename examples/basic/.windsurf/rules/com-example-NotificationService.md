@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/NotificationService.java
+globs: "**/NotificationService.java"
 ---
 
 <!-- VIBETAGS-START -->

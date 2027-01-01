@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/NewAnnotationsShowcase.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: SandboxTestHelper
 

@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/DatabaseConnector.java
+globs: "**/DatabaseConnector.java"
 ---
 
 <!-- VIBETAGS-START -->

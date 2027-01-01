@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/NotificationService.java"
+description: "AI rules for com.example.NotificationService"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for NotificationService
 

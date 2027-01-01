@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/InventoryService.java
+globs: "**/InventoryService.java"
 ---
 
 <!-- VIBETAGS-START -->

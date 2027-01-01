@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/SecurityConfig.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: SecurityConfig
 

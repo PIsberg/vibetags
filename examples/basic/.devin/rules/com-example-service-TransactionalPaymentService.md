@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/TransactionalPaymentService.java
+globs: "**/TransactionalPaymentService.java"
 ---
 
 <!-- VIBETAGS-START -->

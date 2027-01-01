@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/PaymentProcessor.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: PaymentProcessor
 

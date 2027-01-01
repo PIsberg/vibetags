@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/PaymentStrategy.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: PaymentStrategy
 

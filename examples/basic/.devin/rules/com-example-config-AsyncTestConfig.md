@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/AsyncTestConfig.java
+globs: "**/AsyncTestConfig.java"
 ---
 
 <!-- VIBETAGS-START -->

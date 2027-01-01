@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/PublicPaymentController.java"
+description: "AI rules for com.example.service.PublicPaymentController"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for PublicPaymentController
 

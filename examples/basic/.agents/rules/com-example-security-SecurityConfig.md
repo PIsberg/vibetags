@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/SecurityConfig.java"
+description: "AI rules for com.example.security.SecurityConfig"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for SecurityConfig
 

@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/InventoryService.java"
+description: "AI rules for com.example.service.InventoryService"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for InventoryService
 

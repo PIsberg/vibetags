@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/OrderMetrics.java
+globs: "**/OrderMetrics.java"
 ---
 
 <!-- VIBETAGS-START -->

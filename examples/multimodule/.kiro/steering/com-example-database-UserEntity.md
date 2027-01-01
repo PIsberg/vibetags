@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/UserEntity.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: UserEntity
 

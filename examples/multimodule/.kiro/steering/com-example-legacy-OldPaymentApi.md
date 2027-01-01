@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/OldPaymentApi.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: OldPaymentApi
 

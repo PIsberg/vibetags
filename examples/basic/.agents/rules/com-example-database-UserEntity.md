@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/UserEntity.java"
+description: "AI rules for com.example.database.UserEntity"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for UserEntity
 

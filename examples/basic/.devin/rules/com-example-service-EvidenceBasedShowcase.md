@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/EvidenceBasedShowcase.java
+globs: "**/EvidenceBasedShowcase.java"
 ---
 
 <!-- VIBETAGS-START -->

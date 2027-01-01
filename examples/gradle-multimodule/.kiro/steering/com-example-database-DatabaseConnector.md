@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/DatabaseConnector.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: DatabaseConnector
 

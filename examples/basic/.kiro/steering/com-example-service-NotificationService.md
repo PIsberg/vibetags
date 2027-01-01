@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/NotificationService.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: NotificationService
 

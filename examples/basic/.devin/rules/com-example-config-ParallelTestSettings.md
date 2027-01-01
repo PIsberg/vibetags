@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/ParallelTestSettings.java
+globs: "**/ParallelTestSettings.java"
 ---
 
 <!-- VIBETAGS-START -->

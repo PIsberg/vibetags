@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/multimodule/**"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: reactor-spine
 

@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/OrderMetrics.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: OrderMetrics
 

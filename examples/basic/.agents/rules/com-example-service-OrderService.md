@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/OrderService.java"
+description: "AI rules for com.example.service.OrderService"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for OrderService
 

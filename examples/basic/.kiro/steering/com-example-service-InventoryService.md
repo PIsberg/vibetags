@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/InventoryService.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: InventoryService
 

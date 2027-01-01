@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/GoldenPayloadFixtures.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: GoldenPayloadFixtures
 

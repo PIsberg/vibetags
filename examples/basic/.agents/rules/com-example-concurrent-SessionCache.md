@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/SessionCache.java"
+description: "AI rules for com.example.concurrent.SessionCache"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for SessionCache
 

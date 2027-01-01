@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/PaymentFixturesTest.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: PaymentFixturesTest
 

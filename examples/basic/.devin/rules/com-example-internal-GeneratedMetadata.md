@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/GeneratedMetadata.java
+globs: "**/GeneratedMetadata.java"
 ---
 
 <!-- VIBETAGS-START -->

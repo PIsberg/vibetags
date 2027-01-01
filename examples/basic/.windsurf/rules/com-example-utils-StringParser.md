@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/StringParser.java
+globs: "**/StringParser.java"
 ---
 
 <!-- VIBETAGS-START -->

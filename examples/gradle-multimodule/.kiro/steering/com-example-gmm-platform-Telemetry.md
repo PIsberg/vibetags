@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/Telemetry.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: Telemetry
 

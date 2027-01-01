@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/SessionCache.java
+globs: "**/SessionCache.java"
 ---
 
 <!-- VIBETAGS-START -->

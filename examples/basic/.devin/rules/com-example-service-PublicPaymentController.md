@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/PublicPaymentController.java
+globs: "**/PublicPaymentController.java"
 ---
 
 <!-- VIBETAGS-START -->

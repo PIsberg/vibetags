@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/PaymentFixturesTest.java
+globs: "**/PaymentFixturesTest.java"
 ---
 
 <!-- VIBETAGS-START -->

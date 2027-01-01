@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/AsyncTestConfig.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: AsyncTestConfig
 
