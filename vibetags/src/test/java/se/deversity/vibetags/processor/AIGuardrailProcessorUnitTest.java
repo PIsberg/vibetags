@@ -240,7 +240,10 @@ class AIGuardrailProcessorUnitTest {
             // Lean indexed root aggregate opt-in (multi-module)
             "root_index",
             // TESTING.md: where a test round's non-safety guardrails go when the file is present
-            "testing"
+            "testing",
+            // The 2027-01 audit
+            "qwen_granular", "codebuddy", "codebuddy_granular", "qoder_granular", "openhands_granular",
+            "tabnine_cli", "tabnine_ignore", "kiro_ignore", "gemini_ignore", "bugbot", "gitlab_duo"
         );
         assertEquals(expected, active, "Only primary opt-in services should be in the active resolution set");
         assertFalse(active.contains("codex"),

@@ -25,7 +25,7 @@
 
 **VibeTags** is a compile-time Java annotation processor that generates AI platform-specific guardrail files from source annotations — zero runtime overhead, all from a single `mvn compile`.
 
-> <a name="project-facts"></a>**At a glance:** **44 annotations** → guardrails for **29 AI platforms**, written as **46 config files** and **16 scoped-rule directories**. These numbers are the single source of truth for the project's scope; other docs link back here rather than restating them. A platform is a tool, not a file — Cursor is one platform with both `.cursorrules` and `.cursorignore`. (All four counts verified by `ProjectFactsConsistencyTest`.)
+> <a name="project-facts"></a>**At a glance:** **44 annotations** → guardrails for **33 AI platforms**, written as **57 config files** and **20 scoped-rule directories**. These numbers are the single source of truth for the project's scope; other docs link back here rather than restating them. A platform is a tool, not a file — Cursor is one platform with both `.cursorrules` and `.cursorignore`. (All four counts verified by `ProjectFactsConsistencyTest`.)
 
 ## Why VibeTags?
 
@@ -465,9 +465,10 @@ Generated configuration files work out-of-the-box with the [**AI platforms**](#p
 - **Cline** (the `.clinerules/*.md` directory Cline documents, with an always-loaded `.clinerules/+vibetags-safety.md`). The single `.clinerules` file was removed in 1.4.0 ([#645](https://github.com/PIsberg/vibetags/issues/645))
 - **Codex CLI** (`AGENTS.md`†, `.codex/rules/*.rules`). `.codex/config.toml` is no longer written ([#934](https://github.com/PIsberg/vibetags/issues/934)): it carried no guardrail, and Codex does not read its `[project]` table
 - **Codeium** (`.codeiumignore`, which Devin Desktop still reads under this legacy name)
+- **CodeBuddy** (`CODEBUDDY.md`) - Tencent's coding agent
 - **Cursor** (`.cursorrules` or **Granular** `.cursor/rules/*.mdc`)
 - **Devin Desktop** (formerly Windsurf: `.windsurfrules`, the legacy single file it still reads, and `.devinignore`)
-- **Gemini** (`GEMINI.md`, `.aiexclude`). `gemini_instructions.md` was removed in 1.4.0 ([#645](https://github.com/PIsberg/vibetags/issues/645)): no Google product documents reading it
+- **Gemini** (`GEMINI.md`, `.aiexclude`, `.geminiignore`). `gemini_instructions.md` was removed in 1.4.0 ([#645](https://github.com/PIsberg/vibetags/issues/645)): no Google product documents reading it
 - **Gemini Code Assist** (`.gemini/styleguide.md`) - Google's GitHub PR reviewer, a separate product from the Gemini CLI
 - **Greptile** (`.greptile/rules.md`, `.greptile/config.json`, `greptile.json`) - AI PR reviewer; in the two JSON files VibeTags writes only a delimited span inside `ignorePatterns` (and, in `greptile.json`, `instructions`), and every other field stays yours
 - **goose** (`.goosehints`) - Block's open-source coding agent
@@ -475,9 +476,12 @@ Generated configuration files work out-of-the-box with the [**AI platforms**](#p
 - **JetBrains Junie** (`.junie/AGENTS.md`, which Junie reads first, and the legacy `.junie/guidelines.md`, which it still supports)
 - **Qwen** (`QWEN.md`, `.qwen/commands/refactor.md`, `.qwenignore`)
 - **Replit Agent** (`replit.md`)
+- **Tabnine** (`TABNINE.md` and `.tabnineignore`, for Tabnine CLI)
 
 #### AI pull-request reviewers
-- **CodeRabbit** (`.coderabbit.yaml`) — `reviews.path_instructions` that flag PRs violating guardrails
+- **CodeRabbit** (`.coderabbit.yaml`) — `reviews.path_instructions` that flag PRs violating guardrails. A `version: 3` file is left alone ([why](docs/PLATFORMS.md#a-yaml-file-the-generated-block-would-break))
+- **Cursor** (`.cursor/BUGBOT.md`) - review rules for Bugbot, which does not read `.cursor/rules/`
+- **GitLab Duo** (`.gitlab/duo/mr-review-instructions.yaml`) - instructions for Duo Code Review (Premium and Ultimate)
 - **Qodo / Codium PR-Agent** (`.pr_agent.toml`) — `extra_instructions` for the reviewer and code-suggestion tools
 
 #### Context packers (ignore files)
@@ -487,14 +491,18 @@ Generated configuration files work out-of-the-box with the [**AI platforms**](#p
 
 #### Granular / Directory-based formats
 - **Claude** (`.claude/rules/*.md` — YAML front-matter (`paths:`) + Markdown)
-- **Continue** (`.continue/rules/*.md` — YAML front-matter + Markdown, plus `.continueignore`)
+- **CodeBuddy** (`.codebuddy/rules/*.md` - YAML front-matter (`paths:`) + Markdown)
+- **Continue** (`.continue/rules/*.md` and `.continueignore`, both **deprecated**: [the product ended](docs/PLATFORMS.md#deprecated-outputs))
 - **Cursor** (`.cursor/rules/*.mdc` — YAML front-matter + Markdown)
 - **Grok Build** (`.grok/rules/*.md` - xAI's coding agent; reads every file in the directory, so no front matter)
 - **JetBrains AI Assistant** (`.aiassistant/rules/*.md`)
 - **Augment Code** (`.augment/rules/*.md`, plus `.augmentignore`)
-- **Antigravity AI** (`.agents/rules/*.md`)
+- **Antigravity AI** (`.agents/rules/*.md` - YAML front-matter (`trigger: glob`) + Markdown; Antigravity discards a rule file without it)
 - **GitHub Copilot** (`.github/instructions/*.instructions.md` — YAML front-matter (`applyTo:`) + Markdown)
-- **Amazon Kiro** (`.kiro/steering/*.md`)
+- **Amazon Kiro** (`.kiro/steering/*.md` - YAML front-matter (`inclusion: fileMatch`) + Markdown, plus `.kiroignore`)
+- **OpenHands** (`.openhands/skills/*.md` - YAML front-matter (`paths:`) + Markdown)
+- **Qoder** (`.qoder/rules/*.md` - YAML front-matter (`trigger: glob`) + Markdown)
+- **Qwen** (`.qwen/rules/*.md` - YAML front-matter (`paths:`) + Markdown)
 - **Zoo Code** (fork of the retired Roo Code; reads the same paths) (`.roo/rules/*.md`, `.rooignore`, plus a `.roomodes` "VibeTags Architect" custom mode; [evidence](docs/PLATFORMS.md#roo-code-shut-down-and-zoo-code-reads-the-same-files))
 - **Tabnine** (`.tabnine/guidelines/*.md`)
 - **Trae** (`.trae/rules/*.md`)

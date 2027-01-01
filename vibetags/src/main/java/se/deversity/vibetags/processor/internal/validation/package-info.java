@@ -8,9 +8,13 @@
  * and runs it — one {@code getElementsAnnotatedWith} query per annotation type, however many rules
  * share it.
  *
- * <p>Three families of element rules live here, plus one check over files rather than elements,
- * {@link se.deversity.vibetags.processor.internal.validation.DuplicateYamlKeyRule}, which reads an
- * opted-in YAML output after the last round and is run by {@code HandAuthoredYamlKeyWarner}:
+ * <p>Three families of element rules live here, plus checks over files rather than elements. Two read
+ * an opted-in YAML output after the last round and are run by {@code HandAuthoredYamlKeyWarner}:
+ * {@link se.deversity.vibetags.processor.internal.validation.DuplicateYamlKeyRule}, and
+ * {@link se.deversity.vibetags.processor.internal.validation.YamlOptInRule}, which
+ * {@code ServiceRegistry} also asks before the file counts as opted in.
+ * {@link se.deversity.vibetags.processor.internal.validation.RuleFileLengthRule} measures the written
+ * rule files and is run by {@code RuleFileLengthWarner}. The element rules:
  *
  * <ul>
  *   <li>{@link se.deversity.vibetags.processor.internal.validation.PairRule} — two annotations that

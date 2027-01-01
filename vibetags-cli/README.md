@@ -83,6 +83,8 @@ Opt-in platform keys (file presence = opt-in):
   claude -> CLAUDE.md  [active]
   claude_granular -> .claude/rules
   ...
+  continue_granular -> .continue/rules  [deprecated, use .cursor/rules/]
+  ...
   cursor -> .cursorrules
   cursor_granular -> .cursor/rules
   ...
@@ -189,6 +191,7 @@ Exit code 1. Every finding says what to do about it.
 | Annotations dependency | `vibetags-annotations` is not declared in the build file and does not arrive through the processor, so `@AI*` annotations will not compile. The processor's pom brings the annotations along, so a `vibetags-processor` Maven `<dependency>` (not `test` or `runtime` scope) or Gradle `compileOnly`/`implementation`/`api` dependency counts, and doctor prints `annotations dep: yes (through the vibetags-processor dependency)`. A processor only on `annotationProcessorPaths` or Gradle's `annotationProcessor` does not. |
 | Reactor modules | The root build file lists modules (Maven `<modules>`, profile-scoped and nested ones included; Gradle `include(...)` in the settings file), and a module whose sources import `se.deversity.vibetags.annotations` lacks the processor or the annotations, in its own build file or inherited from the root. Each such module is named. A Gradle root project with sources of its own is checked too. A module that imports no annotation needs neither, and a processor that is only in `<dependencyManagement>` wires nothing. A listed module without a directory is a note, not a finding; one whose name is not a valid path is a finding. Doctor prints `reactor: N module(s) listed` and `modules: K use the annotations, all wired` in place of the two single-file lines (#929). |
 | Active platforms | No opt-in file exists at all. |
+| Withheld YAML | `.coderabbit.yaml` sets `version: 3` and still has a VibeTags block from an earlier build, which makes CodeRabbit ignore the whole file. Without the block it is a note: VibeTags does not write there ([why](../docs/PLATFORMS.md#a-yaml-file-the-generated-block-would-break)). A `.gitlab/duo/mr-review-instructions.yaml` with its own `instructions:` list gets the same note. |
 | Markers | An active file has a `VIBETAGS-START` line with no `VIBETAGS-END` line after it, or an end line with no start. Markers are read the way the writer reads them: only a marker on a line of its own counts, a pair inside a fenced code example does not, and a marker quoted inside a sentence is ignored. On the next build the writer either repairs a start with no end by replacing everything after it, or, when no generated block follows the start, leaves the file untouched with a warning. Either way, text after the start is at risk. |
 | Readability | A file doctor needs cannot be read (permissions, not UTF-8), or a directory under `--dir` or on `--classpath` cannot be listed. "Could not check" is always reported, never passed as "fine", and everything else is still checked. |
 | Groovy fields | A `.groovy` source puts a guardrail on a field. groovyc's Java stubs carry no fields, so the processor never sees it. |

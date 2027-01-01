@@ -1,6 +1,6 @@
 ---
 name: add-platform
-description: Add support for a new AI coding tool, IDE, PR-reviewer, or context-packer to VibeTags — wire a new generated output file through ServiceRegistry, Platform, the renderer registry, and (if granular) GranularRulesWriter. Use when the user says "add platform support", "support <tool>", "generate a new output file for X", "new AI platform", or names an AI coding assistant/IDE/PR-reviewer/context-packer VibeTags doesn't yet generate a file for.
+description: Add support for a new AI coding tool, IDE, PR-reviewer, or context-packer to VibeTags — wire a new generated output file through Platform, PlatformDescriptors, a renderer, and (if granular) GranularFormat. Use when the user says "add platform support", "support <tool>", "generate a new output file for X", "new AI platform", or names an AI coding assistant/IDE/PR-reviewer/context-packer VibeTags doesn't yet generate a file for.
 ---
 
 # Add an AI Platform to VibeTags
@@ -16,7 +16,10 @@ will re-locate every dispatch point this skill lists.
 **Every** candidate path checked against a vendor's own docs rather than a cross-tool round-up has
 so far turned out wrong or stale: Warp, Antigravity, OpenHands, Kilo and Crush in the 2026-09-08
 sweep (#611); `.aiignore`, `.cursorindexingignore`, `.clineignore` and `.continuerules` in the
-2026-09-12 one (#638, #640). Nine for nine. Read the vendor's page before writing a line.
+2026-09-12 one (#638, #640). Nine for nine. Read the vendor's page before writing a line, and read it
+again for what you already write: the 2027-01 audit found Antigravity discarding every rule file
+VibeTags wrote, because its page now requires front matter, and Kiro loading every one of them on
+every request because it had none.
 
 - If the docs page is a JS app, behind a login, or 404s, get the shape from **real files**:
   `gh api -X GET search/code -f q='filename:X' --jq '.items[].repository.full_name'`, then
@@ -30,6 +33,11 @@ sweep (#611); `.aiignore`, `.cursorindexingignore`, `.clineignore` and `.continu
   while Cody Enterprise continued; Supermaven announced its sunset 2025-11-21 but kept autocomplete
   for existing JetBrains and Neovim users (#677). Quote what the source says, no more. Nothing in the
   build can notice a vendor sunsetting a product (#641).
+- **Settle the front matter in writing.** For a rules directory, the page has to answer three
+  questions: which key makes a file load with the source file it matches, what the tool does with a
+  file that has no front matter (load it always, or drop it), and whether several globs are a YAML
+  list or one comma-separated string. Quote the answers in `docs/PLATFORMS.md`, "Rule files that
+  need the right front matter".
 - If the path is reached by a file VibeTags already writes (`AGENTS.md`, `.cursorrules`,
   `CLAUDE.md`), a second copy of the same content is not reach, it is duplication. Say so and stop.
 
@@ -45,6 +53,14 @@ sweep (#611); `.aiignore`, `.cursorindexingignore`, `.clineignore` and `.continu
   any sidecar-participation code either way.
 - **Granular** (one file per annotated class)? → goes through `GranularRulesWriter`, not a
   single-file `PlatformRenderer`.
+- **An aggregate and a granular directory that the same tool reads?** → append the pair to
+  `GranularPairing` too, after the last one, so the aggregate collapses to an index when both are
+  opted in (`QWEN`, `CODEBUDDY`).
+- **A granular directory with no aggregate beside it?** → it also needs an always-loaded safety file:
+  a `+vibetags-safety.md` descriptor with `implicitParent` set to the directory's key, rendered by
+  `ScopedSafetyRenderer` from a new `Tier` that says what makes the tool load it every time and which
+  other always-loaded files can carry the tier. Without one, a project on the directory alone has
+  `@AILocked` only in files that load after the locked file is open (#648).
 - **Ignore-file family** (a glob-pattern exclusion list driven only by `@AIIgnore`)? → reuse
   `IgnoreFileRenderer`, don't write a new renderer class.
 - **Byte-identical output to an existing renderer**? → write no class at all: add the platform
@@ -120,6 +136,12 @@ sweep (#611); `.aiignore`, `.cursorindexingignore`, `.clineignore` and `.continu
      scalar) are the worked examples. (A keyed-bucket shape went with Plandex in #720.)
      `YamlMergeShapeContractTest` fails the build if you skip it or if the declaration drifts from
      what the renderer writes.
+
+     Then ask what happens to a file the user already wrote. The block is appended to it, so a file
+     that already has your top-level key ends up with two. `DuplicateYamlKeyRule` warns about that for
+     every YAML output. If the tool would then drop the user's own settings, add the case to
+     `YamlOptInRule` instead, which keeps the block out and says why (CodeRabbit's `version: 3`,
+     GitLab Duo's `instructions:`).
    - **JSON or TOML output whose content varies with the annotations** — override
      `wholeFileMerge()` instead. Those files carry no markers, so they are whole-file overwrites and
      without a merge a reactor publishes whichever module compiled last. `PrAgentRenderer`
@@ -152,20 +174,23 @@ sweep (#611); `.aiignore`, `.cursorindexingignore`, `.clineignore` and `.continu
    and/or a `HEADERLESS.put(Platform.X, EnumSet.of(...))` entry for buckets folded into the
    previous section with no heading of their own. Omit both to inherit `DEFAULT` verbatim.
 
-7. **Granular only** — `vibetags/.../internal/GranularRulesWriter.java`:
-   - add `boolean xGranular = activeServices.contains("x_granular");` and OR it into the early
-     `if (!cursorGranular && ... ) return writtenQNames;` gate
-   - inside `elementRules.forEach(...)`, add a write branch building the file's front-matter
-     shape — YAML `globs:`/`description:`/`alwaysApply:` (Cursor/Trae/Continue; Cursor and
-     Trae read `globs:` as a bare comma-separated string, not a list, #699),
-     YAML `trigger: glob` + `globs:` (Devin Desktop and Windsurf), YAML `paths:` (Claude), a single-string `applyTo:` (Copilot), or no front-matter at all
-     (Roo/Tabnine/Kiro) — then
-     `fileWriter.writeFileIfChanged(serviceFiles.get("x_granular").resolve(qName +
-     ".<ext>").toString(), md, true);`
-   - add the matching line to `cleanupAll()` with the **exact same extension string** — a
-     mismatch there means orphan cleanup either no-ops or scrubs the wrong files (this class was
-     already bitten once: `cleanupGranularDirectory` used to mis-parse multi-dot extensions like
-     `.instructions.md` via `lastIndexOf('.')`; it now strips the known suffix instead).
+7. **Granular only** — `vibetags/.../internal/GranularFormat.java`: append one entry to `ALL` with the
+   service key, the extension, a front-matter builder and the heading. Writing, merging, mirroring and
+   orphan cleanup all read that entry, so there is nothing to add to `GranularRulesWriter`. Reuse a
+   builder when the vendor's contract is the same:
+   - `fmPaths`: a `paths:` list (Claude Code, Cline, Qwen Code, OpenHands); `fmScopedPaths` adds
+     `alwaysApply: false` (CodeBuddy)
+   - `fmTriggerGlob`: `trigger: glob` and a quoted `globs:` (Devin Desktop, Windsurf); `fmAntigravity`
+     adds `description:`; `fmQoder` has `glob:`, singular and bare
+   - `fmFileMatch`: `inclusion: fileMatch` and a `fileMatchPattern:` list (Kiro)
+   - `fmCursor` (a bare comma-separated `globs:`, #699), `fmApplyTo` (Copilot), `fmDescGlobsApply`
+     (Continue)
+   - `fmNone`: no front matter (Roo, Tabnine, Gemini, Grok, JetBrains AI Assistant, Augment), only when
+     the vendor says a file without it is loaded
+
+   Where the vendor wants one comma-separated string, join through `CommaFreeGlobs`, or a brace glob
+   is cut in two. Pin the exact header in `GranularFrontMatterGoldenEndToEndTest` and
+   `GranularFormatTest`. If the vendor caps a rule file's length, add the cap to `RuleFileLengthRule`.
 
 8. **`OrphanWarner.java`** — usually skip. Only touch it if the new platform is a paired
    ignore/hard-guardrail file that should warn when `@AIIgnore`/`@AILocked` is used without it
@@ -255,7 +280,8 @@ Maven build checks either one. Rebuild the reactor and read the number out of it
 carry deliberate subsets (`examples/INDEX.md` is the ledger), so do not add a new file to all of
 them by reflex. One case does call for it: **a YAML platform with a `mergeShape()` belongs in
 `examples/multimodule` and `examples/gradle-multimodule`**, which already opt into every other one
-(`.coderabbit.yaml`, `.roomodes`, `.aider.conf.yml`). Those are the byte-for-byte drift
+(`.coderabbit.yaml`, `.roomodes`, `.aider.conf.yml`, `.gitlab/duo/mr-review-instructions.yaml`).
+Those are the byte-for-byte drift
 gate for the merge, and the unit tests do not cover the re-emit path: `.aider.conf.yml` shipped with
 a `strip()`ped `emptyBody` that dedented the sequence to column 0 in a reactor and column 2 in a
 single module, and only building the multi-module example showed it.

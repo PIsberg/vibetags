@@ -20,9 +20,9 @@ Part of the `vibetags-usage` skill; [SKILL.md](../SKILL.md) holds setup and the 
 | `.trae/rules/*.md` | TraeCode, formerly Trae IDE (granular per-class rules; can also import `AGENTS.md` and `CLAUDE.md` behind a settings toggle) |
 | `CONVENTIONS.md`, `.aider.conf.yml`, `.aiderignore` | Aider |
 | `.roo/rules/*.md`, `.rooignore` | Zoo Code (fork of the retired Roo Code; reads the same paths) |
-| `CONVENTIONS.md`, `.aiderignore` | Aider |
 | `QWEN.md`, `.qwen/commands/refactor.md`, `.qwenignore` | Qwen |
-| `GEMINI.md`, `.aiexclude` | Gemini |
+| `.qwen/rules/*.md` | Qwen Code (granular per-class rules, `paths:` front matter) |
+| `GEMINI.md`, `.aiexclude`, `.geminiignore` | Gemini (`.aiexclude` is Gemini Code Assist's, `.geminiignore` Gemini CLI's) |
 | `.gemini/styleguide.md` | Gemini Code Assist (GitHub PR reviewer) |
 | `.greptile/rules.md` | Greptile (AI PR reviewer) |
 | `.greptile/config.json` | Greptile (`@AIIgnore` paths; VibeTags owns only a span inside `ignorePatterns`) |
@@ -31,8 +31,9 @@ Part of the `vibetags-usage` skill; [SKILL.md](../SKILL.md) holds setup and the 
 | `.github/copilot-instructions.md` | GitHub Copilot |
 | `.github/instructions/*.instructions.md` | GitHub Copilot (granular per-class rules) |
 | `.rules` | Zed Editor |
-| `.continue/rules/*.md` | Continue (granular per-class rules) |
+| `.continue/rules/*.md`, `.continueignore` | Continue. **Deprecated**: the product ended; removed in the next major version |
 | `.tabnine/guidelines/*.md` | Tabnine (granular per-class rules) |
+| `TABNINE.md`, `.tabnineignore` | Tabnine CLI |
 | `llms.txt` | llms.txt standard (a website convention; point a tool at it by hand) |
 | `llms-full.txt` | **Deprecated** (#1071): no tool documents reading it; replaced by `llms.txt`, removed in the next major version |
 | `.codeiumignore` | Codeium (Devin Desktop reads it under this legacy name) |
@@ -40,15 +41,20 @@ Part of the `vibetags-usage` skill; [SKILL.md](../SKILL.md) holds setup and the 
 | `.clinerules/+vibetags-safety.md` | Cline AI assistant (written with the directory: the always-loaded safety tier, no front matter) |
 | `.junie/AGENTS.md` | JetBrains Junie (checked first; not the root `AGENTS.md`) |
 | `.junie/guidelines.md` | JetBrains Junie (legacy, still supported) |
-| `.kiro/steering/*.md` | Amazon Kiro (granular per-class rules) |
+| `.kiro/steering/*.md`, `.kiroignore` | Amazon Kiro (granular per-class rules, `inclusion: fileMatch`; exclusion list) |
+| `CODEBUDDY.md`, `.codebuddy/rules/*.md` | CodeBuddy (aggregate; granular per-class rules) |
+| `.qoder/rules/*.md` | Qoder (granular per-class rules, `trigger: glob`) |
+| `.openhands/skills/*.md` | OpenHands (granular per-class rules, `paths:` front matter) |
 | `.grok/rules/*.md` | Grok Build (granular per-class rules) |
-| `.agents/rules/*.md` | Antigravity (granular per-class rules) |
+| `.agents/rules/*.md` | Antigravity (granular per-class rules, `trigger: glob`) |
+| `+vibetags-safety.md` in `.agents/rules/`, `.kiro/steering/`, `.qoder/rules/`, `.openhands/skills/` | Written with each directory: the always-loaded safety tier, or a pointer to the aggregate that carries it |
 | `.aiassistant/rules/*.md` | JetBrains AI Assistant (granular per-class rules) |
 | `.augment/rules/*.md` | Augment Code (granular per-class rules) |
 | `.goosehints` | goose (Block) |
-| `DESIGN.md` | AI design agents (Cursor, Claude, Copilot, etc.) |
 | `TESTING.md` | No tool reads it by name. Routing target: a round that compiles test code writes its non-safety guardrails here instead of into the always-loaded files, which keep the six safety annotations and gain a pointer |
-| `.coderabbit.yaml` | CodeRabbit (AI PR reviewer) |
+| `.coderabbit.yaml` | CodeRabbit (AI PR reviewer). Not written into a file that sets `version: 3`; the build warns |
+| `.cursor/BUGBOT.md` | Cursor Bugbot (AI PR reviewer) |
+| `.gitlab/duo/mr-review-instructions.yaml` | GitLab Duo Code Review. Not written into a file with an `instructions:` list of its own; the build warns |
 | `.pr_agent.toml` | Qodo/Codium PR-Agent (AI PR reviewer) |
 | `.roomodes` | Zoo Code (fork of the retired Roo Code; reads the same paths), "VibeTags Architect" custom mode |
 | `.repomixignore` | Repomix (context packer) |

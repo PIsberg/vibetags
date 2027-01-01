@@ -6,6 +6,7 @@ import se.deversity.vibetags.processor.internal.content.Platform;
 import se.deversity.vibetags.processor.internal.content.PlatformDescriptor;
 import se.deversity.vibetags.processor.internal.content.PlatformDescriptors;
 import se.deversity.vibetags.processor.internal.content.PlatformRendererRegistry;
+import se.deversity.vibetags.processor.internal.validation.YamlOptInRule;
 import javax.annotation.processing.Messager;
 import javax.tools.Diagnostic;
 import java.io.IOException;
@@ -82,13 +83,14 @@ public final class ServiceRegistry {
 
     /**
      * The always-loaded safety file inside a granular directory whose rule files load only on a
-     * glob match: Cline's {@code .clinerules/} (issue #648), and Devin Desktop's
-     * {@code .devin/rules/} and {@code .windsurf/rules/} (issue #684).
+     * glob match: Cline's {@code .clinerules/} (issue #648), Devin Desktop's {@code .devin/rules/}
+     * and {@code .windsurf/rules/} (issue #684), and Antigravity's, Kiro's, Qoder's and OpenHands'.
      *
      * <p>Every per-element rule file there loads only when a matching file is in the task's
      * context, so a project on the directory alone had nowhere to keep the six safety buckets always
      * loaded (invariant 6). This file carries them in the shape each tool loads on every request: no
-     * front matter for Cline, {@code trigger: always_on} for Devin Desktop.
+     * front matter for Cline and OpenHands, {@code trigger: always_on} for Devin Desktop, Antigravity
+     * and Qoder, {@code inclusion: always} for Kiro.
      *
      * <p>The leading {@code +} is load-bearing. Element stems are {@code [A-Za-z0-9-]}
      * ({@code ElementNaming.granularQName}), role stems {@code [A-Za-z0-9._-]}
@@ -235,7 +237,25 @@ public final class ServiceRegistry {
                 && !carriesGeneratedBlock(allServiceFiles.get("codex"))) {
             active.remove("codex");
         }
+        // After the count, not before it: a file VibeTags will not write is still company for AGENTS.md.
+        active.removeIf(key -> blockedBy(key, allServiceFiles.get(key)) != null);
         return active;
+    }
+
+    /**
+     * Why {@code key}'s file is present and still not written, or {@code null} when it may be: a
+     * hand-written YAML configuration that the generated block would break (see {@link YamlOptInRule}).
+     * An unreadable file answers {@code null}; the writer reports that on its own path.
+     */
+    public static YamlOptInRule.@Nullable Reason blockedBy(String key, @Nullable Path path) {
+        if (path == null || !YamlOptInRule.guards(key) || !Files.isRegularFile(path)) {
+            return null;
+        }
+        try {
+            return YamlOptInRule.blockedBy(key, Files.readString(path));
+        } catch (IOException | RuntimeException unreadable) {
+            return null;
+        }
     }
 
     /**

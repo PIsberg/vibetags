@@ -1,22 +1,23 @@
 package se.deversity.vibetags.processor.internal.content;
 
-// CPD-OFF: eighty-five entries of one shape are the point of a table, not duplication to factor out.
+// CPD-OFF: a hundred entries of one shape are the point of a table, not duplication to factor out.
 
 import org.jspecify.annotations.Nullable;
 import se.deversity.vibetags.processor.internal.content.PlatformDescriptor.Kind;
 import se.deversity.vibetags.processor.internal.content.platforms.AiExcludeRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.AiderConfRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.AiderConventionsRenderer;
+import se.deversity.vibetags.processor.internal.content.platforms.BugbotRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.ClaudeLocalRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.ClaudeRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.ClaudeSkillRenderer;
-import se.deversity.vibetags.processor.internal.content.platforms.ClineSafetyRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.CodeRabbitRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.CodexRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.CopilotRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.CursorRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.GeminiRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.GeminiStyleguideRenderer;
+import se.deversity.vibetags.processor.internal.content.platforms.GitlabDuoRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.GranularRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.GreptileConfigRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.GreptileRenderer;
@@ -29,6 +30,7 @@ import se.deversity.vibetags.processor.internal.content.platforms.PrAgentRendere
 import se.deversity.vibetags.processor.internal.content.platforms.QwenRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.RooModesRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.RoutedTestingRenderer;
+import se.deversity.vibetags.processor.internal.content.platforms.ScopedSafetyRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.WindsurfRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.ZedRenderer;
 
@@ -83,7 +85,7 @@ public final class PlatformDescriptors {
     private static final IgnoreFileRenderer IGNORE_FILE_RENDERER = new IgnoreFileRenderer();
     private static final WindsurfRenderer WINDSURF_RENDERER = new WindsurfRenderer();
     private static final ZedRenderer ZED_RENDERER = new ZedRenderer();
-    private static final ClineSafetyRenderer CLINE_SAFETY_RENDERER = new ClineSafetyRenderer();
+    private static final ScopedSafetyRenderer SCOPED_SAFETY_RENDERER = new ScopedSafetyRenderer();
     private static final JunieRenderer JUNIE_RENDERER = new JunieRenderer();
     private static final ClaudeLocalRenderer CLAUDE_LOCAL_RENDERER = new ClaudeLocalRenderer();
     private static final ClaudeSkillRenderer CLAUDE_SKILL_RENDERER = new ClaudeSkillRenderer();
@@ -98,18 +100,20 @@ public final class PlatformDescriptors {
     private static final GreptileRulesRenderer GREPTILE_RULES_RENDERER = new GreptileRulesRenderer();
     private static final GreptileConfigRenderer GREPTILE_CONFIG_RENDERER = new GreptileConfigRenderer();
     private static final RoutedTestingRenderer TESTING_RENDERER = new RoutedTestingRenderer();
+    private static final BugbotRenderer BUGBOT_RENDERER = new BugbotRenderer();
+    private static final GitlabDuoRenderer GITLAB_DUO_RENDERER = new GitlabDuoRenderer();
 
     /**
      * Every generated output, in the pinned service-map order. Append only; see the class
      * comment. {@code PlatformDescriptorsTest} pins the order and each entry.
      */
     public static final List<PlatformDescriptor> ALL = List.of(
-        // Two other free-form Markdown outputs take the .cursorrules rendering as is, which is why
-        // CURSOR_RENDERER appears against goose and replit below. They were classes that each held a
-        // private CursorRenderer and forwarded to it (#764); naming the renderer in the table says the
-        // same thing without a class to keep in step. CursorRenderer formats as CURSOR whatever platform
-        // it is handed, and passes the real one to the scoped-rules index, where neither has a governing
-        // directory, so they never collapse.
+        // Four other free-form Markdown outputs take the .cursorrules rendering as is, which is why
+        // CURSOR_RENDERER appears against goose, replit, codebuddy and tabnine_cli below. The first two
+        // were classes that each held a private CursorRenderer and forwarded to it (#764); naming the
+        // renderer in the table says the same thing without a class to keep in step. CursorRenderer
+        // formats as CURSOR whatever platform it is handed, and passes the real one to the scoped-rules
+        // index, where only codebuddy has a governing directory, so the other three never collapse.
         new PlatformDescriptor("cursor", ".cursorrules", Kind.FILE, null, Platform.CURSOR, CURSOR_RENDERER, null, false),
         new PlatformDescriptor("claude", "CLAUDE.md", Kind.FILE, null, Platform.CLAUDE, CLAUDE_RENDERER, null, false),
         new PlatformDescriptor("aiexclude", ".aiexclude", Kind.FILE, null, Platform.AI_EXCLUDE, AI_EXCLUDE_RENDERER, null, true),
@@ -165,7 +169,7 @@ public final class PlatformDescriptors {
         new PlatformDescriptor("cline_granular", ".clinerules", Kind.DIRECTORY, null, Platform.CLINE_GRANULAR, GRANULAR_RENDERER, null, false),
         // Inside that directory: the safety tier, always loaded (issue #648). Implicit, like
         // codex_rules under codex, so it has no opt-in key of its own.
-        new PlatformDescriptor("cline_safety", ".clinerules/+vibetags-safety.md", Kind.FILE, "cline_granular", Platform.CLINE_SAFETY, CLINE_SAFETY_RENDERER, null, false),
+        new PlatformDescriptor("cline_safety", ".clinerules/+vibetags-safety.md", Kind.FILE, "cline_granular", Platform.CLINE_SAFETY, SCOPED_SAFETY_RENDERER, null, false),
         new PlatformDescriptor("junie", ".junie/guidelines.md", Kind.FILE, null, Platform.JUNIE, JUNIE_RENDERER, null, false),
         // Junie's current file, checked before .junie/guidelines.md. Not the root AGENTS.md: a separate
         // key, so the sole-file rule treats it like any other opt-in (#673).
@@ -234,7 +238,30 @@ public final class PlatformDescriptors {
         // guardrails to be written there instead of into the always-loaded aggregates. A .md file, so
         // HTML markers and the ordinary multi-module merge; its renderer writes nothing outside a test
         // round.
-        new PlatformDescriptor("testing", "TESTING.md", Kind.FILE, null, Platform.TESTING, TESTING_RENDERER, null, false)
+        new PlatformDescriptor("testing", "TESTING.md", Kind.FILE, null, Platform.TESTING, TESTING_RENDERER, null, false),
+        // The 2027-01 audit. docs/PLATFORMS.md has the vendor evidence for each.
+        // Qwen Code's scoped rules. QWEN.md collapses to an index beside them.
+        new PlatformDescriptor("qwen_granular", ".qwen/rules", Kind.DIRECTORY, null, Platform.QWEN_GRANULAR, GRANULAR_RENDERER, null, false),
+        // CodeBuddy, free-form Markdown like the .cursorrules rendering, with its own scoped rules.
+        new PlatformDescriptor("codebuddy", "CODEBUDDY.md", Kind.FILE, null, Platform.CODEBUDDY, CURSOR_RENDERER, null, false),
+        new PlatformDescriptor("codebuddy_granular", ".codebuddy/rules", Kind.DIRECTORY, null, Platform.CODEBUDDY_GRANULAR, GRANULAR_RENDERER, null, false),
+        new PlatformDescriptor("qoder_granular", ".qoder/rules", Kind.DIRECTORY, null, Platform.QODER_GRANULAR, GRANULAR_RENDERER, null, false),
+        new PlatformDescriptor("qoder_safety", ".qoder/rules/+vibetags-safety.md", Kind.FILE, "qoder_granular", Platform.QODER_SAFETY, SCOPED_SAFETY_RENDERER, null, false),
+        // OpenHands' own skills directory. Its docs prefer the shared .agents/skills/, where presence
+        // would opt in every project that has a skill for any other tool.
+        new PlatformDescriptor("openhands_granular", ".openhands/skills", Kind.DIRECTORY, null, Platform.OPENHANDS_GRANULAR, GRANULAR_RENDERER, null, false),
+        new PlatformDescriptor("openhands_safety", ".openhands/skills/+vibetags-safety.md", Kind.FILE, "openhands_granular", Platform.OPENHANDS_SAFETY, SCOPED_SAFETY_RENDERER, null, false),
+        // Tabnine CLI, a separate reader from the IDE plugin's .tabnine/guidelines/.
+        new PlatformDescriptor("tabnine_cli", "TABNINE.md", Kind.FILE, null, Platform.TABNINE_CLI, CURSOR_RENDERER, null, false),
+        new PlatformDescriptor("tabnine_ignore", ".tabnineignore", Kind.FILE, null, Platform.TABNINE_IGNORE, IGNORE_FILE_RENDERER, "Tabnine CLI", true),
+        new PlatformDescriptor("kiro_ignore", ".kiroignore", Kind.FILE, null, Platform.KIRO_IGNORE, IGNORE_FILE_RENDERER, "Kiro", true),
+        // The safety files the two directories below need now that their rules are glob-scoped.
+        new PlatformDescriptor("kiro_safety", ".kiro/steering/+vibetags-safety.md", Kind.FILE, "kiro_granular", Platform.KIRO_SAFETY, SCOPED_SAFETY_RENDERER, null, false),
+        new PlatformDescriptor("antigravity_safety", ".agents/rules/+vibetags-safety.md", Kind.FILE, "antigravity_granular", Platform.ANTIGRAVITY_SAFETY, SCOPED_SAFETY_RENDERER, null, false),
+        new PlatformDescriptor("gemini_ignore", ".geminiignore", Kind.FILE, null, Platform.GEMINI_IGNORE, IGNORE_FILE_RENDERER, "Gemini CLI", true),
+        // Pull-request reviewers.
+        new PlatformDescriptor("bugbot", ".cursor/BUGBOT.md", Kind.FILE, null, Platform.BUGBOT, BUGBOT_RENDERER, null, false),
+        new PlatformDescriptor("gitlab_duo", ".gitlab/duo/mr-review-instructions.yaml", Kind.FILE, null, Platform.GITLAB_DUO, GITLAB_DUO_RENDERER, null, false)
     );
 
     private static final Map<String, PlatformDescriptor> BY_KEY = indexByKey();

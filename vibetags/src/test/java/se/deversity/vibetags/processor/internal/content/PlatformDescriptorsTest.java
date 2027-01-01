@@ -99,7 +99,22 @@ class PlatformDescriptorsTest {
         "roo_modes|.roomodes|opt-in|file",
         "locks_report|.vibetags-locks|opt-in|file",
         "root_index|.vibetags-root-index|opt-in|file",
-        "testing|TESTING.md|opt-in|file"
+        "testing|TESTING.md|opt-in|file",
+        "qwen_granular|.qwen/rules|opt-in|dir",
+        "codebuddy|CODEBUDDY.md|opt-in|file",
+        "codebuddy_granular|.codebuddy/rules|opt-in|dir",
+        "qoder_granular|.qoder/rules|opt-in|dir",
+        "qoder_safety|.qoder/rules/+vibetags-safety.md|implicit|file",
+        "openhands_granular|.openhands/skills|opt-in|dir",
+        "openhands_safety|.openhands/skills/+vibetags-safety.md|implicit|file",
+        "tabnine_cli|TABNINE.md|opt-in|file",
+        "tabnine_ignore|.tabnineignore|opt-in|file",
+        "kiro_ignore|.kiroignore|opt-in|file",
+        "kiro_safety|.kiro/steering/+vibetags-safety.md|implicit|file",
+        "antigravity_safety|.agents/rules/+vibetags-safety.md|implicit|file",
+        "gemini_ignore|.geminiignore|opt-in|file",
+        "bugbot|.cursor/BUGBOT.md|opt-in|file",
+        "gitlab_duo|.gitlab/duo/mr-review-instructions.yaml|opt-in|file"
     );
 
     @Test

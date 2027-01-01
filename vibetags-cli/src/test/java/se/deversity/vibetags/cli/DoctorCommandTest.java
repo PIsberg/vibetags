@@ -552,6 +552,31 @@ class DoctorCommandTest {
     }
 
     @Test
+    void codeRabbitV3File_isExplainedAsNotWritten() throws Exception {
+        mavenProjectWiredForVibeTags();
+        Files.writeString(dir.resolve("CLAUDE.md"), "");
+        Files.writeString(dir.resolve(".coderabbit.yaml"), "version: 3\n");
+
+        int code = doctor();
+
+        assertEquals(0, code, "nothing is broken, and the project cannot fix it: " + out());
+        assertTrue(out().contains("note: .coderabbit.yaml sets version: 3"), out());
+        assertFalse(out().contains("coderabbit -> "), "and it is not listed as active:\n" + out());
+    }
+
+    /** Here something is broken: CodeRabbit ignores the whole file until the old block is deleted. */
+    @Test
+    void codeRabbitV3FileWithAnOldBlock_needsAction() throws Exception {
+        mavenProjectWiredForVibeTags();
+        Files.writeString(dir.resolve("CLAUDE.md"), "");
+        Files.writeString(dir.resolve(".coderabbit.yaml"),
+            "version: 3\n# VIBETAGS-START\nreviews:\n# VIBETAGS-END\n");
+
+        assertEquals(1, doctor(), out());
+        assertTrue(out().contains("Delete the VibeTags block"), out());
+    }
+
+    @Test
     void noBuildFile_needsAction() throws Exception {
         Files.writeString(dir.resolve("CLAUDE.md"), "");
 

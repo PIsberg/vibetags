@@ -5,6 +5,7 @@ import org.slf4j.Logger;
 import se.deversity.vibetags.processor.internal.content.PlatformRendererRegistry;
 import se.deversity.vibetags.processor.internal.validation.DuplicateYamlKeyRule;
 import se.deversity.vibetags.processor.internal.validation.ValidationContext;
+import se.deversity.vibetags.processor.internal.validation.YamlOptInRule;
 
 import javax.annotation.processing.Messager;
 import javax.tools.Diagnostic;
@@ -16,7 +17,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Runs {@link DuplicateYamlKeyRule} over every opted-in YAML output (issue #635).
+ * Runs {@link DuplicateYamlKeyRule} over every opted-in YAML output (issue #635), and reports the ones
+ * {@link YamlOptInRule} keeps the generated block out of.
  *
  * <p>The processor calls this beside enforcement, outside {@code generateFiles()}, for the reason
  * enforcement is there too: that method's fingerprint short-circuit skips a build whose inputs are
@@ -32,7 +34,8 @@ public final class HandAuthoredYamlKeyWarner {
     private HandAuthoredYamlKeyWarner() {}
 
     /**
-     * Warns once per duplicated key in each opted-in YAML output, on every build.
+     * Warns once per duplicated key in each opted-in YAML output, and once for each one that is not
+     * written at all, on every build.
      *
      * @param messager     where the warning goes
      * @param log          the diagnostic log, or {@code null}
@@ -68,6 +71,17 @@ public final class HandAuthoredYamlKeyWarner {
                     shown, e.getMessage());
             }
             return;
+        }
+        YamlOptInRule.Reason blocked = YamlOptInRule.blockedBy(serviceKey, content);
+        if (blocked != null) {
+            boolean hasBlock = YamlOptInRule.carriesBlock(content);
+            messager.printMessage(Diagnostic.Kind.WARNING,
+                ValidationContext.PREFIX + YamlOptInRule.message(blocked, shown, hasBlock));
+            if (log != null) {
+                log.warn("platform.skip key={} file={} reason={} blockOnDisk={}",
+                    serviceKey, shown, blocked.logValue(), hasBlock);
+            }
+            return; // nothing of VibeTags' is written there, so no key can collide
         }
         Set<String> owned = DuplicateYamlKeyRule.ownedKeys(serviceKey);
         for (DuplicateYamlKeyRule.Finding finding : DuplicateYamlKeyRule.find(content, owned, markers[0], markers[1])) {

@@ -47,7 +47,7 @@ class MemberLevelAIIgnoreGlobTest {
     /** Every exclusion file VibeTags writes globs into, opted in together. */
     private static final List<String> GLOB_FILES = List.of(".cursorignore", ".qwenignore", ".aiderignore",
         ".codeiumignore", ".rooignore", ".continueignore", ".augmentignore", ".devinignore", ".repomixignore",
-        ".gitingestignore", ".gptignore", ".aiexclude");
+        ".gitingestignore", ".gptignore", ".aiexclude", ".kiroignore", ".tabnineignore", ".geminiignore");
 
     private static ProcessorTestHarness optedIn(Path root) throws IOException {
         ProcessorTestHarness h = new ProcessorTestHarness(root, false);

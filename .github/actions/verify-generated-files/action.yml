@@ -47,6 +47,13 @@ runs:
           .augment/rules/com-example-payment-PaymentProcessor.md \
           .devin/rules/com-example-payment-PaymentProcessor.md \
           .devin/rules/+vibetags-safety.md .windsurf/rules/+vibetags-safety.md \
+          .kiro/steering/com-example-payment-PaymentProcessor.md .kiro/steering/+vibetags-safety.md \
+          .agents/rules/+vibetags-safety.md .kiroignore .geminiignore \
+          .qwen/rules/com-example-payment-PaymentProcessor.md \
+          CODEBUDDY.md .codebuddy/rules/com-example-payment-PaymentProcessor.md \
+          .qoder/rules/com-example-payment-PaymentProcessor.md .qoder/rules/+vibetags-safety.md \
+          .openhands/skills/com-example-payment-PaymentProcessor.md .openhands/skills/+vibetags-safety.md \
+          TABNINE.md .tabnineignore .cursor/BUGBOT.md .gitlab/duo/mr-review-instructions.yaml \
           .goosehints; do
           if [ ! -f "$f" ]; then echo "FAIL $f missing"; exit 1; fi
           if [ ! -s "$f" ]; then echo "FAIL $f empty"; exit 1; fi
@@ -141,6 +148,39 @@ runs:
         [ "$(sed -n 2p .clinerules/com-example-payment-PaymentProcessor.md)" = 'paths: ["**/PaymentProcessor.java"]' ] || { echo "FAIL .clinerules rule lacks paths: front matter (#642)"; exit 1; }
         grep -q 'Tied to legacy database schema' .clinerules/+vibetags-safety.md || { echo "FAIL .clinerules/+vibetags-safety.md carries no locked reason (#648)"; exit 1; }
         echo "OK Cline .clinerules/ rule front matter and safety file"
+        # The header that decides whether each tool loads the rule with its file (docs/PLATFORMS.md,
+        # "Rule files that need the right front matter"). Antigravity drops a file without one, and
+        # Kiro and CodeBuddy load it on every request, so the file existing proves nothing.
+        rule=com-example-payment-PaymentProcessor.md
+        header() { [ "$(sed -n "$2p" "$1")" = "$3" ] || { echo "FAIL $1 line $2 is not: $3"; exit 1; }; }
+        header ".agents/rules/$rule" 2 'trigger: glob'
+        header ".agents/rules/$rule" 3 'globs: "**/PaymentProcessor.java"'
+        header ".kiro/steering/$rule" 2 'inclusion: fileMatch'
+        header ".kiro/steering/$rule" 3 'fileMatchPattern: ["**/PaymentProcessor.java"]'
+        header ".qwen/rules/$rule" 2 'paths: ["**/PaymentProcessor.java"]'
+        header ".codebuddy/rules/$rule" 2 'alwaysApply: false'
+        header ".qoder/rules/$rule" 3 'glob: **/PaymentProcessor.java'
+        header ".openhands/skills/$rule" 2 'paths: ["**/PaymentProcessor.java"]'
+        echo "OK Antigravity, Kiro, Qwen, CodeBuddy, Qoder and OpenHands rule front matter"
+        # The always-loaded safety file beside them. Kiro and Qoder read no other file this example
+        # generates, so theirs carry the tier; Antigravity also loads GEMINI.md and OpenHands CLAUDE.md,
+        # so theirs name it instead of repeating it.
+        header ".kiro/steering/+vibetags-safety.md" 2 'inclusion: always'
+        header ".qoder/rules/+vibetags-safety.md" 2 'trigger: always_on'
+        header ".agents/rules/+vibetags-safety.md" 2 'trigger: always_on'
+        for f in .kiro/steering/+vibetags-safety.md .qoder/rules/+vibetags-safety.md; do
+          grep -q 'Tied to legacy database schema' "$f" || { echo "FAIL $f carries no locked reason"; exit 1; }
+        done
+        grep -q 'are in GEMINI.md' .agents/rules/+vibetags-safety.md || { echo "FAIL Antigravity's safety file does not name GEMINI.md"; exit 1; }
+        grep -q 'are in CLAUDE.md' .openhands/skills/+vibetags-safety.md || { echo "FAIL OpenHands' safety file does not name CLAUDE.md"; exit 1; }
+        echo "OK safety files in .kiro/steering/, .qoder/rules/, .agents/rules/ and .openhands/skills/"
+        for f in .kiroignore .geminiignore .tabnineignore; do
+          grep -q 'GeneratedMetadata.java' "$f" || { echo "FAIL $f carries no @AIIgnore glob"; exit 1; }
+        done
+        for f in CODEBUDDY.md TABNINE.md .cursor/BUGBOT.md .gitlab/duo/mr-review-instructions.yaml; do
+          grep -q 'com.example.payment.PaymentProcessor' "$f" || { echo "FAIL $f carries no locked element"; exit 1; }
+        done
+        echo "OK the ignore files and review files of the 2027-01 audit"
         echo "OK Aider conventions audit section"
         # TESTING.md. Existing and non-empty is not the property that matters here: the file ships
         # as an empty opt-in placeholder and a build that never ran a test round leaves it that

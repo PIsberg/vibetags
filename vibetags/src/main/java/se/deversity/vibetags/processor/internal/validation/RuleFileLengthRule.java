@@ -12,12 +12,14 @@ import java.util.List;
  * says of {@code .agents/rules/} "Antigravity truncates any single rule file that exceeds 24,000
  * bytes", counted after its {@code @} includes are expanded, which VibeTags never writes (#850; the
  * page said 12,000 characters when #701 was built on it). Either way the guardrails past the cap do
- * not reach the agent and the build said nothing, which is worst for the always-on
- * {@code +vibetags-safety.md} of Devin Desktop and Windsurf, the one file that carries every safety
- * bucket. The legacy {@code .windsurfrules} file and the 6,000-character global rules file are not
- * covered: the docs give the first no cap, and VibeTags never writes the second. No other granular
- * directory VibeTags writes has a per-file cap in its vendor's docs; docs/PLATFORMS.md lists what was
- * checked.
+ * not reach the agent and the build said nothing, which is worst for a directory's always-on
+ * {@code +vibetags-safety.md}, the one file that carries every safety bucket. docs.qoder.com gives
+ * {@code .qoder/rules/} "a limit of 8 KiB per file" for what Qoder CLI loads by itself, and points the
+ * agent at the file for the rest; its second limit, 16 KiB for every rule loaded together, depends on
+ * the session and is not checked. The legacy {@code .windsurfrules} file and the 6,000-character
+ * global rules file are not covered: the docs give the first no cap, and VibeTags never writes the
+ * second. No other granular directory VibeTags writes has a per-file cap in its vendor's docs;
+ * docs/PLATFORMS.md lists what was checked.
  *
  * <p>Each directory is measured in its vendor's unit. Devin Desktop's characters are counted as
  * {@link String#length()}, UTF-16 code units, which is also what a JavaScript string reports for the
@@ -38,26 +40,34 @@ public final class RuleFileLengthRule {
     /** Antigravity's documented per-file cap for {@code .agents/rules/}, in UTF-8 bytes. */
     public static final int ANTIGRAVITY_RULE_FILE_BYTES = 24_000;
 
+    /** Qoder CLI's documented per-file cap for {@code .qoder/rules/}, 8 KiB, in UTF-8 bytes. */
+    public static final int QODER_RULE_FILE_BYTES = 8 * 1024;
+
     private static final String ANTIGRAVITY = "antigravity_granular";
+    private static final String QODER = "qoder_granular";
 
     /**
      * The service keys of the directories the cap applies to: Devin Desktop's, preferred directory
-     * first, then Antigravity's.
+     * first, then Antigravity's and Qoder's.
      */
     public static final List<String> CAPPED_DIRECTORIES =
-        List.of("devin_granular", "windsurf_granular", "antigravity_granular");
+        List.of("devin_granular", "windsurf_granular", ANTIGRAVITY, QODER);
 
     private RuleFileLengthRule() {
     }
 
     /** Whether {@code serviceKey}'s cap is in bytes rather than characters. */
     public static boolean countsBytes(String serviceKey) {
-        return ANTIGRAVITY.equals(serviceKey);
+        return ANTIGRAVITY.equals(serviceKey) || QODER.equals(serviceKey);
     }
 
     /** The documented cap for {@code serviceKey}'s directory, in its unit. */
     public static int limit(String serviceKey) {
-        return countsBytes(serviceKey) ? ANTIGRAVITY_RULE_FILE_BYTES : WORKSPACE_RULE_FILE_LIMIT;
+        return switch (serviceKey) {
+            case ANTIGRAVITY -> ANTIGRAVITY_RULE_FILE_BYTES;
+            case QODER -> QODER_RULE_FILE_BYTES;
+            default -> WORKSPACE_RULE_FILE_LIMIT;
+        };
     }
 
     /** The length of {@code content} as {@code serviceKey}'s cap counts it: UTF-8 bytes, or UTF-16 code units. */
@@ -76,22 +86,35 @@ public final class RuleFileLengthRule {
      * @param serviceKey the directory's service key, one of {@link #CAPPED_DIRECTORIES}
      * @param shownPath  the file as shown to the user, a {@code /}-separated path
      * @param length     its length in the directory's unit, from {@link #length}
-     * @param safetyFile whether it is named as the always-on safety file, which no role split shrinks;
-     *                   only Devin Desktop and Windsurf have one, so elsewhere the name changes nothing
+     * @param safetyFile whether it is the directory's always-on safety file, which no role split
+     *                   shrinks, so the remedy is the other file that can carry the tier
      */
     public static String message(String serviceKey, String shownPath, int length, boolean safetyFile) {
-        boolean antigravity = countsBytes(serviceKey);
-        String remedy = safetyFile && !antigravity
-            ? "Opting into .windsurfrules moves the safety guardrails there and leaves this file a pointer to it."
+        String remedy = safetyFile
+            ? safetyRemedy(serviceKey)
             : "Split the role that groups these elements in .vibetags-roles, or shorten the annotation text.";
-        if (antigravity) {
-            return shownPath + " is " + length + " bytes, over the " + ANTIGRAVITY_RULE_FILE_BYTES
-                + " bytes Antigravity reads from a rules file. It truncates the rest, so guardrails past that"
-                + " point do not reach the agent. " + remedy;
-        }
-        return shownPath + " is " + length + " characters, over the " + WORKSPACE_RULE_FILE_LIMIT
-            + " Devin Desktop and Windsurf accept for a workspace rule file. Their docs do not"
-            + " say whether the rest is cut or the file is dropped; either way guardrails in it may not reach"
-            + " the agent. " + remedy;
+        String size = shownPath + " is " + length + (countsBytes(serviceKey) ? " bytes" : " characters")
+            + ", over the " + limit(serviceKey);
+        return size + switch (serviceKey) {
+            case ANTIGRAVITY -> " bytes Antigravity reads from a rules file. It truncates the rest, so guardrails"
+                + " past that point do not reach the agent. ";
+            case QODER -> " bytes Qoder CLI loads from a rule file. It truncates the rest and leaves the agent to"
+                + " open the file for it, so guardrails past that point may not reach the agent. ";
+            default -> " Devin Desktop and Windsurf accept for a workspace rule file. Their docs do not"
+                + " say whether the rest is cut or the file is dropped; either way guardrails in it may not reach"
+                + " the agent. ";
+        } + remedy;
+    }
+
+    /** The other always-loaded file each tool reads, which the safety file points at once it carries the tier. */
+    private static String safetyRemedy(String serviceKey) {
+        return switch (serviceKey) {
+            case ANTIGRAVITY -> "Opting into GEMINI.md moves the safety guardrails there and leaves this file a"
+                + " pointer to it.";
+            case QODER -> "Pasting a VIBETAGS-START / VIBETAGS-END pair into AGENTS.md moves the safety guardrails"
+                + " there and leaves this file a pointer to it.";
+            default -> "Opting into .windsurfrules moves the safety guardrails there and leaves this file a"
+                + " pointer to it.";
+        };
     }
 }

@@ -79,6 +79,9 @@ class DeprecatedServicesTest {
         // No vendor documents a repository-root llms-full.txt as a file a tool reads, and
         // llmstxt.org never names it; llms.txt is the file the standard does name (#1071).
         m.put("llms_full", List.of("llms-full.txt", "llms.txt", "llmstxt.org"));
+        // Continue was acquired by Cursor and its repository is read-only (the 2027-01 audit).
+        m.put("continue_granular", List.of(".continue/rules/", ".cursor/rules/", "acquired by Cursor"));
+        m.put("continue_ignore", List.of(".continueignore", ".cursorignore"));
         return m;
     }
 

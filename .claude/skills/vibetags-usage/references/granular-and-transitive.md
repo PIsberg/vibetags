@@ -15,19 +15,23 @@ When the granular rule directories exist, VibeTags generates **one rule file per
 | `.devin/rules/*.md` | Devin Desktop (preferred directory) | YAML front-matter (`trigger: glob`) + Markdown |
 | `.trae/rules/*.md` | TraeCode, formerly Trae IDE | YAML front-matter + Markdown |
 | `.roo/rules/*.md`, `.rooignore` | Zoo Code (fork of the retired Roo Code; reads the same paths) | Markdown |
-| `.continue/rules/*.md` | Continue | YAML front-matter + Markdown |
+| `.continue/rules/*.md` | Continue (**deprecated**) | YAML front-matter + Markdown |
 | `.tabnine/guidelines/*.md` | Tabnine | Markdown |
-| `.kiro/steering/*.md` | Amazon Kiro | Markdown |
+| `.kiro/steering/*.md` | Amazon Kiro | YAML front-matter (`inclusion: fileMatch`) + Markdown |
 | `.grok/rules/*.md` | Grok Build | Markdown |
-| `.agents/rules/*.md` | Antigravity | Markdown |
+| `.agents/rules/*.md` | Antigravity | YAML front-matter (`trigger: glob`) + Markdown |
 | `.aiassistant/rules/*.md` | JetBrains AI Assistant | Markdown |
 | `.augment/rules/*.md` | Augment Code | Markdown |
+| `.qwen/rules/*.md` | Qwen Code | YAML front-matter (`paths:`) + Markdown |
+| `.codebuddy/rules/*.md` | CodeBuddy | YAML front-matter (`alwaysApply: false`, `paths:`) + Markdown |
+| `.qoder/rules/*.md` | Qoder | YAML front-matter (`trigger: glob`, `glob:`) + Markdown |
+| `.openhands/skills/*.md` | OpenHands | YAML front-matter (`paths:`) + Markdown |
 
 Enable by creating the directories:
 ```bash
 mkdir -p .cursor/rules .devin/rules .trae/rules .roo/rules
-mkdir -p .continue/rules .tabnine/guidelines
-mkdir -p .kiro/steering .grok/rules
+mkdir -p .tabnine/guidelines .kiro/steering .grok/rules
+mkdir -p .qwen/rules .codebuddy/rules .qoder/rules .openhands/skills
 mkdir -p .agents/rules .aiassistant/rules .augment/rules
 mkdir -p .claude/rules .github/instructions
 ```

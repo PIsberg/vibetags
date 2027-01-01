@@ -52,6 +52,7 @@ fails the build for a generated `.yaml` with no declaration, so this is hard to 
 | `QWEN.md` | Qwen | Markdown |
 | `.qwenignore` | Qwen | Glob patterns |
 | `.qwen/commands/refactor.md` | Qwen (`/refactor` command; its own opt-in, not implied by `QWEN.md`) | Markdown command template |
+| `.qwen/rules/*.md` | Qwen Code (granular) | YAML front-matter (`paths:`) + Markdown |
 | `.trae/rules/*.md` | TraeCode, formerly Trae IDE (granular; it can also import `AGENTS.md` and `CLAUDE.md`, see [below](#trae-is-now-traecode-and-can-import-agentsmd-and-claudemd)) | YAML front-matter + Markdown |
 | `.roo/rules/*.md` | Zoo Code (fork of the retired Roo Code; reads the same paths), granular | Markdown |
 | `llms.txt` | The llms.txt standard (a website convention; no tool documents reading it from a repository) | Markdown (concise map/directory) |
@@ -62,15 +63,27 @@ fails the build for a generated `.yaml` with no declaration, so this is hard to 
 | `.windsurf/rules/+vibetags-safety.md` | Devin Desktop, formerly Windsurf (the always-on safety tier, written whenever `.windsurf/rules/` is; see [below](#windsurf-is-now-devin-desktop)) | YAML front-matter (`trigger: always_on`) + Markdown |
 | `.devin/rules/+vibetags-safety.md` | Devin Desktop (the always-on safety tier, written whenever `.devin/rules/` is; see [below](#windsurf-is-now-devin-desktop)) | YAML front-matter (`trigger: always_on`) + Markdown |
 | `.rules` | Zed Editor | Markdown |
-| `.continue/rules/*.md` | Continue (granular) | YAML front-matter + Markdown |
-| `.tabnine/guidelines/*.md` | Tabnine (granular) | Markdown |
-| `.kiro/steering/*.md` | Amazon Kiro (granular) | Markdown |
+| `.continue/rules/*.md` | Continue (granular; **deprecated**, see [below](#deprecated-outputs)) | YAML front-matter + Markdown |
+| `.tabnine/guidelines/*.md` | Tabnine (granular, the IDE agent and the CLI) | Markdown |
+| `TABNINE.md` | Tabnine CLI | Markdown |
+| `.tabnineignore` | Tabnine CLI | Glob patterns |
+| `.kiro/steering/*.md` | Amazon Kiro (granular) | YAML front-matter (`inclusion: fileMatch`) + Markdown |
+| `.kiro/steering/+vibetags-safety.md` | Amazon Kiro (the always-loaded safety tier, written whenever `.kiro/steering/` is; see [below](#safety-files-inside-a-rules-directory)) | YAML front-matter (`inclusion: always`) + Markdown |
+| `.kiroignore` | Amazon Kiro | Glob patterns |
+| `CODEBUDDY.md` | CodeBuddy | Markdown |
+| `.codebuddy/rules/*.md` | CodeBuddy (granular) | YAML front-matter (`alwaysApply: false`, `paths:`) + Markdown |
+| `.qoder/rules/*.md` | Qoder (granular) | YAML front-matter (`trigger: glob`, `glob:`) + Markdown |
+| `.qoder/rules/+vibetags-safety.md` | Qoder (the always-loaded safety tier, written whenever `.qoder/rules/` is; see [below](#safety-files-inside-a-rules-directory)) | YAML front-matter (`trigger: always_on`) + Markdown |
+| `.openhands/skills/*.md` | OpenHands (granular) | YAML front-matter (`paths:`) + Markdown |
+| `.openhands/skills/+vibetags-safety.md` | OpenHands (the always-loaded safety tier, written whenever `.openhands/skills/` is; see [below](#safety-files-inside-a-rules-directory)) | Markdown, no front matter |
 | `.codeiumignore` | Codeium; Devin Desktop still reads it under this legacy name | Glob patterns |
 | `.devinignore` | Devin Desktop | Glob patterns |
 | `GEMINI.md` | Google Gemini (official markdown) | Markdown |
 | `.gemini/rules/*.md` | Google Gemini (granular, per element; Gemini CLI does not load these on its own, so `GEMINI.md`'s index tells the agent to open them, #669) | Markdown |
 | `.grok/rules/*.md` | Grok Build (granular, per element) | Markdown |
-| `.agents/rules/*.md` | Antigravity (granular, per element) | Markdown |
+| `.geminiignore` | Gemini CLI | Glob patterns |
+| `.agents/rules/*.md` | Antigravity (granular, per element) | YAML front-matter (`trigger: glob`) + Markdown |
+| `.agents/rules/+vibetags-safety.md` | Antigravity (the always-loaded safety tier, written whenever `.agents/rules/` is; see [below](#safety-files-inside-a-rules-directory)) | YAML front-matter (`trigger: always_on`) + Markdown |
 | `.aiassistant/rules/*.md` | JetBrains AI Assistant (granular, per element) | Markdown |
 | `.augment/rules/*.md` | Augment Code (granular, per element) | Markdown |
 | `.goosehints` | goose (Agentic AI Foundation, formerly Block) | Markdown |
@@ -79,7 +92,9 @@ fails the build for a generated `.yaml` with no declaration, so this is hard to 
 | `.junie/AGENTS.md` | JetBrains Junie (read first; not the root `AGENTS.md`, see [below](#junie-reads-junieagentsmd-first)) | Markdown |
 | `.junie/guidelines.md` | JetBrains Junie (legacy, still supported, not deprecated) | Markdown |
 | `replit.md` | Replit Agent | Markdown |
-| `.coderabbit.yaml` | CodeRabbit (AI PR reviewer) | YAML (`reviews.path_instructions`) |
+| `.coderabbit.yaml` | CodeRabbit (AI PR reviewer; not written into a `version: 3` file, see [below](#a-yaml-file-the-generated-block-would-break)) | YAML (`reviews.path_instructions`) |
+| `.gitlab/duo/mr-review-instructions.yaml` | GitLab Duo Code Review (AI MR reviewer; not written into a file with an `instructions:` list of its own, see [below](#a-yaml-file-the-generated-block-would-break)) | YAML (`instructions`) |
+| `.cursor/BUGBOT.md` | Cursor Bugbot (AI PR reviewer) | Markdown |
 | `.pr_agent.toml` | PR-Agent (AI PR reviewer, community-owned; formerly Qodo/Codium) | TOML (`extra_instructions`) |
 | `.gemini/styleguide.md` | Gemini Code Assist (AI PR reviewer) | Markdown |
 | `.greptile/rules.md` | Greptile (AI PR reviewer) | Markdown |
@@ -90,7 +105,7 @@ fails the build for a generated `.yaml` with no declaration, so this is hard to 
 | `.gitingestignore` | Gitingest (context packer) | Glob patterns |
 | `.gptignore` | GPT context packer | Glob patterns |
 | `.rooignore` | Zoo Code (fork of the retired Roo Code; reads the same paths) | Glob patterns |
-| `.continueignore` | Continue | Glob patterns |
+| `.continueignore` | Continue (**deprecated**, see [below](#deprecated-outputs)) | Glob patterns |
 | `.augmentignore` | Augment Code | Glob patterns |
 | `.vibetags-locks` | CI tooling (locked-files GitHub Action) | JSON Lines between hash markers |
 | `.vibetags-root-index` | Reactor root, opt-in to the lean indexed aggregate ([MULTI-MODULE.md](MULTI-MODULE.md#lean-indexed-root-aggregate-vibetags-root-index)) | Marker file |
@@ -98,11 +113,11 @@ fails the build for a generated `.yaml` with no declaration, so this is hard to 
 
 #### Granular rules
 
-Cursor, Devin Desktop (formerly Windsurf, in `.devin/rules/` and `.windsurf/rules/`), Continue, Tabnine, Trae, Zoo Code, Amazon Kiro, Claude Code, GitHub Copilot, Google Gemini, Grok Build, Antigravity, JetBrains AI Assistant, Augment Code and Cline all support per-class rule files. When a class or method is annotated, the processor writes one rule file per annotated class (filename derived from the fully-qualified class name), scoped by a glob for the source file the class is declared in: `**/Ledger.java` for `Ledger` and for a nested `Ledger.Entry` alike, `**/Ledger.java` too for a second top-level type declared in `Ledger.java`, and the `.kt` or `.groovy` file for Kotlin and Groovy code ([JVM-LANGUAGES.md](JVM-LANGUAGES.md#which-file-a-rules-glob-names), #939). Orphaned granular files — for classes that have had annotations removed — are cleaned up **after** new files are written to prevent delete-then-recreate cycles.
+Cursor, Devin Desktop (formerly Windsurf, in `.devin/rules/` and `.windsurf/rules/`), Continue, Tabnine, Trae, Zoo Code, Amazon Kiro, Claude Code, GitHub Copilot, Google Gemini, Grok Build, Antigravity, JetBrains AI Assistant, Augment Code, Cline, Qwen Code, CodeBuddy, Qoder and OpenHands all support per-class rule files. When a class or method is annotated, the processor writes one rule file per annotated class (filename derived from the fully-qualified class name), scoped by a glob for the source file the class is declared in: `**/Ledger.java` for `Ledger` and for a nested `Ledger.Entry` alike, `**/Ledger.java` too for a second top-level type declared in `Ledger.java`, and the `.kt` or `.groovy` file for Kotlin and Groovy code ([JVM-LANGUAGES.md](JVM-LANGUAGES.md#which-file-a-rules-glob-names), #939). Orphaned granular files — for classes that have had annotations removed — are cleaned up **after** new files are written to prevent delete-then-recreate cycles.
 
-Claude Code's granular rules (`.claude/rules/*.md`) and Cline's (`.clinerules/*.md`) scope with a `paths:` front-matter glob list rather than Cursor's `globs:`/`alwaysApply:` pair. Devin Desktop's (`.devin/rules/*.md` and `.windsurf/rules/*.md`) open with `trigger: glob` and a `globs:` pattern instead; see [Windsurf is now Devin Desktop](#windsurf-is-now-devin-desktop). GitHub Copilot's granular files (`.github/instructions/*.instructions.md`) use a single `applyTo:` glob string and, unlike every other granular platform, a two-part `.instructions.md` extension.
+Claude Code's granular rules (`.claude/rules/*.md`), Cline's (`.clinerules/*.md`), Qwen Code's (`.qwen/rules/*.md`) and OpenHands' (`.openhands/skills/*.md`) scope with a `paths:` front-matter glob list rather than Cursor's `globs:`/`alwaysApply:` pair; CodeBuddy's (`.codebuddy/rules/*.md`) need `alwaysApply: false` beside it. Antigravity, Kiro and Qoder each have a header of their own, and a file without the right one is discarded or always loaded: see [Rule files that need the right front matter](#rule-files-that-need-the-right-front-matter). Devin Desktop's (`.devin/rules/*.md` and `.windsurf/rules/*.md`) open with `trigger: glob` and a `globs:` pattern instead; see [Windsurf is now Devin Desktop](#windsurf-is-now-devin-desktop). GitHub Copilot's granular files (`.github/instructions/*.instructions.md`) use a single `applyTo:` glob string and, unlike every other granular platform, a two-part `.instructions.md` extension.
 
-**Dual opt-in de-duplicates.** Five platforms have both an aggregate file and a granular directory: `CLAUDE.md` ↔ `.claude/rules/`, `.cursorrules` ↔ `.cursor/rules/`, `.windsurfrules` ↔ `.windsurf/rules/`, `.github/copilot-instructions.md` ↔ `.github/instructions/`, `GEMINI.md` ↔ `.gemini/rules/`. If you opt into **both** for one platform, the aggregate no longer repeats every element's guardrails: it keeps the always-loaded safety guardrails inline (`@AILocked`, `@AICore`, `@AIPrivacy`, `@AIIgnore`, `@AIAudit`, `@AISecure`) and adds a **scoped-rules index** naming each element whose scoped file says more than the safety guardrails already inline, one line per package so a package name is written once rather than once per element (#839), with the file-naming convention stated once in the index note instead of a path repeated on every entry — while the full per-element detail lives in the scoped files. An element that `.vibetags-roles` groups onto a shared role file keeps an explicit path, because its name no longer follows the convention; the path is written once per package and role file, not once per element (#931). A reactor root's Markdown aggregate states the index heading and note once, after the module blocks (#930). Opting into only the aggregate keeps the complete inline output as before. Gemini is the exception to what the index note says: the other four notes say the scoped files load when the matching source file is opened, and Gemini CLI never loads `.gemini/rules/` at all. Its [context docs](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md) load `GEMINI.md` files only, from the global and workspace hierarchy and, just in time, from a directory a tool accesses, and `google-gemini/gemini-cli` has no reference to `.gemini/rules` (checked 2026-09-13). So `GEMINI.md`'s note tells the agent to open the element's file with the [`read_file`](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/file-system.md) tool before modifying it (#669). Pointing `GEMINI.md` at the files with `@file` imports would not load them on demand: the [import processor](https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/memport.md) expands every import when `GEMINI.md` loads, which would put all the detail back into always-loaded context. (`CLAUDE.local.md` follows `CLAUDE.md`; the other fourteen granular platforms have no aggregate counterpart, so nothing is de-duplicated for them. Cline is among them: it reads its rules from the `.clinerules/` directory alone. Devin Desktop is the other way round: `.devin/rules/` belongs to the tool that reads `.windsurfrules`, but only `.windsurf/rules/` collapses that file; see [Windsurf is now Devin Desktop](#windsurf-is-now-devin-desktop). The directory gets the safety buckets another way, in one always-loaded file inside it; see [Cline's `.clinerules/` directory](#clines-clinerules-directory).)
+**Dual opt-in de-duplicates.** Seven platforms have both an aggregate file and a granular directory: `CLAUDE.md` ↔ `.claude/rules/`, `.cursorrules` ↔ `.cursor/rules/`, `.windsurfrules` ↔ `.windsurf/rules/`, `.github/copilot-instructions.md` ↔ `.github/instructions/`, `GEMINI.md` ↔ `.gemini/rules/`, `QWEN.md` ↔ `.qwen/rules/`, `CODEBUDDY.md` ↔ `.codebuddy/rules/`. If you opt into **both** for one platform, the aggregate no longer repeats every element's guardrails: it keeps the always-loaded safety guardrails inline (`@AILocked`, `@AICore`, `@AIPrivacy`, `@AIIgnore`, `@AIAudit`, `@AISecure`) and adds a **scoped-rules index** naming each element whose scoped file says more than the safety guardrails already inline, one line per package so a package name is written once rather than once per element (#839), with the file-naming convention stated once in the index note instead of a path repeated on every entry — while the full per-element detail lives in the scoped files. An element that `.vibetags-roles` groups onto a shared role file keeps an explicit path, because its name no longer follows the convention; the path is written once per package and role file, not once per element (#931). A reactor root's Markdown aggregate states the index heading and note once, after the module blocks (#930). Opting into only the aggregate keeps the complete inline output as before. Gemini is the exception to what the index note says: the other notes say the scoped files load when the matching source file is opened, and Gemini CLI never loads `.gemini/rules/` at all. Its [context docs](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md) load `GEMINI.md` files only, from the global and workspace hierarchy and, just in time, from a directory a tool accesses, and `google-gemini/gemini-cli` has no reference to `.gemini/rules` (checked 2026-09-13). So `GEMINI.md`'s note tells the agent to open the element's file with the [`read_file`](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/file-system.md) tool before modifying it (#669). Pointing `GEMINI.md` at the files with `@file` imports would not load them on demand: the [import processor](https://github.com/google-gemini/gemini-cli/blob/main/docs/reference/memport.md) expands every import when `GEMINI.md` loads, which would put all the detail back into always-loaded context. (`CLAUDE.local.md` follows `CLAUDE.md`; the other granular platforms have no aggregate counterpart, so nothing is de-duplicated for them. Cline is among them: it reads its rules from the `.clinerules/` directory alone. Devin Desktop is the other way round: `.devin/rules/` belongs to the tool that reads `.windsurfrules`, but only `.windsurf/rules/` collapses that file; see [Windsurf is now Devin Desktop](#windsurf-is-now-devin-desktop). The directory gets the safety buckets another way, in one always-loaded file inside it, and so do Antigravity's, Kiro's, Qoder's and OpenHands'; see [Safety files inside a rules directory](#safety-files-inside-a-rules-directory).)
 
 **Per-module (nested) output.** In a multi-module reactor build, opt into a file (or granular directory) *inside a module's own directory* — e.g. `touch module-a/CLAUDE.md` — and VibeTags writes that module's own guardrails there, scoped to that module's annotations. This is the context-optimal layout for tools that auto-load nested config (Claude Code nested `CLAUDE.md`, Cursor nested rules). It is additive: the reactor-**root** file still merges every module (unchanged), and a module that doesn't opt in gets no file. The scoped-rules index composes here too — a module that opts into both its aggregate and its granular dir gets an indexed module aggregate.
 
@@ -130,17 +145,21 @@ documents a list whose entries are matched whole, the glob is kept as written. C
 | GitHub Copilot | `applyTo: "..."` | "You can specify multiple patterns by separating them with commas", `applyTo: "**/*.ts,**/*.tsx"` ([docs.github.com](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions)). VS Code's reader skips commas inside braces; the GitHub.com reader is not public | yes |
 | Cursor | `globs: a,b` | `docs/**/*.md, docs/**/*.mdx` matches ".md and .mdx files under docs/ (comma-separated)" ([cursor.com/docs/rules](https://cursor.com/docs/rules)) | yes |
 | Trae | `globs: a,b` | several patterns "中间用 `,` 分隔" (separated by `,`), synced to the `globs` field ([docs.trae.cn](https://docs.trae.cn/ide/rules)) | yes |
-| Devin Desktop, Windsurf | `globs: a,b` | no multi-glob example in the docs; the vendor sample writes `globs: *.js, src/*.js` | yes (#685) |
+| Devin Desktop, Windsurf | `globs: "a,b"` | no multi-glob example in the docs; the vendor sample writes `globs: *.js, src/*.js` | yes (#685) |
+| Antigravity | `globs: "a,b"` | `globs: "*.ts, *.tsx"` ([antigravity.google](https://antigravity.google/docs/rules), 2027-01-01) | yes |
+| Qoder | `glob: a,b` | the CLI docs show a YAML list; Qoder Desktop writes a comma-separated string, and the CLI docs say files from Desktop "can continue to use their original trigger configurations" ([docs.qoder.com](https://docs.qoder.com/cli/memory.md), 2027-01-01) | yes |
+| Kiro | `fileMatchPattern: [...]` | "You can also specify multiple patterns using an array" ([kiro.dev](https://kiro.dev/docs/steering/), 2027-01-01) | no |
+| Qwen Code, CodeBuddy, OpenHands | `paths: [...]` | a YAML list of glob patterns in all three ([Qwen Code](https://github.com/QwenLM/qwen-code/blob/main/docs/users/features/rules.md), [CodeBuddy](https://www.codebuddy.ai/docs/cli/memory), [OpenHands](https://docs.openhands.dev/overview/skills/path.md), 2027-01-01) | no |
 | Claude Code | `paths: [...]` | a YAML list, with "brace expansion to match multiple extensions in one pattern" ([code.claude.com](https://code.claude.com/docs/en/memory)) | no |
 | Cline | `paths: [...]` | "`paths` is the supported conditional. It takes an array of glob patterns", with `packages/{web,api}/**` in the docs ([docs.cline.bot](https://docs.cline.bot/features/cline-rules/conditional-rules)) | no |
 | Continue | `globs: [...]` | "either a single pattern (e.g., `"**/*.{ts,tsx}"`) or an array of patterns" ([docs.continue.dev](https://docs.continue.dev/customize/deep-dives/rules)) | no |
 
-Kiro, Augment, JetBrains AI Assistant, Grok, Gemini, Antigravity, Tabnine and Roo Code get no glob
-in their front matter, so nothing is joined. Cursor and Trae
+Augment, JetBrains AI Assistant, Grok, Gemini, Tabnine and Roo Code get no front matter, so nothing
+is joined. Cursor and Trae
 read the value as a string, not a YAML list, which is why their headers are bare rather than
 bracketed; see [Cursor and Trae read `globs:` as a comma-separated string](#cursor-and-trae-read-globs-as-a-comma-separated-string) (#699).
 
-**A per-file length cap.** Devin Desktop and Antigravity document a cap on a single rule
+**A per-file length cap.** Devin Desktop, Antigravity and Qoder document a cap on a single rule
 file, and VibeTags warns when a file it generated in one of their directories passes it
 (`validation.rule-file-over-limit` in `vibetags.log`). Devin Desktop gives `.devin/rules/` and
 `.windsurf/rules/` "Limited to 12,000 characters per file" (#695; see
@@ -150,9 +169,15 @@ each." (#701). [That page](https://antigravity.google/docs/rules) now says "Anti
 any single rule file that exceeds 24,000 bytes", counted after its `@` includes are expanded
 (re-checked 2026-09-25), so VibeTags measures an `.agents/rules/` file in UTF-8 bytes against 24,000
 and a Devin Desktop file in characters against 12,000 (#850). The
-Devin Desktop page does not say whether a longer file is cut or dropped. Antigravity has no
-always-on safety file, so its warning suggests splitting the
-role in `.vibetags-roles` or shortening the annotation text, never `.windsurfrules`. No other granular
+Devin Desktop page does not say whether a longer file is cut or dropped. Qoder's [CLI
+memory page](https://docs.qoder.com/cli/memory.md) gives rules it loads by itself "a limit of 8 KiB per
+file and 16 KiB combined" (read 2027-01-01) and leaves the agent a hint to open what was cut, so
+a `.qoder/rules/` file is measured in UTF-8 bytes against 8,192; the combined limit depends on which
+rules a session loads and is not checked. The warning suggests splitting the role in
+`.vibetags-roles` or shortening the annotation text, and for a directory's `+vibetags-safety.md` it
+names the other file that can carry the safety tier: `.windsurfrules`, `GEMINI.md` for Antigravity,
+a marker pair in `AGENTS.md` for Qoder. Cursor Bugbot truncates a `.cursor/BUGBOT.md` at 30,000
+characters; that file is an aggregate, not a rule file, and is not measured. No other granular
 directory's vendor documents a per-file cap (checked 2026-09-14): Grok Build says "Files are loaded
 in full, with no size cap" ([docs.x.ai](https://docs.x.ai/build/features/project-rules)); Claude
 Code's 4 MiB limit is stated for `CLAUDE.md`, not for `.claude/rules/`
@@ -164,7 +189,8 @@ Augment's "Workspace Guidelines + Rules are limited to a maximum of 49,512 chara
 cap, which no single file VibeTags writes decides, so it is not measured
 ([docs.augmentcode.com](https://docs.augmentcode.com/setup-augment/guidelines)); Cursor ("Keep rules
 under 500 lines") and Tabnine (a `guidelines.md` of "500 lines or less") give guidance, not a cap;
-Roo Code, Trae, Continue, Kiro, Gemini, JetBrains AI Assistant and Cline name none.
+Roo Code, Trae, Continue, Kiro, Gemini, JetBrains AI Assistant and Cline name none, and nor do Qwen
+Code, CodeBuddy and OpenHands (2027-01-01).
 
 **Cross-module mirroring (`.vibetags-mirror`).** A module that exercises another module's annotated code — a reactor's centralised test module is the canonical case — receives that module's granular rules by carrying a `.vibetags-mirror` file next to its own granular directory. Mirrored files are written as `mirrored-<sourceModuleId>-<stem>.<ext>` with the target's globs appended to the frontmatter; the target needs no annotations of its own. Details and format: `docs/MULTI-MODULE.md`.
 
@@ -303,8 +329,8 @@ an ordinary file-presence opt-in: regenerated when it exists, never created.
 
 These are still written, and an existing project's output does not change, but they stop being
 written in the next major version, tracked in
-[#1084](https://github.com/PIsberg/vibetags/issues/1084). Each names a file no tool documents
-reading. They are not simply removed: removing a service stops an opted-in consumer's file
+[#1084](https://github.com/PIsberg/vibetags/issues/1084). Each names a file no maintained tool
+documents reading. They are not simply removed: removing a service stops an opted-in consumer's file
 regenerating, and that file then sits in the repository looking current while it drifts from the
 annotations. So a build that has one opted in gets one compiler warning per compilation naming the
 file and its replacement (including a rebuild the early exit skips, #859), `vibetags.log` records a
@@ -317,6 +343,7 @@ across, then delete the deprecated file.
 
 | Output | Replacement | Evidence |
 |---|---|---|
+| `.continue/rules/`, `.continueignore` | `.cursor/rules/` and `.cursorignore` if you moved to Cursor, or the files of the tool you use now. | **Product ended.** [continue.dev](https://www.continue.dev/) says only "Continue has been acquired by Cursor" and its documentation pages return 404 (2027-01-01). The [repository](https://github.com/continuedev/continue) is "no longer actively maintained and is read-only for all users" after a final 2.0.0 release. An installed 2.0.0 still reads both paths, which is why they are still written. |
 | `llms-full.txt` | `llms.txt`, which VibeTags also writes and the standard names, or an instruction file your tool reads (#1071). | **Never documented as a repository input.** [llmstxt.org](https://llmstxt.org/) (fetched 2026-11-14, `/` and `/index.md`) never uses the name `llms-full.txt`: it names `llms.txt` and links one project's "full version". This table used to attribute the file to Windsurf Cascade, but the Devin Desktop (formerly Windsurf) context-awareness page, `docs.devin.ai/desktop/context-awareness/overview` (2026-11-15), names `llms.txt` only as its own docs-site index and no repository file Cascade reads on its own. Every other hit for a repository-root `llms-full.txt` was a docs site publishing `/llms-full.txt` (Mintlify and others) or a guide telling users to point a tool at the file by hand. | [llms.txt standard](https://llmstxt.org/), [Devin Desktop context awareness](https://docs.devin.ai/desktop/context-awareness/overview) |
 
 ### Outputs removed in 1.4
@@ -531,6 +558,100 @@ without frontmatter are always active."
 - In a reactor with `.clinerules/` at the root, every module's safety tier is merged into the one
   file under per-module markers, the same merge `.cursorrules` gets.
 
+Antigravity, Kiro, Qoder and OpenHands get the same file for the same reason; the next section has
+what differs.
+
+### Safety files inside a rules directory
+
+Seven rule directories hold a `+vibetags-safety.md` that the tool loads on every request, written
+whenever the directory is opted in and never an opt-in of its own. Without it, a project on the
+directory alone has the six safety buckets only in files that load once a matching source file is
+open. Devin Desktop's two are described under [Windsurf is now Devin Desktop](#windsurf-is-now-devin-desktop)
+and Cline's above; the other four are:
+
+| File | What makes it always load | Points at, when opted in |
+|---|---|---|
+| `.agents/rules/+vibetags-safety.md` | `trigger: always_on` ([Antigravity](https://antigravity.google/docs/rules)) | `GEMINI.md`, then `AGENTS.md` |
+| `.kiro/steering/+vibetags-safety.md` | `inclusion: always` ([Kiro](https://kiro.dev/docs/steering/)) | `AGENTS.md` |
+| `.qoder/rules/+vibetags-safety.md` | `trigger: always_on` ([Qoder](https://docs.qoder.com/cli/memory.md)) | `AGENTS.md` |
+| `.openhands/skills/+vibetags-safety.md` | No front matter: a skill file with neither `paths:` nor `triggers:` is always active ([OpenHands](https://docs.openhands.dev/overview/skills/repo.md), and `skill.py` in its SDK) | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, then `.cursorrules` |
+
+The last column is the file the same tool also loads every time. When VibeTags writes that one too,
+the safety file shrinks to a sentence naming it, so the tier is not in the prompt twice.
+`AGENTS.md` counts only when VibeTags manages it, which beside another AI file takes a marker pair
+in it (invariant 4). Read at the vendors on 2027-01-01; none of the four tools was run.
+
+### Rule files that need the right front matter
+
+Checked at the vendors on 2027-01-01, and not by running the tools. VibeTags wrote Antigravity's and
+Kiro's rule files with no front matter until then. The next build rewrites the header of every rule
+file it owns and keeps the text outside the markers.
+
+- **Antigravity discards a rule file without it.** The
+  [rules page](https://antigravity.google/docs/rules): "If a file in `.agents/rules/*.md` omits
+  frontmatter or uses an unrecognized `trigger` value (...), Antigravity silently discards the rule". So
+  nothing VibeTags wrote there reached the agent. Each file now opens with `trigger: glob`, a quoted
+  comma-separated `globs:`, the form of that page's example, and a `description:`, which the page
+  says stays in context when the always-on rules pass their 20,000-token budget.
+- **Kiro loads a steering file without it on every request.** The
+  [steering page](https://kiro.dev/docs/steering/) makes `inclusion: always` the default, so every
+  element's rules were in every prompt. Each file now opens with `inclusion: fileMatch` and a
+  `fileMatchPattern:` list. Kiro CLI's V1 and V2 engines do not load `fileMatch` files by
+  themselves, V3 and the IDE do. On the older engines only `+vibetags-safety.md` is loaded.
+- **Devin Desktop's `globs:` is quoted.** A bare value that starts with `*` is an alias to a YAML
+  parser, and a strict one rejects the block. The Devin docs now quote their own example.
+- **CodeBuddy needs `alwaysApply: false`.** It defaults to true, and then `paths:` is ignored and
+  the rule loads every time ([memory page](https://www.codebuddy.ai/docs/cli/memory)).
+- **Qoder uses `glob:`, singular, beside `trigger: glob`.** With the key missing, "the rule body will
+  not be automatically injected into the context" ([CLI memory page](https://docs.qoder.com/cli/memory.md)).
+  The value is a bare comma-separated string, which is what Qoder Desktop writes; the same page shows a
+  YAML list and says Desktop's files keep working.
+- **Qwen Code and OpenHands take `paths:`**, as Claude Code does
+  ([Qwen Code](https://github.com/QwenLM/qwen-code/blob/main/docs/users/features/rules.md),
+  [OpenHands](https://docs.openhands.dev/overview/skills/path.md)). Qwen Code loads `.qwen/rules/`
+  only in a workspace the user has trusted.
+
+### Outputs added by the 2027-01 audit
+
+Each path was read in the vendor's own documentation or source on 2027-01-01. No tool was run.
+
+| Output | What the vendor says |
+|---|---|
+| `.qwen/rules/` | "Rules live in `.qwen/rules/`", with `paths:` for rules that load with a matching file ([Qwen Code](https://github.com/QwenLM/qwen-code/blob/main/docs/users/features/rules.md)). `QWEN.md` collapses to an index beside it. |
+| `CODEBUDDY.md`, `.codebuddy/rules/` | Both loaded at startup, the rules with `paths:` on a match ([CodeBuddy](https://www.codebuddy.ai/docs/cli/memory)). `CODEBUDDY.md` is read in place of `AGENTS.md`, and collapses to an index beside the directory. |
+| `.qoder/rules/` | File-scoped rules load after a matching file is read ([Qoder](https://docs.qoder.com/cli/memory.md)). Qoder reads `AGENTS.md` and not `CLAUDE.md`. |
+| `.openhands/skills/` | A Markdown file with `paths:` loads when a matching file is touched ([OpenHands](https://docs.openhands.dev/overview/skills/path.md)). The docs prefer `.agents/skills/` and the SDK source calls this directory the legacy one, which it still loads. VibeTags uses it because many projects already have an `.agents/skills/` for other tools, and its presence would opt all of them in. |
+| `TABNINE.md`, `.tabnineignore` | "Add project context with a `TABNINE.md` file in your project root"; the CLI's file tools respect `.tabnineignore` ([Tabnine](https://docs.tabnine.com/main/llms-full.txt)). `.tabnine/guidelines/` is unchanged and read by the IDE agent too. |
+| `.kiroignore` | `.gitignore` syntax, files Kiro does not read ([Kiro](https://kiro.dev/docs/kiroignore/)). The IDE reads it once it is listed in its `kiroAgent.agentIgnoreFiles` setting. |
+| `.geminiignore` | Gemini CLI's own exclusion file, `.gitignore` syntax; `.aiexclude` is Gemini Code Assist's ([Gemini CLI](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-ignore.md)). |
+| `.cursor/BUGBOT.md` | Bugbot, Cursor's PR reviewer, includes it in every review and does not read `.cursor/rules/` ([Bugbot](https://cursor.com/docs/bugbot.md)). Truncated at 30,000 characters. |
+| `.gitlab/duo/mr-review-instructions.yaml` | The file GitLab Duo Code Review takes instructions from, Premium and Ultimate only ([GitLab](https://docs.gitlab.com/user/duo_agent_platform/customize/review_instructions/)). `fileFilters` lists one glob per language, because `{java,kt}` unions work only from GitLab 19.1. |
+
+Two products changed underneath paths that did not. Cursor's documentation is now served as Grok
+Build's "Agents Window" and still names every `.cursor` path VibeTags writes. Gemini CLI has been
+for organizations with a Gemini Code Assist Standard or Enterprise licence, or paid API keys, since
+2026-06-18, and individuals were moved to Antigravity CLI, which also reads `GEMINI.md`.
+
+### A YAML file the generated block would break
+
+VibeTags appends its block to whatever an opted-in file holds. In two YAML files that can cost you
+your own configuration, so the block stays out and every build says why (`platform.skip` in
+`vibetags.log`, and a note from `vibetags doctor`):
+
+- **`.coderabbit.yaml` with `version: 3`.** The block is version 2 `reviews.path_instructions`. CodeRabbit's
+  [V3 schema](https://docs.coderabbit.ai/getting-started/yaml-configuration.md) "treats unknown keys
+  as errors", and a file in error is dropped for the review (read 2027-01-01). A file with no `version:`, or with
+  `version: 2`, is written as before. CodeRabbit reads `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and
+  `.cursorrules` without configuration
+  ([code guidelines](https://docs.coderabbit.ai/knowledge-base/code-guidelines.md)), so the guardrails in
+  those still arrive. If an earlier build left a block in the file, delete it: VibeTags will not
+  rewrite the file to do so, and `doctor` reports it as a problem.
+- **`.gitlab/duo/mr-review-instructions.yaml` with an `instructions:` list of its own.** The block
+  opens with the same key, and a document has one of each.
+
+Nothing else about the project changes: the other outputs are generated, and removing the cause is
+enough for the next build to write the block.
+
 **Cline converts the file for you, and nothing is lost when it does.** Creating a workspace rule from
 Cline's UI while a `.clinerules` file exists turns the file into a directory and moves its content
 into `.clinerules/default-rules.md`. The next build sees a directory, writes the directory form, and
@@ -598,7 +719,8 @@ docs document for it (#683):
 - **The front matter is the documented glob trigger, in both rule directories.** Memories & Rules:
   "Each workspace rule declares an activation mode in its frontmatter via the `trigger` field", and
   a `glob` rule "is applied when Cascade reads or edits a file matching the `globs` pattern". Its
-  example rule opens with `trigger: glob` and `globs: **/*.test.ts`. The Devin CLI
+  example rule opens with `trigger: glob` and `globs: "**/*.test.ts"`, quoted since the page was first
+  read in 2026-09. The Devin CLI
   [rules page](https://docs.devin.ai/cli/extensibility/rules) lists the Windsurf trigger values as
   `always_on`, `manual`, `model_decision`, `agent` and `glob`, and says `.devin/rules/` files "use
   the same frontmatter as `.windsurf/rules/*.md`"; the `description`/`globs`/`alwaysApply` table on
@@ -700,14 +822,11 @@ Code keys did, because a key is what `vibetags init --platforms` takes. The new 
 
 ### Three ignore files added, and three checked and refused
 
-`@AIIgnore` already drove fifteen exclusion files. Three more were added because each is the only
+Three exclusion files for `@AIIgnore` were added together because each is the only
 exclusion mechanism its tool has, and VibeTags already writes that tool's rules directory:
 [`.rooignore`](https://docs.zoocode.dev/features/rooignore) (Zoo Code, the fork of the retired Roo Code: prevents reading and
 writing, the closest match to what `@AIIgnore` means),
-[`.continueignore`](https://docs.continue.dev/reference/deprecated-codebase) (documented now only on
-the page for Continue's deprecated `@Codebase` provider, with no deprecation of the file itself, and
-still read by `core/indexing/continueignore.ts` in Continue's source on 2026-09-25, so it is not
-deprecated, #852) and
+`.continueignore` (Continue's, [deprecated](#deprecated-outputs) since the product ended) and
 [`.augmentignore`](https://docs.augmentcode.com/setup-augment/workspace-indexing) (both exclude
 from indexing, which is the whole of what those tools offer).
 

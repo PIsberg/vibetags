@@ -6,17 +6,17 @@ Part of the [architecture deep dive](../ARCHITECTURE.md), which indexes every pa
 
 ### Qwen
 
-**Files:** `QWEN.md` + `.qwen/commands/refactor.md` + `.qwenignore`
+**Files:** `QWEN.md` + `.qwen/rules/` + `.qwen/commands/refactor.md` + `.qwenignore`
 
-**Behavior:** Qwen reads `QWEN.md` as comprehensive project context, including locked files, contextual rules, security audit requirements, and ignored elements. `.qwen/settings.json` is Qwen Code's own settings file and is deliberately not written (#650). `.qwen/commands/refactor.md` is its own opt-in, regenerated only when it exists (#655).
+**Behavior:** Qwen reads `QWEN.md` as comprehensive project context, including locked files, contextual rules, security audit requirements, and ignored elements. `.qwen/settings.json` is Qwen Code's own settings file and is deliberately not written (#650). `.qwen/commands/refactor.md` is its own opt-in, regenerated only when it exists (#655). `.qwen/rules/*.md` are scoped by `paths:` and load with the file they match; `QWEN.md` collapses to an index beside them.
 
 Sample `QWEN.md` output and the `.qwen/commands/refactor.md` / `.qwenignore` roles are documented in one place: [USAGE.md § Qwen Configuration](../../USAGE.md#-qwen-configuration).
 
 ### Cursor
 
-**Files:** `.cursorrules` + `.cursorignore`
+**Files:** `.cursorrules` + `.cursorignore` + `.cursor/BUGBOT.md`
 
-**Behavior:** Cursor reads `.cursorrules` for core instructions and respects the `.cursorignore` glob patterns for excluding entire files from its context window.
+**Behavior:** Cursor reads `.cursorrules` for core instructions and respects the `.cursorignore` glob patterns for excluding entire files from its context window. Bugbot, its PR reviewer, reads `.cursor/BUGBOT.md` and not `.cursor/rules/`.
 
 ### Claude
 
@@ -26,9 +26,9 @@ Sample `QWEN.md` output and the `.qwen/commands/refactor.md` / `.qwenignore` rol
 
 ### Gemini
 
-**Files:** `.aiexclude` + `GEMINI.md`
+**Files:** `.aiexclude` + `.geminiignore` + `GEMINI.md`
 
-**Behavior:** `.aiexclude` is a binary blocklist (hard guardrail). `GEMINI.md` provides detailed persona and audit guidance. (`gemini_instructions.md` did the same until 1.4 removed it, #645.)
+**Behavior:** `.aiexclude` is a binary blocklist (hard guardrail) for Gemini Code Assist, and `.geminiignore` the same for Gemini CLI. `GEMINI.md` provides detailed persona and audit guidance. (`gemini_instructions.md` did the same until 1.4 removed it, #645.)
 
 ### Codex CLI
 
@@ -42,10 +42,10 @@ Sample `QWEN.md` output and the `.qwen/commands/refactor.md` / `.qwenignore` rol
 
 **Behavior:** Copilot uses the instructions file to guide its completions. Copilot's documented exclusion is the Content exclusion setting, which no file controls.
 
-### Windsurf Cascade & LLM Agents (llms.txt Standard)
+### llms.txt Standard
 
 **Files:** `llms.txt` + `llms-full.txt`
 
-**Standard:** [llms.txt](https://llmstxt.org/) — a Markdown-based format analogous to `robots.txt` but for content rather than crawling rules. Instead of parsing HTML, LLM agents read a clean Markdown file that tells them what the project contains and where to look. `llms.txt` is the **map** (concise directory); `llms-full.txt` is the **book** (fully expanded reference).
+**Standard:** [llms.txt](https://llmstxt.org/) — a Markdown-based format analogous to `robots.txt` but for content rather than crawling rules. Instead of parsing HTML, LLM agents read a clean Markdown file that tells them what the project contains and where to look. `llms.txt` is the **map** (concise directory); `llms-full.txt` is the **book** (fully expanded reference, deprecated, #1071). No coding tool documents loading either from a repository on its own.
 
-The format hierarchy, a sample `llms.txt` output, opt-in commands, and the `vibetags.project` naming option are documented in one place: [USAGE.md § llms.txt Standard](../../USAGE.md#-llmstxt-standard-windsurf-cascade--llm-agents).
+The format hierarchy, a sample `llms.txt` output, opt-in commands, and the `vibetags.project` naming option are documented in one place: [USAGE.md § llms.txt Standard](../../USAGE.md#-llmstxt-standard).

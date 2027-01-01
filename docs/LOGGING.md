@@ -31,9 +31,13 @@ Write events, not positions:
   deprecated output opted in writes once per file (`replacement=none` where nothing replaces it;
   #1071), and `RuleFileLengthWarnerTest` pins `validation.rule-file-over-limit file= chars= limit=`, the WARN for
   a generated `.devin/rules/` or `.windsurf/rules/` file over Devin Desktop's per-file character cap,
-  and `validation.rule-file-over-limit file= bytes= limit=` for an `.agents/rules/` file over
-  Antigravity's byte cap (#850: the key names the unit, so a byte count is never logged as chars), with
+  and `validation.rule-file-over-limit file= bytes= limit=` for an `.agents/rules/` or `.qoder/rules/`
+  file over Antigravity's or Qoder's byte cap (#850: the key names the unit, so a byte count is never
+  logged as chars), with
   `validation.skip check=rule-file-length reason=no-markers` for a rule file VibeTags did not write,
+  `HandAuthoredYamlKeyWarnerTest` pins `platform.skip key= file= reason= blockOnDisk=`, the WARN for an
+  opted-in YAML file whose block is withheld (`coderabbit-v3`, `hand-authored-instructions`;
+  `blockOnDisk=true` when an earlier build's block is still in the file),
   and `TestingRoutingLogContractTest` pins the `TESTING.md` routing decision:
   `testing.route sourceSet= routed= moved= kept=` (INFO, a routed test round: files routed,
   references moved to `TESTING.md`, safety references kept),

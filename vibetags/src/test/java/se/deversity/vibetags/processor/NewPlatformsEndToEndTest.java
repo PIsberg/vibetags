@@ -197,7 +197,7 @@ class NewPlatformsEndToEndTest {
 
         // Windsurf's documented schema is trigger: plus globs: for a glob rule (#683), not Cursor's
         // description/globs/alwaysApply header.
-        assertTrue(content.startsWith("---\ntrigger: glob\nglobs: **/PaymentProcessor.java\n---\n"),
+        assertTrue(content.startsWith("---\ntrigger: glob\nglobs: \"**/PaymentProcessor.java\"\n---\n"),
             "Should open with the glob-trigger front matter:\n" + content);
         assertFalse(content.contains("alwaysApply"), "Should not carry Cursor's alwaysApply key");
     }

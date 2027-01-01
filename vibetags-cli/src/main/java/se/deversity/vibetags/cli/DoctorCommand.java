@@ -2,7 +2,9 @@ package se.deversity.vibetags.cli;
 
 import se.deversity.vibetags.processor.internal.MarkerLines;
 import se.deversity.vibetags.processor.internal.GuardrailFileWriter;
+import se.deversity.vibetags.processor.internal.PathStrings;
 import se.deversity.vibetags.processor.internal.ServiceRegistry;
+import se.deversity.vibetags.processor.internal.validation.YamlOptInRule;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -84,6 +86,7 @@ final class DoctorCommand {
     private Set<String> checkActivePlatforms() {
         Map<String, Path> serviceFiles = ServiceRegistry.buildServiceFileMap(dir);
         Set<String> active = new TreeSet<>(ServiceRegistry.resolveActiveServices(serviceFiles));
+        explainBlockedYaml(serviceFiles);
         if (active.isEmpty()) {
             out.println("active platforms: none");
             problems.add("no opt-in files present — run `vibetags init --platforms <key,...>` "
@@ -102,6 +105,27 @@ final class DoctorCommand {
                 + "to have VibeTags manage it");
         }
         return active;
+    }
+
+    /**
+     * Names each YAML file that is present and deliberately not written, for the same reason the
+     * processor warns about it: presence is the opt-in, so silence would read as a broken install.
+     * A note, unless an earlier build's block is still in the file, which is what breaks it.
+     */
+    private void explainBlockedYaml(Map<String, Path> serviceFiles) {
+        serviceFiles.forEach((key, path) -> {
+            YamlOptInRule.Reason reason = ServiceRegistry.blockedBy(key, path);
+            if (reason == null) {
+                return;
+            }
+            boolean hasBlock = tryRead(path).map(YamlOptInRule::carriesBlock).orElse(false);
+            String message = YamlOptInRule.message(reason, PathStrings.relative(dir, path), hasBlock);
+            if (hasBlock) {
+                problems.add(message);
+            } else {
+                out.println("note: " + message);
+            }
+        });
     }
 
     /**

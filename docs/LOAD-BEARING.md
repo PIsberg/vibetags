@@ -84,11 +84,11 @@ Every supported AI platform (Cursor, Claude, Gemini, Codex, Copilot, Windsurf, g
 
 ### Aggregate ↔ granular de-duplication (scoped-rules index)
 
-Five platforms have both an always-loaded aggregate file and a glob-scoped granular directory: `CLAUDE.md`↔`.claude/rules/`, `.cursorrules`↔`.cursor/rules/`, `.windsurfrules`↔`.windsurf/rules/`, `.github/copilot-instructions.md`↔`.github/instructions/`, `GEMINI.md`↔`.gemini/rules/`. When **both** are opted in, the aggregate renderer collapses to a **scoped-rules index**: only the always-loaded safety buckets stay inline (`@AILocked`, `@AICore`, `@AIPrivacy`, `@AIIgnore`, `@AIAudit`, `@AISecure`), plus an index naming each element once, grouped one line per package so the package is not repeated per element (`<elements in="a.b">C, D</elements>` is `a.b.C` and `a.b.D`, #839; `GranularIndexSection`); every other bucket moves to the granular files. An element whose scoped file holds only safety-tier stanzas gets no line, because everything in that file is already inline (#839); its file is still written. The scoped file's name is derived from the element path (every non-alphanumeric character becomes `-`), stated once in the index note rather than repeated per entry; only an element a `.vibetags-roles` config routes onto a shared role file carries an explicit path, written once for every element of one package in that file (`<elements in="a.b" rules=".claude/rules/api.md">C, D</elements>`, #931). In a reactor root's Markdown aggregate the index heading and its note are written once, after the module blocks, with every module's lines under them, rather than once per module (#930). The index note for `GEMINI.md` does not say the scoped files load on their own, because Gemini CLI never reads `.gemini/rules/`; it tells the agent to open the file with `read_file` (#669).
+Seven platforms have both an always-loaded aggregate file and a glob-scoped granular directory: `CLAUDE.md`↔`.claude/rules/`, `.cursorrules`↔`.cursor/rules/`, `.windsurfrules`↔`.windsurf/rules/`, `.github/copilot-instructions.md`↔`.github/instructions/`, `GEMINI.md`↔`.gemini/rules/`, `QWEN.md`↔`.qwen/rules/`, `CODEBUDDY.md`↔`.codebuddy/rules/`. When **both** are opted in, the aggregate renderer collapses to a **scoped-rules index**: only the always-loaded safety buckets stay inline (`@AILocked`, `@AICore`, `@AIPrivacy`, `@AIIgnore`, `@AIAudit`, `@AISecure`), plus an index naming each element once, grouped one line per package so the package is not repeated per element (`<elements in="a.b">C, D</elements>` is `a.b.C` and `a.b.D`, #839; `GranularIndexSection`); every other bucket moves to the granular files. An element whose scoped file holds only safety-tier stanzas gets no line, because everything in that file is already inline (#839); its file is still written. The scoped file's name is derived from the element path (every non-alphanumeric character becomes `-`), stated once in the index note rather than repeated per entry; only an element a `.vibetags-roles` config routes onto a shared role file carries an explicit path, written once for every element of one package in that file (`<elements in="a.b" rules=".claude/rules/api.md">C, D</elements>`, #931). In a reactor root's Markdown aggregate the index heading and its note are written once, after the module blocks, with every module's lines under them, rather than once per module (#930). The index note for `GEMINI.md` does not say the scoped files load on their own, because Gemini CLI never reads `.gemini/rules/`; it tells the agent to open the file with `read_file` (#669).
 
 Gating is per platform via `GranularIndexSection.governingGranularKey` — `CLAUDE_LOCAL` maps to `claude_granular` (so `CLAUDE.local.md` mirrors `CLAUDE.md`), while renderers that reuse the Cursor/Claude format but read no scoped directory (goose, Replit, Junie, the Claude skill) map to `null` and always render in full. Single-opt-in output is unchanged. The owner set is computed once in `GuardrailContentBuilder.build()` and passed on `RenderingContext.granularOwners()`.
 
-Cline's directory form is the one granular platform with no aggregate beside it: `.clinerules` is the directory itself, and the single file VibeTags wrote at that path until 1.4 is gone (#645). It keeps invariant 6 through a file inside the directory instead: `cline_safety` (`.clinerules/+vibetags-safety.md`, no front matter, always loaded by Cline) is implicitly rendered whenever `cline_granular` is active, by `ClineSafetyRenderer`, from the same indexed preamble and inline safety sections `.cursorrules` uses. It is an aggregate-path service, so the marker merge and the reactor merge apply unchanged; `GranularRulesWriter.cleanupAll` excludes every file another service writes inside a granular directory, which is what stops the orphan sweep scrubbing it (#648).
+Cline's directory form has no aggregate beside it: `.clinerules` is the directory itself, and the single file VibeTags wrote at that path until 1.4 is gone (#645). It keeps invariant 6 through a file inside the directory instead: `cline_safety` (`.clinerules/+vibetags-safety.md`, no front matter, always loaded by Cline) is implicitly rendered whenever `cline_granular` is active, by `ScopedSafetyRenderer`, from the same indexed preamble and inline safety sections `.cursorrules` uses. It is an aggregate-path service, so the marker merge and the reactor merge apply unchanged; `GranularRulesWriter.cleanupAll` excludes every file another service writes inside a granular directory, which is what stops the orphan sweep scrubbing it (#648). Antigravity, Kiro, Qoder and OpenHands are in the same position and get the same file from the same renderer (`antigravity_safety`, `kiro_safety`, `qoder_safety`, `openhands_safety`), each with whatever makes that tool load a file every time; when VibeTags also writes an aggregate the tool always loads, the file only names it.
 
 Devin Desktop's two rules directories get the same kind of file for a different reason: every rule VibeTags writes there is `trigger: glob`. `windsurf_safety` and `devin_safety` (`+vibetags-safety.md` inside `.windsurf/rules/` and `.devin/rules/`, `trigger: always_on`) are implicitly rendered whenever their directory is active, by `WindsurfRenderer`, from the Windsurf-worded indexed preamble and inline safety sections. When `.windsurfrules` is active, or for `.windsurf/rules/` when `.devin/rules/` is, the file only names that carrier, so the tier is not loaded twice. Because these files open with front matter, `ModuleSidecar.mergeFor` writes a front matter every module's body shares once, above the module sub-markers; before that the reactor merge buried each header inside a sub-marker (#684).
 
@@ -228,10 +228,15 @@ and this section seem to disagree, the enforcing test decides.
   it until #934. And an opted-in granular directory is
   filled as needed: the per-element rule files, plus the always-loaded `+vibetags-safety.md` in
   Cline's `.clinerules/` (#648), because that directory has no aggregate beside it to carry the
-  safety buckets, and in Devin Desktop's `.devin/rules/` and `.windsurf/rules/` (#684), whose rule
+  safety buckets, in Antigravity's `.agents/rules/`, Kiro's `.kiro/steering/`, Qoder's
+  `.qoder/rules/` and OpenHands' `.openhands/skills/` for the same reason, and in Devin Desktop's `.devin/rules/` and `.windsurf/rules/` (#684), whose rule
   files all load on a glob match. The directory is the opt-in; the files in it are VibeTags' to create. There is no other
   exception: `QWEN.md` used to imply `.qwen/settings.json` and `.qwen/commands/refactor.md`, and
   neither is implied any more (#650, #655).
+  In the other direction there is one exception too: two YAML files can be present and still not be
+  written, because the block would cost the user their own settings (`.coderabbit.yaml` with
+  `version: 3`, `.gitlab/duo/mr-review-instructions.yaml` with its own `instructions:` list). Every
+  build warns about it and `platform.skip` records it (`YamlOptInRule`, `YamlOptInGuardEndToEndTest`).
 - **`process()` returns `false`** so other processors still see the annotations; all writing happens
   on `processingOver()`.
 - **Hand-authored content outside the markers must never be lost.** Generated content is written
@@ -248,8 +253,9 @@ and this section seem to disagree, the enforcing test decides.
   (a JSON Lines report for the CI guard, #800).
   Worth knowing what this now costs: `AGENTS.md` has become the default rules file for 20+ tools,
   so in the common case, a project that also uses Claude or Cursor, VibeTags writes none. Most of
-  those tools also read a file VibeTags does write, but Amp, OpenCode, Jules, Factory Droid,
-  Devin, Mistral Vibe, Pi and Ona read no other one. The rule still stands, because overwriting a
+  those tools also read a file VibeTags does write (Amp, OpenCode, Factory Droid, Devin and Pi fall
+  back to `CLAUDE.md`, checked at each vendor 2027-01-01), but Jules, Mistral Vibe and Ona read no
+  other one. The rule still stands, because overwriting a
   hand-authored `AGENTS.md` is the most destructive thing this processor could do; the marker-pair
   escape hatch is the answer, and `USAGE.md` documents how to use it. Issue #610 holds the
   reasoning and the options that were rejected.
@@ -269,7 +275,7 @@ and this section seem to disagree, the enforcing test decides.
   `scans()`, and the registry runs one round query per annotation type however many rules share it.
   A check over an output file's existing content rather than over annotated elements follows the
   same split: the logic is a class in `processor/internal/validation/` (`DuplicateYamlKeyRule`,
-  `RuleFileLengthRule`), and the class that runs it (`HandAuthoredYamlKeyWarner`,
+  `RuleFileLengthRule`, `YamlOptInRule`), and the class that runs it (`HandAuthoredYamlKeyWarner`,
   `RuleFileLengthWarner`) only finds the files and reports.
 - **Adding a platform** touches `Platform` + `PlatformRendererRegistry` + a renderer; **adding an
   annotation** touches `GuardrailAnnotations.ALL` + a formatter + `FormatterRegistry`. Use the

@@ -15,7 +15,7 @@
 - [Troubleshooting: Nothing Was Generated](#troubleshooting-nothing-was-generated)
 - [Granular Rules (Cursor, Trae, Zoo Code)](#-granular-rules-cursor-trae-zoo-code)
 - [Qwen Configuration](#-qwen-configuration)
-- [llms.txt Standard](#-llmstxt-standard-windsurf-cascade--llm-agents)
+- [llms.txt Standard](#-llmstxt-standard)
 - [Orphaned Annotation Warnings](#️-orphaned-annotation-warnings)
 - [@AIAudit — Continuous Security Auditing](#️-aiaudit---continuous-security-auditing)
 - [@AIDraft — Requesting AI Implementations](#️-aidraft---requesting-ai-implementations)
@@ -572,22 +572,29 @@ touch .devinignore                           # Indexing exclusion list (.codeium
 # --- Zed ---
 touch .rules                                 # Zed Editor
 
-# --- Continue, Tabnine ---
-mkdir -p .continue/rules                     # Continue
-mkdir -p .tabnine/guidelines                 # Tabnine
+# --- Tabnine ---
+mkdir -p .tabnine/guidelines                 # Tabnine guidelines (IDE agent and CLI)
+touch TABNINE.md .tabnineignore              # Tabnine CLI project context and exclusion list
 
 # --- Trae, Zoo Code ---
 mkdir -p .trae/rules                         # TraeCode (formerly Trae IDE)
 mkdir -p .roo/rules                          # Zoo Code (fork of the retired Roo Code; reads the same paths)
 
 # --- Amazon Kiro ---
-mkdir -p .kiro/steering                      # Amazon Kiro steering files (per-class .md)
+mkdir -p .kiro/steering                      # Amazon Kiro steering files (per-class .md, inclusion: fileMatch)
+touch .kiroignore                            # Amazon Kiro exclusion list (the IDE must list it in kiroAgent.agentIgnoreFiles)
+
+# --- CodeBuddy, Qoder, OpenHands ---
+touch CODEBUDDY.md                           # CodeBuddy
+mkdir -p .codebuddy/rules                    # CodeBuddy scoped rules (per-class .md)
+mkdir -p .qoder/rules                        # Qoder scoped rules (per-class .md, trigger: glob)
+mkdir -p .openhands/skills                   # OpenHands path-triggered rules (per-class .md)
 
 # --- Grok Build ---
 mkdir -p .grok/rules                         # Grok Build scoped rules (per-class .md)
 
 # --- Antigravity, JetBrains AI Assistant, Augment Code, goose ---
-mkdir -p .agents/rules                       # Antigravity workspace rules (per-class .md)
+mkdir -p .agents/rules                       # Antigravity workspace rules (per-class .md, trigger: glob)
 mkdir -p .aiassistant/rules                  # JetBrains AI Assistant project rules (per-class .md)
 mkdir -p .augment/rules                      # Augment Code workspace rules (per-class .md)
 touch .goosehints                            # goose project hints
@@ -598,7 +605,7 @@ touch .codeiumignore                         # Codeium exclusion list
 # --- Cline, JetBrains Junie ---
 mkdir -p .clinerules                         # Cline (granular per-class rules, plus an always-loaded safety file)
 #                                            # (Cline itself converts the file to the directory)
-touch .rooignore .continueignore .augmentignore  # Zoo Code / Continue / Augment exclusion lists
+touch .rooignore .augmentignore              # Zoo Code / Augment exclusion lists
 touch replit.md                              # Replit Agent
 touch TESTING.md                             # not a tool's file: test-code guardrails go here, out of the always-loaded files (safety annotations stay)
 mkdir -p .agents/skills/vibetags-guardrails && touch .agents/skills/vibetags-guardrails/SKILL.md  # cross-client Agent Skills
@@ -608,12 +615,16 @@ mkdir -p .junie && touch .junie/AGENTS.md    # JetBrains Junie (current; legacy 
 touch CONVENTIONS.md .aider.conf.yml .aiderignore  # Aider (.aider.conf.yml is what makes aider read CONVENTIONS.md)
 touch CLAUDE.md                              # Claude
 touch QWEN.md .qwenignore                   # Qwen
+mkdir -p .qwen/rules                         # Qwen Code scoped rules (per-class .md); QWEN.md becomes an index
 mkdir -p .qwen/commands && touch .qwen/commands/refactor.md  # Qwen /refactor command (its own opt-in)
-touch .aiexclude GEMINI.md                   # Gemini
+touch .aiexclude GEMINI.md .geminiignore     # Gemini (.aiexclude is Code Assist's, .geminiignore Gemini CLI's)
 mkdir -p .gemini && touch .gemini/styleguide.md    # Gemini Code Assist (GitHub PR reviewer)
 mkdir -p .greptile && touch .greptile/rules.md     # Greptile (AI PR reviewer, recommended form)
 touch .greptile/config.json                        # Greptile (@AIIgnore paths; only a span inside ignorePatterns is VibeTags')
 touch greptile.json                                # Greptile (legacy form; only a span inside two values is VibeTags')
+touch .coderabbit.yaml                             # CodeRabbit (AI PR reviewer; a version: 3 file is left alone)
+mkdir -p .cursor && touch .cursor/BUGBOT.md        # Cursor Bugbot (AI PR reviewer)
+mkdir -p .gitlab/duo && touch .gitlab/duo/mr-review-instructions.yaml  # GitLab Duo Code Review
 mkdir -p .github && touch .github/copilot-instructions.md  # GitHub Copilot
 touch AGENTS.md                              # Codex CLI, and 20+ other agents (see note below)
 touch llms.txt                               # llms.txt standard (llms-full.txt is deprecated)
@@ -833,6 +844,10 @@ VibeTags generates comprehensive Qwen configuration files:
 the file already exists: `QWEN.md` alone no longer creates it (#655). Text outside the VibeTags
 markers, such as your own YAML front matter, is kept.
 
+**.qwen/rules/*.md** - One rule file per annotated class, loaded when a matching file is read or edited.
+With the directory present, `QWEN.md` keeps the safety guardrails and an index of the rest. Qwen Code
+loads the directory only in a workspace you have trusted.
+
 **.qwenignore** - Glob patterns for files to exclude from Qwen's context
 
 VibeTags does not write `.qwen/settings.json`. It is Qwen Code's own project settings file (MCP
@@ -840,7 +855,7 @@ servers, model, permissions), and `QWEN.md` loads without it. Earlier versions o
 whenever `QWEN.md` was opted in (#650); a copy left behind by one of those versions is not deleted
 and is safe to remove, since none of its keys is a setting Qwen Code reads.
 
-### 🌐 llms.txt Standard (Windsurf Cascade & LLM Agents)
+### 🌐 llms.txt Standard
 
 VibeTags generates two files following the [llms.txt standard](https://llmstxt.org/) — a format that lets AI agents quickly discover and consume project rules without parsing messy HTML or bloating the context window.
 

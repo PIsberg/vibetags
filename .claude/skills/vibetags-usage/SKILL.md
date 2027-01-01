@@ -133,13 +133,13 @@ mkdir -p .cursor/rules                     # Cursor (granular per-class rules)
 mkdir -p .trae/rules                       # Trae (granular per-class rules)
 mkdir -p .roo/rules                        # Zoo Code (fork of the retired Roo Code; reads the same paths), per-class rules
 touch CONVENTIONS.md .aider.conf.yml .aiderignore  # Aider (.aider.conf.yml is what loads CONVENTIONS.md)
-touch .rooignore .continueignore .augmentignore  # Zoo Code / Continue / Augment exclusion lists
+touch .rooignore .augmentignore            # Zoo Code / Augment exclusion lists
 touch replit.md                            # Replit Agent
 touch TESTING.md                           # not a tool's file: test-code guardrails go here instead (safety annotations stay put)
-touch CONVENTIONS.md .aiderignore          # Aider
 touch QWEN.md .qwenignore                  # Qwen
+mkdir -p .qwen/rules                       # Qwen Code (granular per-class rules)
 mkdir -p .qwen/commands && touch .qwen/commands/refactor.md  # Qwen /refactor command (own opt-in)
-touch .aiexclude GEMINI.md                 # Gemini
+touch .aiexclude GEMINI.md .geminiignore   # Gemini (.aiexclude is Code Assist's, .geminiignore Gemini CLI's)
 mkdir -p .gemini && touch .gemini/styleguide.md    # Gemini Code Assist (GitHub PR reviewer)
 mkdir -p .greptile && touch .greptile/rules.md     # Greptile (AI PR reviewer, recommended form)
 touch .greptile/config.json                        # Greptile (@AIIgnore paths; only a span inside ignorePatterns is VibeTags')
@@ -153,20 +153,26 @@ mkdir -p .devin/rules                      # Devin Desktop (granular per-class r
 # mkdir -p .windsurf/rules                 # Devin Desktop (granular, fallback directory; both load, pick one)
 touch .devinignore                         # Devin Desktop exclusion list
 touch .rules                               # Zed Editor
-mkdir -p .continue/rules                   # Continue (granular per-class rules)
 mkdir -p .tabnine/guidelines               # Tabnine (granular per-class rules)
+touch TABNINE.md .tabnineignore            # Tabnine CLI
 touch .codeiumignore                       # Codeium
 touch GEMINI.md                            # Gemini (official markdown)
 mkdir -p .clinerules                       # Cline granular rules, plus an always-loaded safety file
 mkdir -p .junie && touch .junie/AGENTS.md  # JetBrains Junie (current; legacy .junie/guidelines.md also written)
 mkdir -p .kiro/steering                    # Amazon Kiro (granular per-class rules)
+touch .kiroignore                          # Amazon Kiro exclusion list
+touch CODEBUDDY.md                         # CodeBuddy
+mkdir -p .codebuddy/rules                  # CodeBuddy (granular per-class rules)
+mkdir -p .qoder/rules                      # Qoder (granular per-class rules)
+mkdir -p .openhands/skills                 # OpenHands (granular per-class rules)
 mkdir -p .grok/rules                       # Grok Build (granular per-class rules)
 mkdir -p .agents/rules                     # Antigravity (granular per-class rules)
 mkdir -p .aiassistant/rules                # JetBrains AI Assistant (granular per-class rules)
 mkdir -p .augment/rules                    # Augment Code (granular per-class rules)
 touch .goosehints                          # goose (Block)
-touch DESIGN.md                            # AI design agents (Cursor, Claude, Copilot, etc.)
-touch .coderabbit.yaml .pr_agent.toml     # AI PR reviewers (CodeRabbit, PR-Agent)
+touch .coderabbit.yaml .pr_agent.toml     # AI PR reviewers (CodeRabbit, unless the file says version: 3; PR-Agent)
+mkdir -p .cursor && touch .cursor/BUGBOT.md  # Cursor Bugbot (AI PR reviewer)
+mkdir -p .gitlab/duo && touch .gitlab/duo/mr-review-instructions.yaml  # GitLab Duo Code Review
 touch .repomixignore .gitingestignore .gptignore  # Context packers
 touch .roomodes                            # Zoo Code (fork of the retired Roo Code; reads the same paths), "VibeTags Architect" custom mode
 ```

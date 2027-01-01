@@ -17,7 +17,7 @@ import java.util.stream.Stream;
 
 /**
  * Runs {@link RuleFileLengthRule} over the rule files VibeTags writes into the Devin Desktop,
- * Windsurf and Antigravity rule directories (issues #695, #701).
+ * Windsurf, Antigravity and Qoder rule directories (issues #695, #701).
  *
  * <p>The processor calls this after {@code generateFiles()} or {@code checkFiles()} returns, so it
  * reads each file as the build leaves it: the content this build just wrote, the unchanged file a

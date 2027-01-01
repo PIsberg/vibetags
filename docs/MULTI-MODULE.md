@@ -52,7 +52,7 @@ grep for when a module's section is missing from a generated file.
 ### YAML outputs merge differently
 
 Stacking whole renderings is right for Markdown and for ignore-file lists. It is wrong for the
-generated YAML documents (`.coderabbit.yaml`, `.roomodes`, `.aider.conf.yml`; until 1.4.0 also
+generated YAML documents (`.coderabbit.yaml`, `.roomodes`, `.aider.conf.yml`, `.gitlab/duo/mr-review-instructions.yaml`; until 1.4.0 also
 `sweep.yaml`, `.plandex.yaml`, `ellipsis.yaml` and the Open Interpreter profile, #720): a YAML
 document has one `reviews:`, one `customModes:`, one `read:`, and stacking N modules repeated the
 key N times. A strict parser

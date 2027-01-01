@@ -137,7 +137,7 @@ public final class SourceDigest {
         boolean directory(Path dir) {
             line(sha, "dir " + name(base, dir));
             new TreeMap<>(ServiceRegistry.buildServiceFileMap(dir))
-                .forEach((key, path) -> line(sha, "opt-in " + key + " " + kindOf(path) + marked(key, path)));
+                .forEach((key, path) -> line(sha, "opt-in " + key + " " + kindOf(path) + contentState(key, path)));
             List<Path> config = configFiles(dir);
             if (config == null) {
                 return false;
@@ -225,13 +225,17 @@ public final class SourceDigest {
     }
 
     /**
-     * The one opt-in whose activation turns on content rather than presence: {@code AGENTS.md}
-     * beside another AI file is active only once it carries a marker pair (invariant 4), and the
-     * NOTE printed when it is skipped tells the user to paste one. Empty for every other key, so
-     * the key of a project without a marked {@code AGENTS.md} is unchanged.
+     * The opt-ins whose activation turns on content rather than presence: {@code AGENTS.md} beside
+     * another AI file is active only once it carries a marker pair (invariant 4), and the NOTE
+     * printed when it is skipped tells the user to paste one; and a YAML file the generated block
+     * would break is inactive until the user changes it ({@link ServiceRegistry#blockedBy}). Empty
+     * for every other key and state, so the digest of a project with neither is unchanged.
      */
-    private static String marked(String key, Path path) {
-        return "codex".equals(key) && ServiceRegistry.carriesGeneratedBlock(path) ? " marked" : "";
+    private static String contentState(String key, Path path) {
+        if ("codex".equals(key)) {
+            return ServiceRegistry.carriesGeneratedBlock(path) ? " marked" : "";
+        }
+        return ServiceRegistry.blockedBy(key, path) == null ? "" : " blocked";
     }
 
     /**
