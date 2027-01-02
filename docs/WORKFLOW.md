@@ -314,9 +314,10 @@ and fails when their structure drifts from the committed SVGs under `docs/diagra
 A generated diagram that only regenerates when someone remembers is documentation, not
 telemetry; this job makes "the picture matches the code" a property of every commit. The
 comparison is structural (`tools/diagram-structure.sh`: the sorted set of node titles per
-file), not byte-level, because code-karta 0.1.0 walks directories in filesystem order - the
-job's own first run proved the same node set renders at different positions on ext4 than on
-the NTFS machine that committed the files. Edges and member labels are outside the
+file), not byte-level, because code-karta 0.5.0 still places the nodes of the two largest
+diagrams differently on ext4 than on the NTFS machine that commits them; the other three were
+byte-identical on both (2027-01-02). A new nested type counts as drift, as does a new participant
+in the sequence diagram. Edges and member labels are outside the
 fingerprint; the script's header states that limitation. On failure the fresh SVGs upload as
 the `regenerated-diagrams` artifact so the committer can take them without reproducing the
 toolchain.

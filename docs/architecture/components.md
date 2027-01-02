@@ -68,8 +68,7 @@ question it answers — an unreferenced SVG in a repository is a file nobody reg
 over `processor.internal` produced 986 nodes across roughly 36000×43700 pixels — technically a
 diagram, practically a data dump — and `--max-depth` does not help, because the fan-out is
 horizontal rather than deep. Scope the input instead. The script also pins `--layout elk`: the
-default engine lays every node of one BFS depth into a single unbounded row, which for this
-processor renders about 19500px wide against ELK's 2300px.
+default engine draws this processor as a 2640×15041 pixel column, ELK at 6261×4403.
 
 **Two of code-karta's modes do not fit this repository**, and the script says so in a comment so
 the experiment isn't repeated. `--modules-only` needs `module-info.java`; VibeTags ships no JPMS

@@ -1909,10 +1909,10 @@ jobs:
   # source by code-karta; a diagram that only regenerates when someone remembers is
   # documentation, not telemetry. This job regenerates them and fails on structural drift,
   # which makes "the picture matches the code" a property of every commit rather than a hope.
-  # Structural, not byte-level: code-karta 0.1.0's directory walk follows filesystem order,
-  # so bytes differ between the OS that committed and the OS that checks (this job's first
-  # run proved it: same node set, different positions). tools/diagram-structure.sh extracts
-  # the deterministic part - the sorted set of node titles - and that is what must match.
+  # Structural, not byte-level: code-karta 0.5.0 places the nodes of the two largest diagrams
+  # differently on the OS that committed and the OS that checks (same node set, different
+  # positions). tools/diagram-structure.sh extracts the deterministic part - the sorted set of
+  # node titles - and that is what must match.
   diagrams:
     name: Architecture Diagram Drift
     runs-on: ubuntu-latest

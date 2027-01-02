@@ -20,15 +20,13 @@
 # docs/architecture/components.md#parsed-diagrams-code-karta.
 set -eu
 
-CK_VERSION="0.1.0"
+CK_VERSION="0.5.0"
 CK_COORDS="se.deversity.codekarta:code-karta-cli:${CK_VERSION}:jar:all"
 OUT_DIR="docs/diagrams/codekarta"
 
-# --layout elk is deliberate, not taste. The default 'simple' engine lays every node of
-# one BFS depth into a single unbounded row, and this processor has ~120 types at depth 0,
-# which renders about 19500px wide. ELK's layered algorithm draws the same graph in about
-# 2300px. code-karta after 0.1.0 also wraps rows in the simple engine, at which point this
-# flag stops being load-bearing — but pinning it keeps output stable across CLI versions.
+# --layout elk is deliberate, not taste. The default 'simple' engine wraps the nodes of one BFS
+# depth into rows, and most of this processor's types sit at depth 0, so it draws a 2640x15041px
+# column. ELK's layered algorithm draws the same graph at 6261x4403px (both measured on 0.5.0).
 LAYOUT="elk"
 
 repo_root=$(cd "$(dirname "$0")/.." && pwd)
