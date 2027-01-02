@@ -60,7 +60,7 @@ jobs:
       - name: Fetch Jazzer API jar
         run: |
           mvn -B -q dependency:copy \
-            -Dartifact=com.code-intelligence:jazzer-api:0.24.0 \
+            -Dartifact=com.code-intelligence:jazzer-api:0.30.0 \
             -DoutputDirectory=jazzer-dist \
             -Dmdep.stripVersion=true
 
