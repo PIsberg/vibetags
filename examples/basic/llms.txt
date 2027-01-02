@@ -3,7 +3,7 @@
 
 > AI guardrail rules generated from source annotations by VibeTags.
 
-AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to all AI assistants including Windsurf Cascade, Cursor, Claude, GitHub Copilot, and Gemini.
+AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to every AI assistant that reads this file.
 
 ## Locked Files
 - [PaymentProcessor](com.example.payment.PaymentProcessor): Tied to legacy database schema v2.3. Changes will break production payment processing. Contact the payments team before modifying.

@@ -58,5 +58,5 @@ The following elements are security-critical. AI must not weaken security proper
 * `com.example.security.SecurityConfig` - Security-critical code [authentication]. Do not weaken security properties. Flag any change for security review.
 
 ## SCOPED RULES
-Every other guardrail lives in the other rule files in .kiro/steering/, each loaded when a file its fileMatchPattern matches is in play.
+Every other guardrail lives in a rule file of its own in .kiro/steering/, meant to load when a file its fileMatchPattern pattern matches is in play. Not every version loads them. Before you change or review a class, open its rule file unless its text is already in front of you. The name is the class name with every character that is not a letter or digit replaced by "-": com.example.Foo has .kiro/steering/com-example-Foo.md. No such file means no further rules for that class.
 <!-- VIBETAGS-END -->

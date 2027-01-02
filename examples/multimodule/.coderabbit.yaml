@@ -6,7 +6,7 @@
 reviews:
   high_level_summary: true
   path_instructions:
-    - path: "**/*.java"
+    - path: "**/*.{java,kt,groovy,scala}"
       instructions: |
         # VIBETAGS-MODULE: cli
         Enforce the following VibeTags guardrails during review. Flag any change that violates them:
@@ -108,6 +108,9 @@ reviews:
         - `com.example.service.InventoryService.sendLowStockAlert(java.lang.String,int)` (feature-flag): Gated by feature flag: 'inventory.push-alerts.enabled' (default: false). Preserve the flag check — never assume it is always on.
         - `com.example.security.SecurityConfig` (security-critical): Security-critical code [authentication]. Do not weaken security properties. Flag any change for security review.
         - `com.example.service.NewAnnotationsShowcase.executeSecureDatabaseWipe()` (callers limited): Only callable by: [com.example.service.PricingService, com.example.payment.PaymentProcessor]
+    - path: "**/*.{java,kt,groovy,scala}"
+      instructions: |
+        Enforce the following VibeTags guardrails during review. Flag any change that violates them:
         - `com.example.service.NewAnnotationsShowcase.SandboxTestHelper` (sandbox-only): Strictly sandbox or test environment only. Production code must never import or invoke. Reason: Spins up an in-memory mock DB and seeds fake credentials; a prod call path once imported this in a hotfix and leaked test data into staging
         - `com.example.service.NewAnnotationsShowcase.calculateFastFibonacci(int)` (memory-budget): Strict memory budget policy: ZERO_ALLOCATION. Minimize or prevent runtime allocations.
         - `com.example.service.NewAnnotationsShowcase.calculateFastFibonacci(int)` (pure): Must remain a pure function. Forbid assignments to enclosing state, fields, or static members. Reason: Memoized elsewhere on the assumption it is referentially transparent; adding logging or a cache mutation here would corrupt those callers

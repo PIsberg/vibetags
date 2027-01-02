@@ -4,7 +4,7 @@
 
 > AI guardrail rules generated from source annotations by VibeTags.
 
-AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to all AI assistants including Windsurf Cascade, Cursor, Claude, GitHub Copilot, and Gemini.
+AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to every AI assistant that reads this file.
 
 ## Security Audit Requirements
 - [MultiModuleCli](com.example.multimodule.cli.MultiModuleCli): check for Path Traversal
@@ -26,7 +26,7 @@ AI tools reading this file should respect the guardrails defined below. These ru
 
 > AI guardrail rules generated from source annotations by VibeTags.
 
-AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to all AI assistants including Windsurf Cascade, Cursor, Claude, GitHub Copilot, and Gemini.
+AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to every AI assistant that reads this file.
 
 ## Locked Files
 - [IrNode](com.example.multimodule.core.IrNode): Core IR node: structural changes break every downstream module
@@ -53,7 +53,7 @@ AI tools reading this file should respect the guardrails defined below. These ru
 
 > AI guardrail rules generated from source annotations by VibeTags.
 
-AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to all AI assistants including Windsurf Cascade, Cursor, Claude, GitHub Copilot, and Gemini.
+AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to every AI assistant that reads this file.
 
 ## 🧵 Thread-Safe by Design
 - [LayoutEngine](com.example.multimodule.engine.LayoutEngine): Strategy: SYNCHRONIZED. Note: Stateless; safe to share across render threads
@@ -66,7 +66,7 @@ AI tools reading this file should respect the guardrails defined below. These ru
 
 > AI guardrail rules generated from source annotations by VibeTags.
 
-AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to all AI assistants including Windsurf Cascade, Cursor, Claude, GitHub Copilot, and Gemini.
+AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to every AI assistant that reads this file.
 
 ## Locked Files
 - [PaymentProcessor](com.example.payment.PaymentProcessor): Tied to legacy database schema v2.3. Changes will break production payment processing. Contact the payments team before modifying.
@@ -251,6 +251,6 @@ AI tools reading this file should respect the guardrails defined below. These ru
 
 > AI guardrail rules generated from source annotations by VibeTags.
 
-AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to all AI assistants including Windsurf Cascade, Cursor, Claude, GitHub Copilot, and Gemini.
+AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to every AI assistant that reads this file.
 <!-- VIBETAGS-MODULE-END: tests -->
 <!-- VIBETAGS-END -->

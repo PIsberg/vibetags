@@ -12,5 +12,5 @@ description: "Safety guardrails that apply to every task"
 The always-loaded guardrails (locked, audit, ignore, privacy, core and security) are in GEMINI.md, which is also loaded on every message, so they are not repeated here.
 
 ## SCOPED RULES
-Every other guardrail lives in the other rule files in .agents/rules/, each loaded when a file its globs: pattern matches is in play.
+Every other guardrail lives in a rule file of its own in .agents/rules/, meant to load when a file its globs: pattern matches is in play. Not every version loads them. Before you change or review a class, open its rule file unless its text is already in front of you. The name is the class name with every character that is not a letter or digit replaced by "-": com.example.Foo has .agents/rules/com-example-Foo.md. No such file means no further rules for that class.
 <!-- VIBETAGS-END -->

@@ -56,9 +56,6 @@ The following elements are well-tested core components. Make changes with extrem
 The following elements are security-critical. AI must not weaken security properties. Any change must be reviewed for security impact.
 
 * `com.example.security.SecurityConfig` - Security-critical code [authentication]. Do not weaken security properties. Flag any change for security review.
-
-## SCOPED RULES
-Every other guardrail lives in the other rule files in .kiro/steering/, each loaded when a file its fileMatchPattern matches is in play.
 <!-- VIBETAGS-MODULE-END: annotations-showcase -->
 <!-- VIBETAGS-MODULE: app -->
 # AUTO-GENERATED AI RULES
@@ -70,9 +67,6 @@ When proposing edits or writing code for the following files, you MUST perform a
 
 * `com.example.gmm.app.App`
   - Required Checks: Path Traversal
-
-## SCOPED RULES
-Every other guardrail lives in the other rule files in .kiro/steering/, each loaded when a file its fileMatchPattern matches is in play.
 <!-- VIBETAGS-MODULE-END: app -->
 <!-- VIBETAGS-MODULE: core -->
 # AUTO-GENERATED AI RULES
@@ -86,9 +80,6 @@ Every other guardrail lives in the other rule files in .kiro/steering/, each loa
 The following elements are security-critical. AI must not weaken security properties. Any change must be reviewed for security impact.
 
 * `com.example.gmm.core` - Security-critical code [Node identity is a security boundary: never build an IrNode from unvalidated external input, and never expose its raw name in a URL or log line.]. Do not weaken security properties. Flag any change for security review.
-
-## SCOPED RULES
-Every other guardrail lives in the other rule files in .kiro/steering/, each loaded when a file its fileMatchPattern matches is in play.
 <!-- VIBETAGS-MODULE-END: core -->
 <!-- VIBETAGS-MODULE: platform -->
 # AUTO-GENERATED AI RULES
@@ -100,8 +91,26 @@ When proposing edits or writing code for the following files, you MUST perform a
 
 * `com.example.gmm.platform.Telemetry`
   - Required Checks: PII in metric labels
+<!-- VIBETAGS-MODULE-END: platform -->
 
 ## SCOPED RULES
-Every other guardrail lives in the other rule files in .kiro/steering/, each loaded when a file its fileMatchPattern matches is in play.
-<!-- VIBETAGS-MODULE-END: platform -->
+Every other guardrail lives in a rule file in .kiro/steering/, meant to load when a file its fileMatchPattern pattern matches is in play. Not every version loads them. Before you change or review a class listed below, open its rule file unless its text is already in front of you. Unless an entry carries an explicit path, its file is .kiro/steering/{path, every non-alphanumeric character replaced by '-'}.md.
+
+- `com.example`: `NotificationService`
+- `com.example.compliance`: `GdprService`
+- `com.example.concurrent`: `SessionCache`
+- `com.example.config`: `AsyncTestConfig`, `ParallelTestSettings`
+- `com.example.database`: `UserEntity`
+- `com.example.legacy`: `LegacyBridgeService`, `OldPaymentApi`
+- `com.example.metrics`: `OrderMetrics`
+- `com.example.payment`: `PaymentDetails`, `PaymentProcessor`
+- `com.example.security`: `SecurityConfig`
+- `com.example.service`: `EvidenceBasedShowcase`, `InventoryService`, `LayeredDomainService`, `NewAnnotationsShowcase`, `NotificationService`, `OrderService`, `PricingService`, `PublicPaymentController`, `TransactionalPaymentService`
+- `com.example.service.NewAnnotationsShowcase`: `DraftKafkaIntegrationSpike`, `ImmutableProductPrice`, `SandboxTestHelper`, `TaxCalculatorStrategy`
+- `com.example.strategy`: `PaymentStrategy`
+- `com.example.strategy.impl`: `CreditCardStrategy`
+- `com.example.utils`: `I18nMessageHelper`, `StrictUtility`, `StringParser`
+- `com.example.gmm.app.App` → `.kiro/steering/reactor-spine.md`
+- `com.example.gmm.core` → `.kiro/steering/reactor-spine.md`
+- `com.example.gmm.platform`: `FeatureGate`, `Telemetry`
 <!-- VIBETAGS-END -->
