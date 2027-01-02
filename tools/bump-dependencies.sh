@@ -74,6 +74,8 @@ foojay-resolver.version                 plugins:org/gradle/toolchains/foojay-res
 publish-maven.version                   org/apache/maven/apache-maven 3.
 node.version                            node:lts
 gh-actions-lock.version                 github:github/gh-actions-lock
+jazzer.version                          com/code-intelligence/jazzer-api
+code-karta.version                      se/deversity/codekarta/code-karta-cli
 "
 
 prop() { sed -n "s:.*<$1>\(.*\)</$1>.*:\1:p" "$PARENT" | head -n1; }

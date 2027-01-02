@@ -41,3 +41,6 @@ publish-maven.version           .github/workflows/publish.yml          MAVEN_VER
 publish-maven.sha512            .github/workflows/publish.yml          MAVEN_SHA512: '([^']+)'
 node.version                    .github/workflows/*.yml                node-version: '([^']+)'
 gh-actions-lock.version         .github/workflows/actions-lock.yml     GH_ACTIONS_LOCK_VERSION: '([^']+)'
+jazzer.version                  .github/workflows/fuzz.yml             releases/download/v([^/]+)/jazzer-linux
+jazzer.version                  .github/workflows/fuzz.yml             com\.code-intelligence:jazzer-api:([^ ]+)
+code-karta.version              tools/generate-architecture-diagrams.sh CK_VERSION="([^"]+)"

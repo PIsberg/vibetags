@@ -97,7 +97,7 @@ configured cannot fail and so reports nothing when it is missing.
 
 | Artifact | Property | Why it is here |
 |---|---|---|
-| `maven-pmd-plugin` with `pmd-core`, `pmd-java` | `maven-pmd-plugin.version`, `pmd.version` | Source-level rules and copy-paste detection. All eight java rule categories are imported by `pmd-ruleset.xml`; each exclusion in that file names the rule, its finding count and the reason. The Gradle builds derive their PMD `toolVersion` from `pmd.version`. A red PMD gate is worth checking against the JDK before believing it: PMD run on a newer JDK than the build targets reports confident nonsense. |
+| `maven-pmd-plugin` with `pmd-core`, `pmd-java` | `maven-pmd-plugin.version`, `pmd.version` | Source-level rules and copy-paste detection. All eight java rule categories are imported by `pmd-ruleset.xml`; each exclusion in that file names the rule, its finding count and the reason. The Gradle builds derive their PMD `toolVersion` from `pmd.version`. The Maven build analyses the code as `maven.compiler.release` (`targetJdk`), not as the newest Java PMD knows. A red PMD gate is worth checking against the JDK before believing it: PMD run on a newer JDK than the build targets has reported confident nonsense. |
 | `maven-checkstyle-plugin` | `maven-checkstyle-plugin.version` | Style. Also the `checkstyle` pre-commit hook (`tools/checkstyle-hook.sh` runs this plugin in each module a staged `.java` file belongs to), so it fails before the commit rather than in CI. |
 | `spotbugs-maven-plugin` with `findsecbugs-plugin` | `spotbugs-maven-plugin.version`, `findsecbugs-plugin.version` | Bytecode analysis, the security rules included. `vibetags`, `vibetags-cli` and `vibetags-ksp` carry a `spotbugs-exclude.xml`; `vibetags-annotations` deliberately has none, so the absence of that file stays evidence that nothing there has been excused. |
 | Error Prone with NullAway | `error-prone.version`, `nullaway.version` | On the compiler's `annotationProcessorPaths`, main sources only. NullAway is what makes the JSpecify annotations load-bearing instead of decorative. It needs the `--add-exports` flags in each module's `.mvn/jvm.config` to reach javac's internals: without them Error Prone does not fail, it silently does not run, which is why those four files are pinned byte-identical. |
@@ -140,6 +140,8 @@ finding its copy.
 | `publish-maven.version`, `publish-maven.sha512` | The Maven `publish.yml` deploys on, and the SHA-512 Apache publishes for its `-bin.tar.gz`, so a runner image update cannot change the Maven a release is built with. It moved from 3.9.16 to 3.10.0 once `central-publishing-maven-plugin` 0.12.0 stopped zipping Maven 3.10's local-repository files into the bundle (#945). The `Central Bundle Shape` job in `build.yml` builds every published module's bundle with it on each pull request, so a bump that breaks bundling is a red pull request rather than a rejected release. Not named `maven.version`: Maven defines that itself, and a property would shadow it for every plugin. | `MAVEN_VERSION` and `MAVEN_SHA512` in the job `env` of `.github/workflows/publish.yml`; `build.yml` reads them from there. |
 | `node.version` | The Node that installs the pinned CLIs below. `EvalsNodePinTest` checks it against the claude CLI's `engines.node`. | `node-version` in `build.yml` (codex-rules job) and `instruction-evals.yml`. |
 | `gh-actions-lock.version` | The `github/gh-actions-lock` gh extension that verifies `.github/workflows/actions.lock` (see below). A precompiled extension installed by release tag, which Dependabot does not track, so `tools/bump-dependencies.sh` reads its latest GitHub release. | `GH_ACTIONS_LOCK_VERSION` in the job `env` of `.github/workflows/actions-lock.yml`. |
+| `jazzer.version` | The fuzzer the Fuzz Smoke job downloads, and the `jazzer-api` jar it compiles the harness against. Both were literals in the workflow until 2027-01-02, and the jar had fallen to 0.24.0 under a 0.30.0 fuzzer with nothing to report it. | The download URL and the `jazzer-api` coordinate in `.github/workflows/fuzz.yml`. The SHA-256 beside the URL is changed by hand; a stale one fails the job. |
+| `code-karta.version` | The CLI that parses the source into `docs/diagrams/codekarta/`. A bump can redraw them, so run `sh tools/generate-architecture-diagrams.sh` and commit the result with it. | `CK_VERSION` in `tools/generate-architecture-diagrams.sh`. |
 
 ## Pinned outside the parent, deliberately
 
@@ -219,14 +221,14 @@ To bump the VibeTags release version itself, use `tools/set-version.sh <version>
 
 ### Versions deliberately not taken
 
-Checked 2026-08-04 against `maven-metadata.xml` on repo1.maven.org, not against a changelog:
+Checked 2027-01-02 against `maven-metadata.xml` on repo1.maven.org, not against a changelog:
 
 | Artifact | Newest published | Why we are not on it |
 |---|---|---|
 | `org.slf4j:slf4j-api` | 2.1.0-alpha1 | Alpha. The 2.0.x line is the stable one. |
-| `maven-compiler-plugin` | 4.0.0-beta-4 | Beta. |
-| `maven-surefire-plugin` | 3.6.0-M1 | Milestone. |
-| `maven-jar-plugin`, `maven-source-plugin` | 4.0.0-beta-1 | Beta. |
+| `maven-compiler-plugin` | 4.0.0-beta-5 | Beta. |
+| `maven-jar-plugin`, `maven-source-plugin` | 4.0.0-beta-2 | Beta. |
+| `org.apache.groovy:groovy` | 7.0.0-alpha-1 | Alpha. |
 
 Re-run the check with, from `vibetags/`:
 
