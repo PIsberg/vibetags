@@ -1,5 +1,7 @@
 package se.deversity.vibetags.processor.internal;
 
+import se.deversity.vibetags.processor.internal.content.PlatformRendererRegistry;
+
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -31,7 +33,7 @@ public final class WritePlan {
      *
      * @param service     the service key
      * @param path        where the service's file lives
-     * @param content     the rendered, merged content
+     * @param content     the rendered, merged content, made to fit its tool's limit where it has one
      * @param hasNewRules passed to the writer: whether an empty round may still rewrite the file
      */
     public record Write(String service, Path path, String content, boolean hasNewRules) {}
@@ -80,7 +82,7 @@ public final class WritePlan {
             // a module with no annotations) wrote it over everybody's exclusions.
             boolean hasNewRules = contributed || retiredServices.contains(service)
                 || (multiModule && ServiceRegistry.isIgnoreService(service));
-            writes.add(new Write(service, path, entry.getValue(), hasNewRules));
+            writes.add(new Write(service, path, PlatformRendererRegistry.fitted(service, entry.getValue()), hasNewRules));
         }
         return new WritePlan(writes, unmapped);
     }

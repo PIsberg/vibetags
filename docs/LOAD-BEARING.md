@@ -237,6 +237,8 @@ and this section seem to disagree, the enforcing test decides.
   written, because the block would cost the user their own settings (`.coderabbit.yaml` with
   `version: 3`, `.gitlab/duo/mr-review-instructions.yaml` with its own `instructions:` list). Every
   build warns about it and `platform.skip` records it (`YamlOptInRule`, `YamlOptInGuardEndToEndTest`).
+  The warning names `.coderabbit/instructions/vibetags.md` as the file to create for a version 3
+  project and stops once it exists. VibeTags never creates it.
 - **`process()` returns `false`** so other processors still see the annotations; all writing happens
   on `processingOver()`.
 - **Hand-authored content outside the markers must never be lost.** Generated content is written
@@ -284,6 +286,13 @@ and this section seem to disagree, the enforcing test decides.
   multi-module merge otherwise stacks whole renderings and repeats the document's top-level key once
   per module — invalid to a strict parser, silently truncated to the last module by a lenient one.
   `YamlMergeShapeContractTest` fails a missing or drifted declaration.
+- **A tool's hard limit is kept to after the merge, in `PlatformRenderer.fitted()`.** CodeRabbit rejects
+  an instruction over 20,000 characters, and with it the configuration. Each module can be under that and
+  the reactor's file over it, so cutting a module's own rendering would be both too early and too
+  late. `WritePlan` and `ModuleOutputWriter` apply it to the finished text, which also keeps the sidecars
+  whole and check mode in agreement with a build. Where something has to be left out, the safety buckets
+  go last, the file says how many are missing and every build warns (`InstructionCap`,
+  `CodeRabbitInstructionsEndToEndTest`).
 - **A renderer whose marker-free file varies with the annotations must declare
   `PlatformRenderer.wholeFileMerge()`.** A file with no markers is a whole-file overwrite, so
   without one it publishes whichever module compiled last. `MultiModuleWholeFileMergeTest` derives

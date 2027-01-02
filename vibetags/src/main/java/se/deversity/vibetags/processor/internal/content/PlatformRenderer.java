@@ -92,4 +92,17 @@ public interface PlatformRenderer {
     default String filePrologue() {
         return "";
     }
+
+    /**
+     * {@code document}, the merged text about to be written, made to fit what the tool accepts.
+     *
+     * <p>Only CodeRabbit's two outputs override this; see {@link InstructionCap}. It runs after every
+     * merge because the limit is on the file, which several modules can fill together, and never
+     * before one: a sidecar holds what a module rendered, in full.
+     *
+     * @return the text to write, {@code document} itself when it fits
+     */
+    default String fitted(String document) {
+        return document;
+    }
 }

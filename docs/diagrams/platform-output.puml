@@ -81,7 +81,7 @@ package "Platform-Specific Outputs" as Outputs {
       * `HotPathRouter` - O(1) required
     end note
 
-    rectangle "llms.txt (Windsurf / LLM Agents)" as LlmsOutput
+    rectangle "llms.txt (LLM agents pointed at it)" as LlmsOutput
     note right of LlmsOutput
       **llms.txt Format (llms.txt standard):**
       # This Project
@@ -152,8 +152,8 @@ note as FormatNote
   **llms.txt**: llms.txt standard
   - Concise directory-style map
   - FQN link format [Name](FQN)
-  - Windsurf Cascade reads it first
-  - llms-full.txt for large-context LLMs
+  - No coding tool loads it by itself
+  - llms-full.txt is deprecated
 
   All platforms receive the SAME annotation data
   but formatted for each platform's strengths

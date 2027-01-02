@@ -28,6 +28,7 @@ import java.util.regex.Pattern;
 public final class YamlOptInRule {
 
     private static final String CODERABBIT = "coderabbit";
+    private static final String CODERABBIT_INSTRUCTIONS = "coderabbit_instructions";
     private static final String GITLAB_DUO = "gitlab_duo";
 
     /**
@@ -73,6 +74,14 @@ public final class YamlOptInRule {
         return null;
     }
 
+    /**
+     * The service whose own file carries the guardrails to the same tool, or {@code null} when none
+     * does. With that file there nothing is missing, so the block's absence needs no warning.
+     */
+    public static @Nullable String insteadOf(Reason reason) {
+        return reason == Reason.CODERABBIT_V3 ? CODERABBIT_INSTRUCTIONS : null;
+    }
+
     /** Whether {@code content} holds a VibeTags block. */
     public static boolean carriesBlock(String content) {
         return MarkerLines.indexOfBlockStart(content, GuardrailFileWriter.MARKER_START_HASH) >= 0;
@@ -88,8 +97,9 @@ public final class YamlOptInRule {
         return switch (reason) {
             case CODERABBIT_V3 -> shownPath + " sets version: 3, so VibeTags does not write its block there."
                 + " The block uses the version 2 schema, and CodeRabbit ignores a version 3 file that has"
-                + " keys it does not know. CodeRabbit also reads CLAUDE.md, AGENTS.md, GEMINI.md and"
-                + " .cursorrules with no setup, so the guardrails in those files still reach it."
+                + " keys it does not know. Create an empty .coderabbit/instructions/vibetags.md and the next build"
+                + " writes the guardrails there, where version 3 reads them. CodeRabbit also reads CLAUDE.md,"
+                + " AGENTS.md, GEMINI.md and .cursorrules with no setup."
                 + (hasBlock ? " Delete the VibeTags block an earlier build left in the file, or CodeRabbit"
                     + " keeps ignoring all of it." : "");
             case HAND_AUTHORED_INSTRUCTIONS -> shownPath + " has an instructions: list of its own, so VibeTags"

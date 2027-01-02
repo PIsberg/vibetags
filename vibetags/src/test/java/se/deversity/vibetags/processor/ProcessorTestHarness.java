@@ -214,6 +214,7 @@ class ProcessorTestHarness {
         touch(".gptignore");
         // AI pull-request reviewers
         touch(".coderabbit.yaml");
+        touch(".coderabbit/instructions/vibetags.md");
         touch(".pr_agent.toml");
         // Modes
         touch(".roomodes");

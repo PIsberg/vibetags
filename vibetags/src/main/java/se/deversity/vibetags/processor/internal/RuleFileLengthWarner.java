@@ -2,6 +2,7 @@ package se.deversity.vibetags.processor.internal;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
+import se.deversity.vibetags.processor.internal.content.InstructionCap;
 import se.deversity.vibetags.processor.internal.validation.RuleFileLengthRule;
 import se.deversity.vibetags.processor.internal.validation.ValidationContext;
 
@@ -13,11 +14,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.stream.Stream;
 
 /**
  * Runs {@link RuleFileLengthRule} over the rule files VibeTags writes into the Devin Desktop,
- * Windsurf, Antigravity and Qoder rule directories (issues #695, #701).
+ * Windsurf, Antigravity and Qoder rule directories (issues #695, #701), and over CodeRabbit's
+ * instruction document (#1370).
  *
  * <p>The processor calls this after {@code generateFiles()} or {@code checkFiles()} returns, so it
  * reads each file as the build leaves it: the content this build just wrote, the unchanged file a
@@ -48,19 +51,42 @@ public final class RuleFileLengthWarner {
             if (dir == null || !Files.isDirectory(dir)) {
                 continue; // not opted in
             }
-            List<Path> files;
-            try (Stream<Path> entries = Files.list(dir)) {
-                files = entries.filter(p -> p.toString().endsWith(".md") && Files.isRegularFile(p)).sorted().toList();
-            } catch (IOException | RuntimeException e) {
-                if (log != null && log.isDebugEnabled()) {
-                    log.debug("validation.skip check=rule-file-length dir={} reason=unlistable detail={}",
-                        HandAuthoredYamlKeyWarner.displayPath(displayRoot, dir), e.getMessage());
-                }
-                continue;
-            }
-            for (Path file : files) {
+            for (Path file : ruleFiles(log, displayRoot, dir)) {
                 measure(messager, log, displayRoot, serviceKey, file);
             }
+        }
+        Path document = serviceFiles.get(RuleFileLengthRule.CODERABBIT_INSTRUCTIONS);
+        if (document != null && Files.isRegularFile(document)) {
+            measure(messager, log, displayRoot, RuleFileLengthRule.CODERABBIT_INSTRUCTIONS, document);
+            reportLeftOut(messager, log, displayRoot, document);
+        }
+    }
+
+    private static List<Path> ruleFiles(@Nullable Logger log, Path displayRoot, Path dir) {
+        try (Stream<Path> entries = Files.list(dir)) {
+            return entries.filter(p -> p.toString().endsWith(".md") && Files.isRegularFile(p)).sorted().toList();
+        } catch (IOException | RuntimeException e) {
+            if (log != null && log.isDebugEnabled()) {
+                log.debug("validation.skip check=rule-file-length dir={} reason=unlistable detail={}",
+                    HandAuthoredYamlKeyWarner.displayPath(displayRoot, dir), e.getMessage());
+            }
+            return List.of();
+        }
+    }
+
+    /** VibeTags keeps CodeRabbit's document under the cap itself, so what there is to say is what that cost. */
+    private static void reportLeftOut(Messager messager, @Nullable Logger log, Path displayRoot, Path document) {
+        String shown = HandAuthoredYamlKeyWarner.displayPath(displayRoot, document);
+        String content = readMarkedContent(document, shown, 0, null);
+        OptionalInt leftOut = content == null ? OptionalInt.empty() : InstructionCap.leftOut(content);
+        if (leftOut.isEmpty()) {
+            return;
+        }
+        int count = leftOut.getAsInt();
+        messager.printMessage(Diagnostic.Kind.WARNING,
+            ValidationContext.PREFIX + RuleFileLengthRule.leftOutMessage(shown, count));
+        if (log != null) {
+            log.warn("validation.guardrails-left-out file={} count={} limit={}", shown, count, InstructionCap.MAX_CHARS);
         }
     }
 

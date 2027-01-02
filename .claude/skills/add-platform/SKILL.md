@@ -38,6 +38,11 @@ every request because it had none.
   file that has no front matter (load it always, or drop it), and whether several globs are a YAML
   list or one comma-separated string. Quote the answers in `docs/PLATFORMS.md`, "Rule files that
   need the right front matter".
+- **Then run the tool if it is installed and signed in.** Put a word that occurs nowhere else in a rule
+  file and ask the tool about the matching class. Antigravity's page says a `trigger: glob` rule loads
+  by itself, and its CLI 1.6.5 never loaded one (#1369). Write in `docs/PLATFORMS.md` which version you
+  ran, and say so when you ran none. If a scoped rule may not load, give the safety file's `Tier` the
+  `notAlways` sentence, which tells the agent to open the rule file.
 - If the path is reached by a file VibeTags already writes (`AGENTS.md`, `.cursorrules`,
   `CLAUDE.md`), a second copy of the same content is not reach, it is duplication. Say so and stop.
 
@@ -141,7 +146,14 @@ every request because it had none.
      that already has your top-level key ends up with two. `DuplicateYamlKeyRule` warns about that for
      every YAML output. If the tool would then drop the user's own settings, add the case to
      `YamlOptInRule` instead, which keeps the block out and says why (CodeRabbit's `version: 3`,
-     GitLab Duo's `instructions:`).
+     GitLab Duo's `instructions:`). When another output serves the same tool there, name it in
+     `insteadOf`, so the warning is a remedy and stops once the user has followed it.
+   - **A tool that rejects a file over some length** — override `fitted(String document)`. It gets the
+     finished text, after every module's share is merged in, so never cut in `render()`. Divide the text
+     when the tool takes several entries (`CodeRabbitRenderer`), leave guardrails out with the safety
+     buckets last when it takes one (`CodeRabbitInstructionsRenderer`, `InstructionCap`), and have the
+     build say what was left out. A limit that only makes the tool drop that one file belongs in
+     `RuleFileLengthRule` as a warning.
    - **JSON or TOML output whose content varies with the annotations** — override
      `wholeFileMerge()` instead. Those files carry no markers, so they are whole-file overwrites and
      without a merge a reactor publishes whichever module compiled last. `PrAgentRenderer`

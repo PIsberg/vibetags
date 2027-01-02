@@ -34,7 +34,7 @@ class ServiceRoutingContractTest {
         "aider_conventions", "windsurf", "zed", "gemini_md", "junie", "junie_agents",
         "claude_local", "claude_skill", "agents_skill", "replit", "goose",
         "gemini_styleguide", "greptile_rules",
-        "codebuddy", "tabnine_cli", "bugbot");
+        "codebuddy", "tabnine_cli", "bugbot", "coderabbit_instructions");
 
     @Test
     void exactlyTheInstructionAggregatesAreRouted(@TempDir Path root) {

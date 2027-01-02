@@ -243,7 +243,8 @@ class AIGuardrailProcessorUnitTest {
             "testing",
             // The 2027-01 audit
             "qwen_granular", "codebuddy", "codebuddy_granular", "qoder_granular", "openhands_granular",
-            "tabnine_cli", "tabnine_ignore", "kiro_ignore", "gemini_ignore", "bugbot", "gitlab_duo"
+            "tabnine_cli", "tabnine_ignore", "kiro_ignore", "gemini_ignore", "bugbot", "gitlab_duo",
+            "coderabbit_instructions"
         );
         assertEquals(expected, active, "Only primary opt-in services should be in the active resolution set");
         assertFalse(active.contains("codex"),

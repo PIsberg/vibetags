@@ -101,7 +101,9 @@ public enum Platform {
     ANTIGRAVITY_SAFETY("antigravity_safety"),
     GEMINI_IGNORE("gemini_ignore"),
     BUGBOT("bugbot"),
-    GITLAB_DUO("gitlab_duo");
+    GITLAB_DUO("gitlab_duo"),
+    // CodeRabbit's instruction document, the one place for them beside a version 3 .coderabbit.yaml
+    CODERABBIT_INSTRUCTIONS("coderabbit_instructions");
 
     private static final Map<String, Platform> BY_SERVICE_KEY = new HashMap<>();
 

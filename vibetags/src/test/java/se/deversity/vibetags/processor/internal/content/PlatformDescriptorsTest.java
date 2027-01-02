@@ -114,7 +114,8 @@ class PlatformDescriptorsTest {
         "antigravity_safety|.agents/rules/+vibetags-safety.md|implicit|file",
         "gemini_ignore|.geminiignore|opt-in|file",
         "bugbot|.cursor/BUGBOT.md|opt-in|file",
-        "gitlab_duo|.gitlab/duo/mr-review-instructions.yaml|opt-in|file"
+        "gitlab_duo|.gitlab/duo/mr-review-instructions.yaml|opt-in|file",
+        "coderabbit_instructions|.coderabbit/instructions/vibetags.md|opt-in|file"
     );
 
     @Test

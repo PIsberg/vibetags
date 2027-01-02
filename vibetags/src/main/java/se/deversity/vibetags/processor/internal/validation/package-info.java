@@ -14,7 +14,8 @@
  * {@link se.deversity.vibetags.processor.internal.validation.YamlOptInRule}, which
  * {@code ServiceRegistry} also asks before the file counts as opted in.
  * {@link se.deversity.vibetags.processor.internal.validation.RuleFileLengthRule} measures the written
- * rule files and is run by {@code RuleFileLengthWarner}. The element rules:
+ * rule files, and CodeRabbit's instruction document, and is run by {@code RuleFileLengthWarner}. The
+ * element rules:
  *
  * <ul>
  *   <li>{@link se.deversity.vibetags.processor.internal.validation.PairRule} — two annotations that

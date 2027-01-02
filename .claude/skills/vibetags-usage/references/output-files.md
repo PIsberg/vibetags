@@ -53,6 +53,7 @@ Part of the `vibetags-usage` skill; [SKILL.md](../SKILL.md) holds setup and the 
 | `.goosehints` | goose (Block) |
 | `TESTING.md` | No tool reads it by name. Routing target: a round that compiles test code writes its non-safety guardrails here instead of into the always-loaded files, which keep the six safety annotations and gain a pointer |
 | `.coderabbit.yaml` | CodeRabbit (AI PR reviewer). Not written into a file that sets `version: 3`; the build warns |
+| `.coderabbit/instructions/vibetags.md` | CodeRabbit, `version: 3` or `version: 2`; use it instead of `.coderabbit.yaml`, not beside it. Build before committing it: CodeRabbit stops the review on an empty one. Kept under CodeRabbit's 20,000 characters, and the build warns with the number of guardrails left out |
 | `.cursor/BUGBOT.md` | Cursor Bugbot (AI PR reviewer) |
 | `.gitlab/duo/mr-review-instructions.yaml` | GitLab Duo Code Review. Not written into a file with an `instructions:` list of its own; the build warns |
 | `.pr_agent.toml` | Qodo/Codium PR-Agent (AI PR reviewer) |

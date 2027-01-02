@@ -11,6 +11,7 @@ import se.deversity.vibetags.processor.internal.content.platforms.BugbotRenderer
 import se.deversity.vibetags.processor.internal.content.platforms.ClaudeLocalRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.ClaudeRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.ClaudeSkillRenderer;
+import se.deversity.vibetags.processor.internal.content.platforms.CodeRabbitInstructionsRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.CodeRabbitRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.CodexRenderer;
 import se.deversity.vibetags.processor.internal.content.platforms.CopilotRenderer;
@@ -90,6 +91,7 @@ public final class PlatformDescriptors {
     private static final ClaudeLocalRenderer CLAUDE_LOCAL_RENDERER = new ClaudeLocalRenderer();
     private static final ClaudeSkillRenderer CLAUDE_SKILL_RENDERER = new ClaudeSkillRenderer();
     private static final CodeRabbitRenderer CODERABBIT_RENDERER = new CodeRabbitRenderer();
+    private static final CodeRabbitInstructionsRenderer CODERABBIT_INSTRUCTIONS_RENDERER = new CodeRabbitInstructionsRenderer();
     private static final PrAgentRenderer PR_AGENT_RENDERER = new PrAgentRenderer();
     private static final RooModesRenderer ROO_MODES_RENDERER = new RooModesRenderer();
     private static final LocksReportRenderer LOCKS_REPORT_RENDERER = new LocksReportRenderer();
@@ -261,7 +263,10 @@ public final class PlatformDescriptors {
         new PlatformDescriptor("gemini_ignore", ".geminiignore", Kind.FILE, null, Platform.GEMINI_IGNORE, IGNORE_FILE_RENDERER, "Gemini CLI", true),
         // Pull-request reviewers.
         new PlatformDescriptor("bugbot", ".cursor/BUGBOT.md", Kind.FILE, null, Platform.BUGBOT, BUGBOT_RENDERER, null, false),
-        new PlatformDescriptor("gitlab_duo", ".gitlab/duo/mr-review-instructions.yaml", Kind.FILE, null, Platform.GITLAB_DUO, GITLAB_DUO_RENDERER, null, false)
+        new PlatformDescriptor("gitlab_duo", ".gitlab/duo/mr-review-instructions.yaml", Kind.FILE, null, Platform.GITLAB_DUO, GITLAB_DUO_RENDERER, null, false),
+        // CodeRabbit's instruction directory, for a version 3 .coderabbit.yaml, which has no place for the
+        // block above, and for version 2 as well. Opted into by the file: a project keeps its own there.
+        new PlatformDescriptor("coderabbit_instructions", ".coderabbit/instructions/vibetags.md", Kind.FILE, null, Platform.CODERABBIT_INSTRUCTIONS, CODERABBIT_INSTRUCTIONS_RENDERER, null, false)
     );
 
     private static final Map<String, PlatformDescriptor> BY_KEY = indexByKey();

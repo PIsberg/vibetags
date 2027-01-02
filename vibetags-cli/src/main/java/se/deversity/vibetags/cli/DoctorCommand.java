@@ -110,7 +110,8 @@ final class DoctorCommand {
     /**
      * Names each YAML file that is present and deliberately not written, for the same reason the
      * processor warns about it: presence is the opt-in, so silence would read as a broken install.
-     * A note, unless an earlier build's block is still in the file, which is what breaks it.
+     * A note, unless an earlier build's block is still in the file, which is what breaks it, and
+     * nothing when the same tool gets the guardrails from another file that is opted in.
      */
     private void explainBlockedYaml(Map<String, Path> serviceFiles) {
         serviceFiles.forEach((key, path) -> {
@@ -119,6 +120,9 @@ final class DoctorCommand {
                 return;
             }
             boolean hasBlock = tryRead(path).map(YamlOptInRule::carriesBlock).orElse(false);
+            if (!hasBlock && ServiceRegistry.servedElsewhere(reason, serviceFiles)) {
+                return;
+            }
             String message = YamlOptInRule.message(reason, PathStrings.relative(dir, path), hasBlock);
             if (hasBlock) {
                 problems.add(message);

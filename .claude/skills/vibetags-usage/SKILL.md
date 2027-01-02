@@ -171,6 +171,7 @@ mkdir -p .aiassistant/rules                # JetBrains AI Assistant (granular pe
 mkdir -p .augment/rules                    # Augment Code (granular per-class rules)
 touch .goosehints                          # goose (Block)
 touch .coderabbit.yaml .pr_agent.toml     # AI PR reviewers (CodeRabbit, unless the file says version: 3; PR-Agent)
+mkdir -p .coderabbit/instructions && touch .coderabbit/instructions/vibetags.md  # CodeRabbit with version: 3, instead of .coderabbit.yaml; build before committing it
 mkdir -p .cursor && touch .cursor/BUGBOT.md  # Cursor Bugbot (AI PR reviewer)
 mkdir -p .gitlab/duo && touch .gitlab/duo/mr-review-instructions.yaml  # GitLab Duo Code Review
 touch .repomixignore .gitingestignore .gptignore  # Context packers

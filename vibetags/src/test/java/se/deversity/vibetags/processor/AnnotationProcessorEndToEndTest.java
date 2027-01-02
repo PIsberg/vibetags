@@ -492,8 +492,8 @@ class AnnotationProcessorEndToEndTest {
 
         assertTrue(content.contains("> Complete AI guardrail configuration generated from source annotations by VibeTags"),
             "llms-full.txt should contain a summary blockquote mentioning VibeTags");
-        assertTrue(content.contains("Windsurf") || content.contains("Claude 4.6") || content.contains("Gemini"),
-            "llms-full.txt should mention large-context LLMs");
+        assertTrue(content.contains("AI tools with large context windows may load this file directly"),
+            "llms-full.txt should say who it is for, without naming products that go out of date (#1371)");
     }
 
     @Test

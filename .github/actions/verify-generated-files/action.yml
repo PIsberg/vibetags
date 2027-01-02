@@ -35,7 +35,7 @@ runs:
           .codeiumignore \
           GEMINI.md \
           .repomixignore .gitingestignore .gptignore .rooignore .continueignore .augmentignore .devinignore \
-          .coderabbit.yaml .pr_agent.toml .roomodes \
+          .coderabbit.yaml .coderabbit/instructions/vibetags.md .pr_agent.toml .roomodes \
           .clinerules/com-example-payment-PaymentProcessor.md .clinerules/+vibetags-safety.md \
           .junie/guidelines.md .junie/AGENTS.md \
           CLAUDE.local.md .claude/skills/vibetags-guardrails/SKILL.md TESTING.md \

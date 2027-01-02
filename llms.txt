@@ -46,7 +46,7 @@ Orientation facts: build order is `vibetags-annotations` → `vibetags` → `vib
 
 > AI guardrail rules generated from source annotations by VibeTags.
 
-AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to all AI assistants including Windsurf Cascade, Cursor, Claude, GitHub Copilot, and Gemini.
+AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to every AI assistant that reads this file.
 
 ## Locked Files
 - [AIGuardrailProcessor.generateFiles()](se.deversity.vibetags.processor.AIGuardrailProcessor.generateFiles()): Step order is load-bearing: fingerprint check → sidecar write → sidecar read → merge → file write → cache flush; reordering steps silently skips regeneration or corrupts multi-module output

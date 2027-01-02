@@ -94,7 +94,8 @@ class NewPlatformsV4EndToEndTest {
         String content = harness.readFile(".coderabbit.yaml");
         assertTrue(content.contains("reviews:"), "should declare reviews block");
         assertTrue(content.contains("path_instructions:"), "should declare path_instructions");
-        assertTrue(content.contains("**/*.java"), "should target Java sources");
+        assertTrue(content.contains("path: \"**/*.{java,kt,groovy,scala}\""),
+            "should target the sources of every language VibeTags reads");
         assertTrue(content.contains("PaymentProcessor"), "should mention @AILocked element");
         assertTrue(content.contains("# VIBETAGS-START"), "yaml should use hash markers");
     }

@@ -421,7 +421,8 @@ class AIGuardrailProcessorProcessTest {
             // safety files Kiro and Antigravity need now that their rules are glob-scoped
             "qwen_granular", "codebuddy", "codebuddy_granular", "qoder_granular", "qoder_safety",
             "openhands_granular", "openhands_safety", "tabnine_cli", "tabnine_ignore", "kiro_ignore",
-            "kiro_safety", "antigravity_safety", "gemini_ignore", "bugbot", "gitlab_duo"
+            "kiro_safety", "antigravity_safety", "gemini_ignore", "bugbot", "gitlab_duo",
+            "coderabbit_instructions"
         );
         assertEquals(expectedKeys, map.keySet(),
             "buildServiceFileMap must return exactly the expected set of keys");

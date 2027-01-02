@@ -564,6 +564,21 @@ class DoctorCommandTest {
         assertFalse(out().contains("coderabbit -> "), "and it is not listed as active:\n" + out());
     }
 
+    /** The document has the guardrails, so there is nothing to explain and nothing to do (#1370). */
+    @Test
+    void codeRabbitV3FileBesideItsDocument_isNotMentioned() throws Exception {
+        mavenProjectWiredForVibeTags();
+        Files.writeString(dir.resolve(".coderabbit.yaml"), "version: 3\n");
+        Files.createDirectories(dir.resolve(".coderabbit/instructions"));
+        Files.writeString(dir.resolve(".coderabbit/instructions/vibetags.md"), "");
+
+        int code = doctor();
+
+        assertEquals(0, code, out());
+        assertFalse(out().contains("version: 3"), out());
+        assertTrue(out().contains("coderabbit_instructions -> "), out());
+    }
+
     /** Here something is broken: CodeRabbit ignores the whole file until the old block is deleted. */
     @Test
     void codeRabbitV3FileWithAnOldBlock_needsAction() throws Exception {

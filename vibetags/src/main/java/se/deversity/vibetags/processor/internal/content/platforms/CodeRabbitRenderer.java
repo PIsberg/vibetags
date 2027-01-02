@@ -1,6 +1,7 @@
 package se.deversity.vibetags.processor.internal.content.platforms;
 
 import se.deversity.vibetags.processor.model.GuardrailModel;
+import se.deversity.vibetags.processor.internal.content.InstructionCap;
 import se.deversity.vibetags.processor.internal.content.Platform;
 import se.deversity.vibetags.processor.internal.content.PlatformRenderer;
 import se.deversity.vibetags.processor.internal.content.RenderingContext;
@@ -12,6 +13,17 @@ import se.deversity.vibetags.processor.internal.content.YamlMergeShape;
  * VibeTags guardrails during AI review.
  */
 public final class CodeRabbitRenderer implements PlatformRenderer {
+
+    private static final String ANCHOR = "      instructions: |";
+
+    /** Every JVM language an annotation can sit in; CodeRabbit's globs are minimatch, which has braces. */
+    private static final String ENTRY = "    - path: \"**/*.{java,kt,groovy,scala}\"\n" + ANCHOR + "\n";
+
+    private static final String LEAD =
+        "Enforce the following VibeTags guardrails during review. Flag any change that violates them:";
+
+    private static final int INDENT = 8;
+
     @Override
     public String render(GuardrailModel model, Platform platform, RenderingContext context) {
         StringBuilder sb = new StringBuilder(1024);
@@ -21,16 +33,13 @@ public final class CodeRabbitRenderer implements PlatformRenderer {
           .append("reviews:\n")
           .append("  high_level_summary: true\n")
           .append("  path_instructions:\n")
-          .append("    - path: \"**/*.java\"\n")
-          .append("      instructions: |\n");
+          .append(ENTRY);
 
         String block = GuardrailInstructionBlock.build(model);
         if (block.isBlank()) {
             sb.append("        No VibeTags guardrails are currently declared.\n");
         } else {
-            sb.append("        Enforce the following VibeTags guardrails during review. ")
-              .append("Flag any change that violates them:\n")
-              .append(GuardrailInstructionBlock.indent(block.strip(), 8));
+            sb.append(GuardrailInstructionBlock.indent(LEAD + "\n" + block.strip(), INDENT));
         }
         return sb.toString();
     }
@@ -43,7 +52,30 @@ public final class CodeRabbitRenderer implements PlatformRenderer {
      */
     @Override
     public YamlMergeShape mergeShape() {
-        return YamlMergeShape.appended("      instructions: |", 8,
+        return YamlMergeShape.appended(ANCHOR, INDENT,
             "        No VibeTags guardrails are currently declared.");
+    }
+
+    /**
+     * Divides a text over CodeRabbit's limit into several entries for the same glob. Done here, on the
+     * merged document, rather than in {@link #render}: each module's rendering can be within the limit
+     * and the reactor's one text over it.
+     */
+    @Override
+    public String fitted(String document) {
+        // The anchor and not the whole entry: a sidecar an earlier version wrote has another glob.
+        int anchor = document.indexOf(ANCHOR + "\n");
+        int start = anchor + ANCHOR.length() + 1;
+        String text = anchor < 0 ? "" : document.substring(start).stripIndent().stripTrailing();
+        if (text.length() <= InstructionCap.BUDGET) {
+            return document;
+        }
+        StringBuilder sb = new StringBuilder(document.length() + 1024).append(document, 0, start);
+        String separator = "";
+        for (String piece : InstructionCap.pieces(text, InstructionCap.BUDGET - LEAD.length() - 1)) {
+            sb.append(separator).append(GuardrailInstructionBlock.indent(piece, INDENT));
+            separator = ENTRY + " ".repeat(INDENT) + LEAD + "\n";
+        }
+        return sb.toString();
     }
 }

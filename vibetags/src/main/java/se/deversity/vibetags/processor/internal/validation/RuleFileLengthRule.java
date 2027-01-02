@@ -1,5 +1,8 @@
 package se.deversity.vibetags.processor.internal.validation;
 
+import se.deversity.vibetags.processor.internal.FrontMatter;
+import se.deversity.vibetags.processor.internal.content.InstructionCap;
+
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -16,7 +19,9 @@ import java.util.List;
  * {@code +vibetags-safety.md}, the one file that carries every safety bucket. docs.qoder.com gives
  * {@code .qoder/rules/} "a limit of 8 KiB per file" for what Qoder CLI loads by itself, and points the
  * agent at the file for the rest; its second limit, 16 KiB for every rule loaded together, depends on
- * the session and is not checked. The legacy {@code .windsurfrules} file and the 6,000-character
+ * the session and is not checked. CodeRabbit's document has a cap too, which VibeTags keeps to by
+ * leaving guardrails out (see {@link InstructionCap}), so there the finding is either how many, or that
+ * text written by hand took the file over it. The legacy {@code .windsurfrules} file and the 6,000-character
  * global rules file are not covered: the docs give the first no cap, and VibeTags never writes the
  * second. No other granular directory VibeTags writes has a per-file cap in its vendor's docs;
  * docs/PLATFORMS.md lists what was checked.
@@ -53,6 +58,9 @@ public final class RuleFileLengthRule {
     public static final List<String> CAPPED_DIRECTORIES =
         List.of("devin_granular", "windsurf_granular", ANTIGRAVITY, QODER);
 
+    /** CodeRabbit's document, one file and not a directory of them, so not in {@link #CAPPED_DIRECTORIES}. */
+    public static final String CODERABBIT_INSTRUCTIONS = "coderabbit_instructions";
+
     private RuleFileLengthRule() {
     }
 
@@ -66,12 +74,20 @@ public final class RuleFileLengthRule {
         return switch (serviceKey) {
             case ANTIGRAVITY -> ANTIGRAVITY_RULE_FILE_BYTES;
             case QODER -> QODER_RULE_FILE_BYTES;
+            case CODERABBIT_INSTRUCTIONS -> InstructionCap.MAX_CHARS;
             default -> WORKSPACE_RULE_FILE_LIMIT;
         };
     }
 
-    /** The length of {@code content} as {@code serviceKey}'s cap counts it: UTF-8 bytes, or UTF-16 code units. */
+    /**
+     * The length of {@code content} as {@code serviceKey}'s cap counts it: UTF-8 bytes, or UTF-16 code
+     * units. CodeRabbit's cap is on the instruction, which starts after the front matter.
+     */
     public static int length(String serviceKey, String content) {
+        if (CODERABBIT_INSTRUCTIONS.equals(serviceKey)) {
+            int headerEnd = FrontMatter.end(content);
+            return headerEnd < 0 ? content.length() : Math.max(0, content.length() - headerEnd - 1);
+        }
         return countsBytes(serviceKey) ? content.getBytes(StandardCharsets.UTF_8).length : content.length();
     }
 
@@ -90,6 +106,11 @@ public final class RuleFileLengthRule {
      *                   shrinks, so the remedy is the other file that can carry the tier
      */
     public static String message(String serviceKey, String shownPath, int length, boolean safetyFile) {
+        if (CODERABBIT_INSTRUCTIONS.equals(serviceKey)) {
+            return shownPath + " is " + length + " characters after its front matter, over the " + limit(serviceKey)
+                + " CodeRabbit accepts for one instruction, and CodeRabbit stops the review on a document it"
+                + " rejects. Move the text outside the VibeTags block to a document of its own beside it.";
+        }
         String remedy = safetyFile
             ? safetyRemedy(serviceKey)
             : "Split the role that groups these elements in .vibetags-roles, or shorten the annotation text.";
@@ -104,6 +125,19 @@ public final class RuleFileLengthRule {
                 + " say whether the rest is cut or the file is dropped; either way guardrails in it may not reach"
                 + " the agent. ";
         } + remedy;
+    }
+
+    /**
+     * The diagnostic for a CodeRabbit document that was kept under its cap, without the
+     * {@code VibeTags: } prefix.
+     *
+     * @param count how many guardrails are not in it, from {@link InstructionCap#leftOut}
+     */
+    public static String leftOutMessage(String shownPath, int count) {
+        return shownPath + " leaves out " + count + (count == 1 ? " guardrail" : " guardrails")
+            + ", because CodeRabbit accepts " + InstructionCap.MAX_CHARS + " characters for one instruction. The"
+            + " safety annotations were placed first. Shorten the annotation text, or see every guardrail in the"
+            + " other files CodeRabbit reads, such as CLAUDE.md.";
     }
 
     /** The other always-loaded file each tool reads, which the safety file points at once it carries the tier. */

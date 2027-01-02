@@ -3,14 +3,18 @@ package se.deversity.vibetags.processor.internal.content.platforms;
 import org.junit.jupiter.api.Test;
 import se.deversity.vibetags.annotations.*;
 import se.deversity.vibetags.processor.internal.AnnotationCollector;
+import se.deversity.vibetags.processor.internal.content.InstructionCap;
 
 import javax.annotation.processing.RoundEnvironment;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.Name;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
@@ -267,6 +271,22 @@ class GuardrailInstructionBlockTest {
                     + "' formatter's tag '" + entry.getValue() + "' — missing means "
                     + "FormatterRegistry." + entry.getKey() + "().format(...) was never invoked");
         }
+    }
+
+    /**
+     * {@link InstructionCap} finds the guardrails in the finished document by how this block writes
+     * them, and keeps the safety ones longest. A formatter that changed its tag would lose that place.
+     */
+    @Test
+    void build_everyGuardrailIsABulletTheCapCanReadAndTellTheSafetyOnes() {
+        List<String> bullets = GuardrailInstructionBlock.build(buildFullCollector().model()).lines()
+            .filter(line -> !line.isBlank()).toList();
+
+        assertEquals(List.of(), bullets.stream().filter(line -> !line.startsWith("- `com.example.")).toList());
+        assertEquals(Set.of("Locked", "Ignore", "Audit", "Privacy", "Core", "Secure"),
+            bullets.stream().filter(InstructionCap::isSafetyBullet)
+                .map(line -> line.substring("- `com.example.".length(), line.indexOf('`', 3)))
+                .collect(Collectors.toSet()));
     }
 
     @Test

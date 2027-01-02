@@ -25,7 +25,7 @@
 
 **VibeTags** is a compile-time Java annotation processor that generates AI platform-specific guardrail files from source annotations — zero runtime overhead, all from a single `mvn compile`.
 
-> <a name="project-facts"></a>**At a glance:** **44 annotations** → guardrails for **33 AI platforms**, written as **57 config files** and **20 scoped-rule directories**. These numbers are the single source of truth for the project's scope; other docs link back here rather than restating them. A platform is a tool, not a file — Cursor is one platform with both `.cursorrules` and `.cursorignore`. (All four counts verified by `ProjectFactsConsistencyTest`.)
+> <a name="project-facts"></a>**At a glance:** **44 annotations** → guardrails for **33 AI platforms**, written as **58 config files** and **20 scoped-rule directories**. These numbers are the single source of truth for the project's scope; other docs link back here rather than restating them. A platform is a tool, not a file — Cursor is one platform with both `.cursorrules` and `.cursorignore`. (All four counts verified by `ProjectFactsConsistencyTest`.)
 
 ## Why VibeTags?
 
@@ -479,7 +479,7 @@ Generated configuration files work out-of-the-box with the [**AI platforms**](#p
 - **Tabnine** (`TABNINE.md` and `.tabnineignore`, for Tabnine CLI)
 
 #### AI pull-request reviewers
-- **CodeRabbit** (`.coderabbit.yaml`) — `reviews.path_instructions` that flag PRs violating guardrails. A `version: 3` file is left alone ([why](docs/PLATFORMS.md#a-yaml-file-the-generated-block-would-break))
+- **CodeRabbit** (`.coderabbit.yaml`) — `reviews.path_instructions` that flag PRs violating guardrails. A `version: 3` file is left alone ([why](docs/PLATFORMS.md#a-yaml-file-the-generated-block-would-break)); there use `.coderabbit/instructions/vibetags.md`, which works with either version ([details](docs/PLATFORMS.md#coderabbit-two-places-and-a-20000-character-limit))
 - **Cursor** (`.cursor/BUGBOT.md`) - review rules for Bugbot, which does not read `.cursor/rules/`
 - **GitLab Duo** (`.gitlab/duo/mr-review-instructions.yaml`) - instructions for Duo Code Review (Premium and Ultimate)
 - **Qodo / Codium PR-Agent** (`.pr_agent.toml`) — `extra_instructions` for the reviewer and code-suggestion tools

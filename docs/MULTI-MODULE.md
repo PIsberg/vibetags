@@ -69,6 +69,10 @@ terminate a block scalar).
 `YamlMergeShapeContractTest` renders each platform and fails if a declaration no longer matches what
 its renderer writes, or if a new YAML platform ships without one.
 
+CodeRabbit takes at most 20,000 characters per instruction, which several modules can fill together. The
+merged text is divided into more `path_instructions` entries then, and a module's text may continue in the
+next one ([PLATFORMS.md](PLATFORMS.md#coderabbit-two-places-and-a-20000-character-limit)).
+
 ### JSON and TOML outputs merge differently again
 
 The marker-free files — `.pr_agent.toml`, and Mentat's `.mentatconfig.json` until 1.4.0 removed it

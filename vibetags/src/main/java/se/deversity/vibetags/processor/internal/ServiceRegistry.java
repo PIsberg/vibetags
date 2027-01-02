@@ -259,6 +259,16 @@ public final class ServiceRegistry {
     }
 
     /**
+     * Whether the guardrails kept out of a file for {@code reason} reach the same tool through another
+     * file that is opted in, so that nobody has to act on it (see {@link YamlOptInRule#insteadOf}).
+     */
+    public static boolean servedElsewhere(YamlOptInRule.Reason reason, Map<String, Path> allServiceFiles) {
+        String instead = YamlOptInRule.insteadOf(reason);
+        Path path = instead == null ? null : allServiceFiles.get(instead);
+        return path != null && Files.isRegularFile(path);
+    }
+
+    /**
      * True when the service writes a directory of per-element rule files rather than a single file.
      *
      * <p>The one definition of that distinction, for everything that has to know which kind of entry

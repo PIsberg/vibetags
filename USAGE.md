@@ -623,6 +623,7 @@ mkdir -p .greptile && touch .greptile/rules.md     # Greptile (AI PR reviewer, r
 touch .greptile/config.json                        # Greptile (@AIIgnore paths; only a span inside ignorePatterns is VibeTags')
 touch greptile.json                                # Greptile (legacy form; only a span inside two values is VibeTags')
 touch .coderabbit.yaml                             # CodeRabbit (AI PR reviewer; a version: 3 file is left alone)
+# mkdir -p .coderabbit/instructions && touch .coderabbit/instructions/vibetags.md  # CodeRabbit with version: 3, instead of the line above. Build before you commit it
 mkdir -p .cursor && touch .cursor/BUGBOT.md        # Cursor Bugbot (AI PR reviewer)
 mkdir -p .gitlab/duo && touch .gitlab/duo/mr-review-instructions.yaml  # GitLab Duo Code Review
 mkdir -p .github && touch .github/copilot-instructions.md  # GitHub Copilot

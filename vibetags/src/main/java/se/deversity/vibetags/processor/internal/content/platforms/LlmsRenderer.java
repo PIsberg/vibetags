@@ -196,15 +196,14 @@ public final class LlmsRenderer implements PlatformRenderer {
             sb.append("# ").append(projectName).append(" — AI Guardrail Rules\n")
               .append("> Complete AI guardrail configuration generated from source annotations by VibeTags.\n\n")
               .append("This document contains the full set of AI guardrail rules for this project. ")
-              .append("AI tools with large context windows (such as Windsurf Cascade, Claude 4.6, or Gemini 1.5 Pro) ")
+              .append("AI tools with large context windows ")
               .append("may load this file directly instead of fetching individual documentation pages.\n\n");
         } else {
             sb.append("# ").append(projectName).append("\n\n")
               .append("> AI guardrail rules generated from source annotations by VibeTags.\n\n")
               .append("AI tools reading this file should respect the guardrails defined below. ")
               .append("These rules were extracted from Java source annotations at compile time ")
-              .append("and apply to all AI assistants including Windsurf Cascade, Cursor, Claude, ")
-              .append("GitHub Copilot, and Gemini.\n\n");
+              .append("and apply to every AI assistant that reads this file.\n\n");
         }
     }
 

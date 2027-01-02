@@ -2,6 +2,7 @@ package se.deversity.vibetags.processor.internal;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
+import org.slf4j.event.Level;
 import se.deversity.vibetags.processor.internal.content.PlatformRendererRegistry;
 import se.deversity.vibetags.processor.internal.validation.DuplicateYamlKeyRule;
 import se.deversity.vibetags.processor.internal.validation.ValidationContext;
@@ -49,13 +50,13 @@ public final class HandAuthoredYamlKeyWarner {
             String serviceKey = service.getKey();
             Path file = service.getValue();
             if (PlatformRendererRegistry.mergeShapeFor(serviceKey) != null && Files.isRegularFile(file)) {
-                warnFile(messager, log, displayRoot, serviceKey, file);
+                warnFile(messager, log, displayRoot, serviceKey, file, serviceFiles);
             }
         }
     }
 
     private static void warnFile(Messager messager, @Nullable Logger log, Path displayRoot,
-                                 String serviceKey, Path file) {
+                                 String serviceKey, Path file, Map<String, Path> serviceFiles) {
         String[] markers = GuardrailFileWriter.getMarkersFor(GuardrailFileWriter.fileName(file));
         if (markers == null) {
             return;
@@ -75,12 +76,13 @@ public final class HandAuthoredYamlKeyWarner {
         YamlOptInRule.Reason blocked = YamlOptInRule.blockedBy(serviceKey, content);
         if (blocked != null) {
             boolean hasBlock = YamlOptInRule.carriesBlock(content);
-            messager.printMessage(Diagnostic.Kind.WARNING,
-                ValidationContext.PREFIX + YamlOptInRule.message(blocked, shown, hasBlock));
-            if (log != null) {
-                log.warn("platform.skip key={} file={} reason={} blockOnDisk={}",
-                    serviceKey, shown, blocked.logValue(), hasBlock);
+            // An old block still breaks the file, whatever else the tool reads.
+            boolean needsAction = hasBlock || !ServiceRegistry.servedElsewhere(blocked, serviceFiles);
+            if (needsAction) {
+                messager.printMessage(Diagnostic.Kind.WARNING,
+                    ValidationContext.PREFIX + YamlOptInRule.message(blocked, shown, hasBlock));
             }
+            logWithheld(log, needsAction ? Level.WARN : Level.INFO, serviceKey, shown, blocked, hasBlock);
             return; // nothing of VibeTags' is written there, so no key can collide
         }
         Set<String> owned = DuplicateYamlKeyRule.ownedKeys(serviceKey);
@@ -91,6 +93,14 @@ public final class HandAuthoredYamlKeyWarner {
                 log.warn("validation.duplicate-yaml-key file={} key={} handLine={} generatedLine={} readLine={}",
                     shown, finding.key(), finding.handLine(), finding.generatedLine(), finding.readLine());
             }
+        }
+    }
+
+    private static void logWithheld(@Nullable Logger log, Level level, String serviceKey, String shown,
+                                    YamlOptInRule.Reason blocked, boolean hasBlock) {
+        if (log != null) {
+            log.atLevel(level).log("platform.skip key={} file={} reason={} blockOnDisk={}",
+                serviceKey, shown, blocked.logValue(), hasBlock);
         }
     }
 

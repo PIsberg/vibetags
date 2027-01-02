@@ -93,6 +93,7 @@ fails the build for a generated `.yaml` with no declaration, so this is hard to 
 | `.junie/guidelines.md` | JetBrains Junie (legacy, still supported, not deprecated) | Markdown |
 | `replit.md` | Replit Agent | Markdown |
 | `.coderabbit.yaml` | CodeRabbit (AI PR reviewer; not written into a `version: 3` file, see [below](#a-yaml-file-the-generated-block-would-break)) | YAML (`reviews.path_instructions`) |
+| `.coderabbit/instructions/vibetags.md` | CodeRabbit (the same guardrails as a document, for `version: 3` and `version: 2` alike, see [below](#coderabbit-two-places-and-a-20000-character-limit)) | YAML front-matter (`id`, `name`, `paths`) + Markdown |
 | `.gitlab/duo/mr-review-instructions.yaml` | GitLab Duo Code Review (AI MR reviewer; not written into a file with an `instructions:` list of its own, see [below](#a-yaml-file-the-generated-block-would-break)) | YAML (`instructions`) |
 | `.cursor/BUGBOT.md` | Cursor Bugbot (AI PR reviewer) | Markdown |
 | `.pr_agent.toml` | PR-Agent (AI PR reviewer, community-owned; formerly Qodo/Codium) | TOML (`extra_instructions`) |
@@ -176,8 +177,12 @@ a `.qoder/rules/` file is measured in UTF-8 bytes against 8,192; the combined li
 rules a session loads and is not checked. The warning suggests splitting the role in
 `.vibetags-roles` or shortening the annotation text, and for a directory's `+vibetags-safety.md` it
 names the other file that can carry the safety tier: `.windsurfrules`, `GEMINI.md` for Antigravity,
-a marker pair in `AGENTS.md` for Qoder. Cursor Bugbot truncates a `.cursor/BUGBOT.md` at 30,000
-characters; that file is an aggregate, not a rule file, and is not measured. No other granular
+a marker pair in `AGENTS.md` for Qoder. CodeRabbit's limit is handled differently, because there a file
+over it stops the review: [VibeTags keeps its text under it](#coderabbit-two-places-and-a-20000-character-limit).
+Cursor Bugbot truncates a `.cursor/BUGBOT.md` at 30,000
+characters; that file is an aggregate, not a rule file, and is not measured. Kiro's IDE reports a
+steering file that is always loaded and over 40,000 characters, or 100,000 for all of them together
+(read in the source of version 1.7.76, 2027-01-01); that is a notice and not a cap. No other granular
 directory's vendor documents a per-file cap (checked 2026-09-14): Grok Build says "Files are loaded
 in full, with no size cap" ([docs.x.ai](https://docs.x.ai/build/features/project-rules)); Claude
 Code's 4 MiB limit is stated for `CLAUDE.md`, not for `.claude/rules/`
@@ -579,11 +584,29 @@ and Cline's above; the other four are:
 The last column is the file the same tool also loads every time. When VibeTags writes that one too,
 the safety file shrinks to a sentence naming it, so the tier is not in the prompt twice.
 `AGENTS.md` counts only when VibeTags manages it, which beside another AI file takes a marker pair
-in it (invariant 4). Read at the vendors on 2027-01-01; none of the four tools was run.
+in it (invariant 4). Read at the vendors on 2027-01-01. Antigravity's was also seen in a session of
+its CLI, as [the next section](#rule-files-that-need-the-right-front-matter) says; the other three
+tools were not run.
+
+**In `.agents/rules/` and `.kiro/steering/` the file also sends the agent to the rule files.** Some
+versions of both tools never load a scoped rule by themselves. The safety file, which they do load,
+therefore ends with where the rule file of a class is and that the agent has to open it before it
+changes the class. With a `.vibetags-roles` file the name cannot be worked out from the class, so the
+classes are listed with their role files instead. In a reactor the paragraph is written once, after the
+modules' locks.
+
+This was measured with Antigravity CLI 1.6.5 on Windows, asking it to add a comment to one class
+(2027-01-01 and 2027-01-02). Told only that the rule files load with a matching file, the agent opened
+the class's rule file in 0 of 3 runs. With the text above it did in 5 of 5, and in 2 of 2 with a role
+file, and followed what the file said. Kiro gets the same text because its documentation describes the
+same gap in CLI V1 and V2. That one was not measured.
 
 ### Rule files that need the right front matter
 
-Checked at the vendors on 2027-01-01, and not by running the tools. VibeTags wrote Antigravity's and
+Checked at the vendors on 2027-01-01, and for Antigravity by running its CLI. The other tools were
+not run: Kiro CLI, Qwen Code and Gemini CLI were installed but need a sign-in or an account type this
+project does not have, CodeBuddy, Qoder, OpenHands and Tabnine were not installed, and
+Bugbot, GitLab Duo and CodeRabbit run on their vendors' servers. VibeTags wrote Antigravity's and
 Kiro's rule files with no front matter until then. The next build rewrites the header of every rule
 file it owns and keeps the text outside the markers.
 
@@ -593,11 +616,23 @@ file it owns and keeps the text outside the markers.
   nothing VibeTags wrote there reached the agent. Each file now opens with `trigger: glob`, a quoted
   comma-separated `globs:`, the form of that page's example, and a `description:`, which the page
   says stays in context when the always-on rules pass their 20,000-token budget.
+
+  Antigravity CLI 1.6.5 behaves as the page says for the discarded file and for `trigger: always_on`:
+  without front matter nothing from the directory was in the session, with it the safety file was. It
+  does **not** do what the page says of `glob`, "activates automatically when the agent interacts with
+  files matching any pattern". No `trigger: glob` rule was loaded in any run: with the pattern quoted or
+  bare, as `**/Ranker.java`, `*.java`, `Ranker.java` or a path, while the agent read the file, was
+  given it as `@file`, or edited it. VibeTags keeps `glob`, which is the documented value and the one the
+  Antigravity app and IDE are documented to use (neither was tested), and lets the
+  [safety file](#safety-files-inside-a-rules-directory) tell the agent to open the rule.
 - **Kiro loads a steering file without it on every request.** The
   [steering page](https://kiro.dev/docs/steering/) makes `inclusion: always` the default, so every
   element's rules were in every prompt. Each file now opens with `inclusion: fileMatch` and a
   `fileMatchPattern:` list. Kiro CLI's V1 and V2 engines do not load `fileMatch` files by
-  themselves, V3 and the IDE do. On the older engines only `+vibetags-safety.md` is loaded.
+  themselves, V3 and the IDE do. On the older engines only `+vibetags-safety.md` is loaded, and it
+  tells the agent which file to open. The IDE's own reader (version 1.7.76, source read on 2027-01-01)
+  takes a list, treats a missing `inclusion` as `always`, and reports a pattern with a literal comma in
+  it as a mistake, which is one more reason for the list.
 - **Devin Desktop's `globs:` is quoted.** A bare value that starts with `*` is an alias to a YAML
   parser, and a strict one rejects the block. The Devin docs now quote their own example.
 - **CodeBuddy needs `alwaysApply: false`.** It defaults to true, and then `paths:` is ignored and
@@ -609,11 +644,14 @@ file it owns and keeps the text outside the markers.
 - **Qwen Code and OpenHands take `paths:`**, as Claude Code does
   ([Qwen Code](https://github.com/QwenLM/qwen-code/blob/main/docs/users/features/rules.md),
   [OpenHands](https://docs.openhands.dev/overview/skills/path.md)). Qwen Code loads `.qwen/rules/`
-  only in a workspace the user has trusted.
+  only in a workspace the user has trusted, and only from version 0.15.0: the commit that added the
+  directory is in that release and not in 0.14.5. An older version reads `QWEN.md` alone, whose index
+  names the rule files.
 
 ### Outputs added by the 2027-01 audit
 
-Each path was read in the vendor's own documentation or source on 2027-01-01. No tool was run.
+Each path was read in the vendor's own documentation or source on 2027-01-01. None of these tools was
+run ([why](#rule-files-that-need-the-right-front-matter)).
 
 | Output | What the vendor says |
 |---|---|
@@ -624,6 +662,7 @@ Each path was read in the vendor's own documentation or source on 2027-01-01. No
 | `TABNINE.md`, `.tabnineignore` | "Add project context with a `TABNINE.md` file in your project root"; the CLI's file tools respect `.tabnineignore` ([Tabnine](https://docs.tabnine.com/main/llms-full.txt)). `.tabnine/guidelines/` is unchanged and read by the IDE agent too. |
 | `.kiroignore` | `.gitignore` syntax, files Kiro does not read ([Kiro](https://kiro.dev/docs/kiroignore/)). The IDE reads it once it is listed in its `kiroAgent.agentIgnoreFiles` setting. |
 | `.geminiignore` | Gemini CLI's own exclusion file, `.gitignore` syntax; `.aiexclude` is Gemini Code Assist's ([Gemini CLI](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-ignore.md)). |
+| `.coderabbit/instructions/vibetags.md` | One review instruction per Markdown file, in version 2 and version 3 projects ([CodeRabbit](https://docs.coderabbit.ai/configuration/documents.md)). [Below](#coderabbit-two-places-and-a-20000-character-limit). |
 | `.cursor/BUGBOT.md` | Bugbot, Cursor's PR reviewer, includes it in every review and does not read `.cursor/rules/` ([Bugbot](https://cursor.com/docs/bugbot.md)). Truncated at 30,000 characters. |
 | `.gitlab/duo/mr-review-instructions.yaml` | The file GitLab Duo Code Review takes instructions from, Premium and Ultimate only ([GitLab](https://docs.gitlab.com/user/duo_agent_platform/customize/review_instructions/)). `fileFilters` lists one glob per language, because `{java,kt}` unions work only from GitLab 19.1. |
 
@@ -641,16 +680,51 @@ your own configuration, so the block stays out and every build says why (`platfo
 - **`.coderabbit.yaml` with `version: 3`.** The block is version 2 `reviews.path_instructions`. CodeRabbit's
   [V3 schema](https://docs.coderabbit.ai/getting-started/yaml-configuration.md) "treats unknown keys
   as errors", and a file in error is dropped for the review (read 2027-01-01). A file with no `version:`, or with
-  `version: 2`, is written as before. CodeRabbit reads `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and
+  `version: 2`, is written as before. Version 3 keeps its instructions in files, so create
+  `.coderabbit/instructions/vibetags.md` and the next build
+  [writes the guardrails there](#coderabbit-two-places-and-a-20000-character-limit). With that file the warning and
+  the note from `doctor` stop. CodeRabbit also reads `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and
   `.cursorrules` without configuration
-  ([code guidelines](https://docs.coderabbit.ai/knowledge-base/code-guidelines.md)), so the guardrails in
-  those still arrive. If an earlier build left a block in the file, delete it: VibeTags will not
+  ([code guidelines](https://docs.coderabbit.ai/knowledge-base/code-guidelines.md)). If an earlier build left a block in the file, delete it: VibeTags will not
   rewrite the file to do so, and `doctor` reports it as a problem.
 - **`.gitlab/duo/mr-review-instructions.yaml` with an `instructions:` list of its own.** The block
   opens with the same key, and a document has one of each.
 
 Nothing else about the project changes: the other outputs are generated, and removing the cause is
 enough for the next build to write the block.
+
+### CodeRabbit: two places, and a 20,000-character limit
+
+| | `.coderabbit.yaml` | `.coderabbit/instructions/vibetags.md` |
+|---|---|---|
+| Configuration version | 2 only | 2 and 3 |
+| Where it works | wherever CodeRabbit does | GitHub Cloud with CodeRabbit Cloud only |
+| Over 20,000 characters | divided into more entries, nothing left out | guardrails left out, the safety ones last |
+
+Opt into one. In a version 2 project CodeRabbit applies both, so a project with both sends every
+guardrail twice. **Build before you commit an empty document:** CodeRabbit rejects one with no text, and
+a rejected document stops the review.
+
+CodeRabbit limits one instruction to 20,000 characters, whitespace included, in either place. A project
+of a few hundred annotated elements passes that, and the result would be worse than no guardrails: "One
+invalid document rejects the whole set", and the review stops. So VibeTags keeps its own text at 19,500 characters, which leaves
+room for a few lines of yours:
+
+- **`.coderabbit.yaml`** gets a second `path_instructions` entry for the same files, and a third, each
+  divided between guardrails. CodeRabbit applies every entry that matches a file. Only a single guardrail
+  that is longer than a whole entry is cut, and its text ends with `[cut to fit]`.
+- **The document** is one instruction, so guardrails are left out of it. Those of the six safety
+  annotations are placed first and then the rest, in the order the file has them. The last line says how
+  many are missing and that each one is an annotation in the source. Every build warns with the same
+  number, and `validation.guardrails-left-out` is in `vibetags.log`.
+- **Your own text** in the document counts too, and VibeTags never removes it. When it takes the file over
+  the limit the build says so; move it to a document of its own in the same directory.
+
+Entries cover `**/*.{java,kt,groovy,scala}`. They covered `**/*.java` until 2027-01, so a guardrail in Kotlin,
+Groovy or Scala was in the file and never applied to a change in the code it is about. Read in CodeRabbit's
+pages on [documents](https://docs.coderabbit.ai/configuration/documents.md) and
+[path instructions](https://docs.coderabbit.ai/configuration/path-instructions.md) and in its JSON schemas on
+2027-01-01. It is a hosted service, so no review was run.
 
 **Cline converts the file for you, and nothing is lost when it does.** Creating a workspace rule from
 Cline's UI while a `.clinerules` file exists turns the file into a directory and moves its content

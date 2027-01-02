@@ -86,15 +86,14 @@ final class GranularIndexSection {
         return pairing == null ? null : pairing.extension();
     }
 
-    /** Relative path to the scoped rule file for {@code owner} under {@code platform}'s granular directory. */
-    private static String scopedPath(Platform platform, TaggedElement owner, RenderingContext context) {
+    /** Relative path to the scoped rule file for {@code owner} in {@code dir}, whose files end in {@code suffix}. */
+    private static String scopedPath(@Nullable String dir, @Nullable String suffix, TaggedElement owner,
+                                     RenderingContext context) {
         // Name the file GranularRulesWriter actually wrote: the role-grouped stem when a
         // .vibetags-roles config routes this element, else the per-class qName. Resolving through
         // the same RoleConfig keeps the pointer from dangling to a file that was never written.
         RoleConfig roles = context.roles();
         String stem = roles != null ? roles.granularStemFor(owner) : owner.granularQName();
-        String dir = scopedDir(platform);
-        String suffix = scopedSuffix(platform);
         if (dir == null || suffix == null) {
             // Only reachable if a caller skipped indexActive(), which already required a governing
             // granular key; a bare stem is still a usable pointer, an NPE in a renderer is not.
@@ -104,9 +103,9 @@ final class GranularIndexSection {
     }
 
     /**
-     * The path {@code owner}'s scoped file would have under {@code platform}'s naming convention:
-     * the granular directory, the element's qualified name with every non-alphanumeric character
-     * replaced by {@code -}, and the platform's suffix.
+     * The path {@code owner}'s scoped file would have by the naming convention: the granular
+     * directory, the element's qualified name with every non-alphanumeric character replaced by
+     * {@code -}, and the platform's suffix.
      *
      * <p>When {@link #scopedPath} agrees with this, the index omits the pointer and states the
      * convention once instead: printing a value derived from the FQN next to the FQN it was
@@ -114,9 +113,8 @@ final class GranularIndexSection {
      * config routes several elements onto one shared role file, so the two disagree there and the
      * explicit pointer is kept.
      */
-    private static @Nullable String conventionalPath(Platform platform, TaggedElement owner) {
-        String dir = scopedDir(platform);
-        String suffix = scopedSuffix(platform);
+    private static @Nullable String conventionalPath(@Nullable String dir, @Nullable String suffix,
+                                                     TaggedElement owner) {
         return dir == null || suffix == null ? null : dir + "/" + owner.granularQName() + suffix;
     }
 
@@ -128,9 +126,10 @@ final class GranularIndexSection {
     private static String conventionNote(Platform platform) {
         String dir = scopedDir(platform);
         String suffix = scopedSuffix(platform);
-        if (dir == null || suffix == null) {
-            return "";
-        }
+        return dir == null || suffix == null ? "" : conventionNote(dir, suffix);
+    }
+
+    private static String conventionNote(String dir, String suffix) {
         return " Unless an entry carries an explicit path, its file is "
             + dir + "/{path, every non-alphanumeric character replaced by '-'}" + suffix + ".";
     }
@@ -165,7 +164,7 @@ final class GranularIndexSection {
             .append("    <note>Detailed per-element guardrails for the elements below live in scoped rule files that load automatically when the matching source file is opened.")
             .append(" An elements entry lists names under a shared prefix: in=\"a.b\" listing C, D means a.b.C and a.b.D.")            .append(Escape.xml(conventionNote(platform)))
             .append(" Consult the file before modifying an element.</note>\n");
-        for (IndexLine line : indexLines(platform, owners, context)) {
+        for (IndexLine line : indexLines(scopedDir(platform), scopedSuffix(platform), owners, context)) {
             appendXmlLine(sb, line);
         }
         sb.append("  </scoped_rules>\n")
@@ -214,7 +213,21 @@ final class GranularIndexSection {
             .append(loadsItself
                 ? " Consult the file before modifying an element:\n\n"
                 : " Before modifying an element listed below, open its file with read_file and apply the guardrails there:\n\n");
-        for (IndexLine line : indexLines(platform, owners, context)) {
+        for (IndexLine line : indexLines(scopedDir(platform), scopedSuffix(platform), owners, context)) {
+            appendMarkdownLine(sb, line);
+        }
+    }
+
+    /**
+     * The owners and their files as the same Markdown lines, for a safety file, whose platform has no
+     * pairing to take the directory from. The note goes on the line {@code sb} ends with, owners or
+     * none, so that every module of a reactor writes one and the same paragraph.
+     *
+     * @param dir the rules directory, without a trailing slash; its files are {@code .md}
+     */
+    static void appendMarkdownLines(StringBuilder sb, String dir, RenderingContext context) {
+        sb.append(conventionNote(dir, ".md")).append(context.indexOwners().isEmpty() ? "\n" : "\n\n");
+        for (IndexLine line : indexLines(dir, ".md", context.indexOwners(), context)) {
             appendMarkdownLine(sb, line);
         }
     }
@@ -246,12 +259,13 @@ final class GranularIndexSection {
      * source-set merges working: a line is self-contained, so the main and test rounds' lines can be
      * kept side by side even when both name one package, where a hoisted base differs per round.
      */
-    private static List<IndexLine> indexLines(Platform platform, Set<TaggedElement> owners, RenderingContext context) {
+    private static List<IndexLine> indexLines(@Nullable String dir, @Nullable String suffix,
+                                              Set<TaggedElement> owners, RenderingContext context) {
         List<IndexLine> lines = new ArrayList<>();
         Map<String, IndexLine> groups = new LinkedHashMap<>();
         for (TaggedElement owner : owners) {
-            String path = scopedPath(platform, owner, context);
-            String rules = path.equals(conventionalPath(platform, owner)) ? null : path;
+            String path = scopedPath(dir, suffix, owner, context);
+            String rules = path.equals(conventionalPath(dir, suffix, owner)) ? null : path;
             String prefix = prefixOf(owner);
             if (prefix == null) {
                 IndexLine single = new IndexLine(null, rules);

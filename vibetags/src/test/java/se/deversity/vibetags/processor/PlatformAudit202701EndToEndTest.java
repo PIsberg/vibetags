@@ -155,6 +155,68 @@ class PlatformAudit202701EndToEndTest {
     }
 
     /**
+     * Antigravity CLI 1.6.5 never loaded a {@code trigger: glob} rule when the audit ran it, whatever
+     * the pattern, and always loaded the safety file. So the safety file sends the agent to the rule
+     * file: with the text before this, 0 of 3 runs opened it; with this text, 4 of 4 did (#1369).
+     */
+    @ParameterizedTest
+    @CsvSource({".agents/rules, globs:", ".kiro/steering, fileMatchPattern"})
+    void theSafetyFileSendsTheAgentToARuleFileTheToolMayNotLoad(String dir, String key, @TempDir Path root)
+            throws IOException {
+        String safety = compiled(root, dir + "/").readFile(dir + "/+vibetags-safety.md");
+
+        assertTrue(safety.endsWith("## SCOPED RULES\n"
+            + "Every other guardrail lives in a rule file of its own in " + dir + "/, meant to load when a file its "
+            + key + " pattern matches is in play. Not every version loads them. Before you change or review a class,"
+            + " open its rule file unless its text is already in front of you. The name is the class name with every"
+            + " character that is not a letter or digit replaced by \"-\": com.example.Foo has " + dir
+            + "/com-example-Foo.md. No such file means no further rules for that class.\n"
+            + "<!-- VIBETAGS-END -->\n"), safety);
+        assertTrue(Files.exists(root.resolve(dir + "/com-example-search-Ranker.md")), "the name it gives is the real one");
+    }
+
+    /** A role file is not named after the class, so the sentence above would send the agent nowhere. */
+    @ParameterizedTest
+    @ValueSource(strings = {".agents/rules", ".kiro/steering"})
+    void withRolesTheSafetyFileNamesTheRoleFiles(String dir, @TempDir Path root) throws IOException {
+        Files.writeString(root.resolve(".vibetags-roles"), "search=**/search/**\n");
+
+        ProcessorTestHarness h = compiled(root, dir + "/");
+
+        String safety = h.readFile(dir + "/+vibetags-safety.md");
+        String line = safety.lines().filter(l -> l.startsWith("- `com.example.search.Ranker`")).findFirst().orElse("");
+        String file = line.substring(line.lastIndexOf(' ') + 1).replace("`", "");
+        assertTrue(file.startsWith(dir + "/") && Files.exists(root.resolve(file)), "names a file that exists:\n" + safety);
+        assertTrue(safety.contains("Before you change or review a class listed below, open its rule file"), safety);
+        assertFalse(safety.contains("No such file means"), safety);
+    }
+
+    /** One file for the whole reactor, loaded on every request: the paragraph belongs in it once. */
+    @ParameterizedTest
+    @ValueSource(strings = {".agents/rules", ".kiro/steering", ".qoder/rules"})
+    void aReactorsSafetyFileSaysItOnce(String dir, @TempDir Path root) throws IOException {
+        Files.createDirectories(root.resolve(dir));
+        for (String module : List.of("billing", "payments")) {
+            Path moduleDir = Files.createDirectories(root.resolve(module));
+            Files.writeString(moduleDir.resolve("pom.xml"), "<project><artifactId>" + module + "</artifactId></project>");
+            ProcessorTestHarness h = new ProcessorTestHarness(root, false);
+            h.writeSourceFile(module + "/src/main/java/com/example/" + module + "/Ledger.java",
+                "package com.example." + module + ";\n"
+                    + "@se.deversity.vibetags.annotations.AILocked(reason = \"locked by " + module + "\")\n"
+                    + "@se.deversity.vibetags.annotations.AIContext(focus = \"" + module + "\", avoids = \"none\")\n"
+                    + "public class Ledger {}\n");
+            h.compile();
+            VibeTagsLogger.shutdown();
+        }
+
+        String safety = Files.readString(root.resolve(dir).resolve("+vibetags-safety.md"));
+        assertEquals(1, safety.lines().filter("## SCOPED RULES"::equals).count(), safety);
+        assertTrue(safety.indexOf("## SCOPED RULES") > safety.lastIndexOf("VIBETAGS-MODULE-END"),
+            "after the modules, whose locks it is not part of:\n" + safety);
+        assertTrue(safety.contains("locked by billing") && safety.contains("locked by payments"), safety);
+    }
+
+    /**
      * OpenHands' skill.py: a flat file with {@code paths:} is a path-triggered rule, and one with no
      * front matter is "always active". A header on the safety file would therefore be a mistake.
      */
