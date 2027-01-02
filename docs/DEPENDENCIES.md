@@ -140,6 +140,8 @@ finding its copy.
 | `publish-maven.version`, `publish-maven.sha512` | The Maven `publish.yml` deploys on, and the SHA-512 Apache publishes for its `-bin.tar.gz`, so a runner image update cannot change the Maven a release is built with. It moved from 3.9.16 to 3.10.0 once `central-publishing-maven-plugin` 0.12.0 stopped zipping Maven 3.10's local-repository files into the bundle (#945). The `Central Bundle Shape` job in `build.yml` builds every published module's bundle with it on each pull request, so a bump that breaks bundling is a red pull request rather than a rejected release. Not named `maven.version`: Maven defines that itself, and a property would shadow it for every plugin. | `MAVEN_VERSION` and `MAVEN_SHA512` in the job `env` of `.github/workflows/publish.yml`; `build.yml` reads them from there. |
 | `node.version` | The Node that installs the pinned CLIs below. `EvalsNodePinTest` checks it against the claude CLI's `engines.node`. | `node-version` in `build.yml` (codex-rules job) and `instruction-evals.yml`. |
 | `gh-actions-lock.version` | The `github/gh-actions-lock` gh extension that verifies `.github/workflows/actions.lock` (see below). A precompiled extension installed by release tag, which Dependabot does not track, so `tools/bump-dependencies.sh` reads its latest GitHub release. | `GH_ACTIONS_LOCK_VERSION` in the job `env` of `.github/workflows/actions-lock.yml`. |
+| `jazzer.version` | The fuzzer the Fuzz Smoke job downloads, and the `jazzer-api` jar it compiles the harness against. Both were literals in the workflow until 2027-01-02, and the jar had fallen to 0.24.0 under a 0.30.0 fuzzer with nothing to report it. | The download URL and the `jazzer-api` coordinate in `.github/workflows/fuzz.yml`. The SHA-256 beside the URL is changed by hand; a stale one fails the job. |
+| `code-karta.version` | The CLI that parses the source into `docs/diagrams/codekarta/`. A bump can redraw them, so run `sh tools/generate-architecture-diagrams.sh` and commit the result with it. | `CK_VERSION` in `tools/generate-architecture-diagrams.sh`. |
 
 ## Pinned outside the parent, deliberately
 
@@ -219,14 +221,14 @@ To bump the VibeTags release version itself, use `tools/set-version.sh <version>
 
 ### Versions deliberately not taken
 
-Checked 2026-08-04 against `maven-metadata.xml` on repo1.maven.org, not against a changelog:
+Checked 2027-01-02 against `maven-metadata.xml` on repo1.maven.org, not against a changelog:
 
 | Artifact | Newest published | Why we are not on it |
 |---|---|---|
 | `org.slf4j:slf4j-api` | 2.1.0-alpha1 | Alpha. The 2.0.x line is the stable one. |
-| `maven-compiler-plugin` | 4.0.0-beta-4 | Beta. |
-| `maven-surefire-plugin` | 3.6.0-M1 | Milestone. |
-| `maven-jar-plugin`, `maven-source-plugin` | 4.0.0-beta-1 | Beta. |
+| `maven-compiler-plugin` | 4.0.0-beta-5 | Beta. |
+| `maven-jar-plugin`, `maven-source-plugin` | 4.0.0-beta-2 | Beta. |
+| `org.apache.groovy:groovy` | 7.0.0-alpha-1 | Alpha. |
 
 Re-run the check with, from `vibetags/`:
 

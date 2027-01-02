@@ -72,6 +72,21 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   Groovy and Scala examples, and the ECJ degradation check. `kotlin-stdlib.version` is now
   documented as at least what KSP's API declares, which is how it has been bumped since 2.4.20; the
   comment said it matched.
+- **Every pin moved to its latest stable release again, 2027-01-02.** `async-test-lib` 1.16.0 to
+  1.17.0, `maven-source-plugin` 3.4.0 to 3.5.0, `flatten-maven-plugin` 1.10.1 to 1.10.2, `pmd` 7.30.0
+  to 7.31.0, `maven-enforcer-plugin` 3.7.0 to 3.8.0, `pitest-maven` 1.31.0 to 1.31.1, `groovy` 6.0.1 to
+  6.0.2, `mapstruct` 1.6.3 to 1.7.0. Actions: `harden-runner` 2.24.1, `setup-node` 7.2.0,
+  `claude-code-action` 1.0.298, `codecov-action` 7.2.0, `gradle/actions` 6.5.0, `action-gh-release`
+  3.1.1. CLIs and hooks: `claude-code` 2.1.358, `codex` 0.180.0, `gitleaks` 8.30.1. No generated
+  guardrail file moved. Verified on JDK 25 with the full suite, the BOM, CLI, KSP and load-test
+  builds, the Gradle build of the processor, the basic, Kotlin, Kotlin KSP, Groovy, Scala and
+  processor-compat examples, the ECJ degradation check and the self-check.
+- **Jazzer and code-karta are defined in the parent pom.** Their versions were literals in
+  `fuzz.yml` and `tools/generate-architecture-diagrams.sh`, where neither Dependabot nor the weekly pin
+  report looks: `jazzer-api` was at 0.24.0 under a 0.30.0 fuzzer, and code-karta at 0.1.0 with 0.5.0
+  out. Both now have a `version-mirrors.txt` row and a line in `tools/bump-dependencies.sh`. code-karta
+  0.5.0 redrew the five parsed diagrams: nested types are drawn under their own names, JDK types are
+  gone, and the sequence diagram's participants are covered by the drift gate for the first time.
 
 ### Refactored
 

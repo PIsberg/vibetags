@@ -162,6 +162,11 @@
         <!-- The gh extension actions-lock.yml verifies .github/workflows/actions.lock with. A
              precompiled extension pinned by release tag; Dependabot cannot see it. -->
         <gh-actions-lock.version>0.5.1</gh-actions-lock.version>
+        <!-- The fuzzer fuzz.yml downloads and the API jar it compiles the harness against. The
+             SHA-256 of the download stands beside its URL there and changes with it. -->
+        <jazzer.version>0.30.0</jazzer.version>
+        <!-- The CLI that draws docs/diagrams/codekarta/. Regenerate the diagrams with a bump. -->
+        <code-karta.version>0.5.0</code-karta.version>
     </properties>
 
     <dependencyManagement>
