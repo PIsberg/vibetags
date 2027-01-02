@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/OrderService.java
+globs: "**/OrderService.java"
 ---
 
 <!-- VIBETAGS-START -->

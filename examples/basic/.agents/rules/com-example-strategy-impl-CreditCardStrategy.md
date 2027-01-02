@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/CreditCardStrategy.java"
+description: "AI rules for com.example.strategy.impl.CreditCardStrategy"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for CreditCardStrategy
 

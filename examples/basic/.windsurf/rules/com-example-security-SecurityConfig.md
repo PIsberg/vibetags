@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/SecurityConfig.java
+globs: "**/SecurityConfig.java"
 ---
 
 <!-- VIBETAGS-START -->

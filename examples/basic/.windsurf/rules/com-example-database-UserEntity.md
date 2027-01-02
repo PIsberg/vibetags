@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/UserEntity.java
+globs: "**/UserEntity.java"
 ---
 
 <!-- VIBETAGS-START -->

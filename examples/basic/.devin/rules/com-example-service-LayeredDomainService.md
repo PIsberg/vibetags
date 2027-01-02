@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/LayeredDomainService.java
+globs: "**/LayeredDomainService.java"
 ---
 
 <!-- VIBETAGS-START -->

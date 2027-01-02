@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/PublicPaymentController.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: PublicPaymentController
 

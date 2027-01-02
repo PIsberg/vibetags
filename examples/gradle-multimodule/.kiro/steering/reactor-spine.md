@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/gmm/core/**", "**/gmm/app/**"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: reactor-spine
 

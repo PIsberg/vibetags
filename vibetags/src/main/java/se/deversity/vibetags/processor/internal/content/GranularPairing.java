@@ -29,7 +29,9 @@ public enum GranularPairing {
      * Gemini CLI loads {@code GEMINI.md} files and never reads {@code .gemini/rules/} by itself
      * (#669), so text pointing there must send the agent to the file rather than promise a load.
      */
-    GEMINI_MD("gemini_md", "gemini_granular", "GEMINI.md", ".gemini/rules", ".md", false);
+    GEMINI_MD("gemini_md", "gemini_granular", "GEMINI.md", ".gemini/rules", ".md", false),
+    QWEN("qwen", "qwen_granular", "QWEN.md", ".qwen/rules", ".md", true),
+    CODEBUDDY("codebuddy", "codebuddy_granular", "CODEBUDDY.md", ".codebuddy/rules", ".md", true);
 
     private final String aggregateKey;
     private final String granularKey;

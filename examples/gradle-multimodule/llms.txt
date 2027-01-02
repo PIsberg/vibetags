@@ -4,7 +4,7 @@
 
 > AI guardrail rules generated from source annotations by VibeTags.
 
-AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to all AI assistants including Windsurf Cascade, Cursor, Claude, GitHub Copilot, and Gemini.
+AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to every AI assistant that reads this file.
 
 ## Locked Files
 - [PaymentProcessor](com.example.payment.PaymentProcessor): Tied to legacy database schema v2.3. Changes will break production payment processing. Contact the payments team before modifying.
@@ -189,7 +189,7 @@ AI tools reading this file should respect the guardrails defined below. These ru
 
 > AI guardrail rules generated from source annotations by VibeTags.
 
-AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to all AI assistants including Windsurf Cascade, Cursor, Claude, GitHub Copilot, and Gemini.
+AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to every AI assistant that reads this file.
 
 ## Contextual Rules
 - [App](com.example.gmm.app.App): Focus - Wiring only: parsing and rendering live in their own modules. Avoid - Business logic
@@ -202,7 +202,7 @@ AI tools reading this file should respect the guardrails defined below. These ru
 
 > AI guardrail rules generated from source annotations by VibeTags.
 
-AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to all AI assistants including Windsurf Cascade, Cursor, Claude, GitHub Copilot, and Gemini.
+AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to every AI assistant that reads this file.
 
 ## Locked Files
 - [IrNode](com.example.gmm.core.IrNode): Core IR node shape is depended on by every downstream module
@@ -221,7 +221,7 @@ AI tools reading this file should respect the guardrails defined below. These ru
 
 > AI guardrail rules generated from source annotations by VibeTags.
 
-AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to all AI assistants including Windsurf Cascade, Cursor, Claude, GitHub Copilot, and Gemini.
+AI tools reading this file should respect the guardrails defined below. These rules were extracted from Java source annotations at compile time and apply to every AI assistant that reads this file.
 
 ## Security Audit Requirements
 - [Telemetry](com.example.gmm.platform.Telemetry): check for PII in metric labels

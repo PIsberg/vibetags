@@ -22,12 +22,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * ({@code .agents/rules/}), JetBrains AI Assistant ({@code .aiassistant/rules/}), Augment Code
  * ({@code .augment/rules/}) and goose ({@code .goosehints}).
  *
- * <p>All three granular platforms write front-matter-free Markdown, each for a reason taken from
- * the vendor's own documentation rather than from a round-up:
+ * <p>Two of the three granular platforms write front-matter-free Markdown, each for a reason taken
+ * from the vendor's own documentation rather than from a round-up:
  *
  * <ul>
- *   <li><b>Antigravity</b> activates a rule as Always On, Glob, Model Decision or Manual, and its
- *       docs describe no front-matter format for choosing between them.</li>
+ *   <li><b>Antigravity</b> was the third until its docs described the front matter, and said a rule
+ *       without it is discarded; {@code PlatformAudit202701EndToEndTest} pins that header.</li>
  *   <li><b>JetBrains AI Assistant</b> selects the rule type in IDE settings, not in the file.</li>
  *   <li><b>Augment Code</b> documents {@code type: always_apply | agent_requested} front matter and
  *       defaults a file without it to {@code always_apply}. Always-applied is the correct default
@@ -43,6 +43,8 @@ class PlatformSweep202609EndToEndTest {
 
     private static final List<String> GRANULAR_DIRS =
         List.of(".agents/rules", ".aiassistant/rules", ".augment/rules");
+
+    private static final List<String> FRONT_MATTER_FREE_DIRS = List.of(".aiassistant/rules", ".augment/rules");
 
     @TempDir
     static Path tempDir;
@@ -81,13 +83,13 @@ class PlatformSweep202609EndToEndTest {
     }
 
     /**
-     * None of the three parses front matter for activation. A {@code globs:} or
+     * Neither of the two parses front matter for activation. A {@code globs:} or
      * {@code alwaysApply:} block copied from the Cursor format would scope nothing and would land
      * in the model's context as literal rule text.
      */
     @Test
     void noGranularFileCarriesFrontMatter() throws IOException {
-        for (String dir : GRANULAR_DIRS) {
+        for (String dir : FRONT_MATTER_FREE_DIRS) {
             String content = harness.readFile(dir + "/com-example-payment-PaymentProcessor.md");
             assertFalse(content.startsWith("---"), dir + ": unexpected front matter:\n" + content);
             assertFalse(content.contains("alwaysApply:"), dir + ": Cursor-shaped key leaked in");

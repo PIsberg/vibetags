@@ -96,12 +96,7 @@ public final class WindsurfRenderer implements PlatformRenderer {
             AnnotationSections.renderIndexedPreamble(sb, model, Platform.WINDSURF, context.getGeneratedHeader());
             AnnotationSections.renderInlineSafetySections(sb, model, Platform.WINDSURF);
         } else {
-            sb.append("# AUTO-GENERATED AI RULES\n")
-              .append(context.getGeneratedHeader())
-              .append("# Do not edit manually.\n\n## SAFETY GUARDRAILS\n")
-              .append("The always-loaded guardrails (locked, audit, ignore, privacy, core and security) are in ")
-              .append(carrier)
-              .append(", which is also loaded on every message, so they are not repeated here.\n");
+            AnnotationSections.renderSafetyPointer(sb, context.getGeneratedHeader(), carrier);
         }
         String dir = platform == Platform.DEVIN_SAFETY ? ".devin/rules/" : ".windsurf/rules/";
         sb.append("\n## SCOPED RULES\n")

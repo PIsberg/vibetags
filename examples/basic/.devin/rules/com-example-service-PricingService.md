@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/PricingService.java
+globs: "**/PricingService.java"
 ---
 
 <!-- VIBETAGS-START -->

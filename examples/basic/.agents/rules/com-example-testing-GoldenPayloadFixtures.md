@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/GoldenPayloadFixtures.java"
+description: "AI rules for com.example.testing.GoldenPayloadFixtures"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for GoldenPayloadFixtures
 

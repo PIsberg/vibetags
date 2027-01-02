@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/OrderService.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: OrderService
 

@@ -118,12 +118,46 @@ class RuleFileLengthWarnerTest {
         assertTrue(warnings.get(0).startsWith("VibeTags: .windsurf/rules/web.md is 12001 characters"), warnings.get(0));
     }
 
+    /** CodeRabbit's document: the front matter is not part of the instruction the cap is on (#1370). */
+    @Test
+    void anOversizedCodeRabbitDocumentLogsTheLengthOfItsInstruction(@TempDir Path root) throws IOException {
+        Path file = Files.createDirectories(root.resolve(".coderabbit/instructions")).resolve("vibetags.md");
+        String header = "---\nid: vibetags\n---\n";
+        Files.writeString(file, header + generated("a".repeat(20_000 - markerOverhead())), StandardCharsets.UTF_8);
+        warn(root);
+        assertEquals(List.of(), warnEvents());
+
+        Files.writeString(file, header + generated("a".repeat(20_001 - markerOverhead())), StandardCharsets.UTF_8);
+        warn(root);
+
+        assertEquals(List.of("validation.rule-file-over-limit file=.coderabbit/instructions/vibetags.md"
+            + " chars=20001 limit=20000"), warnEvents());
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.get(0).contains("stops the review"), warnings.get(0));
+    }
+
+    /** A document VibeTags cut is under the cap, so its size says nothing; the line it ends with does. */
+    @Test
+    void guardrailsLeftOutOfTheCodeRabbitDocumentLogTheContractEvent(@TempDir Path root) throws IOException {
+        logger.setLevel(Level.WARN);
+        Path file = Files.createDirectories(root.resolve(".coderabbit/instructions")).resolve("vibetags.md");
+        Files.writeString(file, generated("7 more guardrails are not listed: CodeRabbit takes 20,000 characters."),
+            StandardCharsets.UTF_8);
+
+        warn(root);
+
+        assertEquals(List.of("validation.guardrails-left-out file=.coderabbit/instructions/vibetags.md count=7"
+            + " limit=20000"), warnEvents());
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.get(0).startsWith("VibeTags: .coderabbit/instructions/vibetags.md leaves out 7 guardrails"),
+            warnings.get(0));
+    }
+
     /**
      * Antigravity's {@code .agents/rules/} is capped in bytes, not characters (#850): its rules page
      * says "Antigravity truncates any single rule file that exceeds 24,000 bytes". The WARN event
-     * carries {@code bytes=} there, so a log reader is never told a byte count is characters. A
-     * marker-carrying file named like the Devin Desktop safety file is not given the
-     * {@code .windsurfrules} remedy: Antigravity has no such file.
+     * carries {@code bytes=} there, so a log reader is never told a byte count is characters. The
+     * safety file's remedy is GEMINI.md, which Antigravity loads too, not {@code .windsurfrules}.
      */
     @Test
     void anOversizedAntigravityRuleLogsItsLengthInBytesAndNamesAntigravity(@TempDir Path root) throws IOException {
@@ -141,6 +175,27 @@ class RuleFileLengthWarnerTest {
             + " bytes Antigravity reads"), warning);
         assertTrue(warning.contains("truncates"), "the vendor now says what happens past the cap: " + warning);
         assertFalse(warning.contains(".windsurfrules") || warning.contains("Devin") || warning.contains("Windsurf"), warning);
+        assertTrue(warning.contains("Opting into GEMINI.md"), "the remedy that shrinks this file: " + warning);
+    }
+
+    /**
+     * docs.qoder.com: rules Qoder CLI loads by itself have "a limit of 8 KiB per file", in UTF-8 bytes.
+     * The safety file's remedy is AGENTS.md, which needs a marker pair before VibeTags writes it.
+     */
+    @Test
+    void anOversizedQoderRuleIsMeasuredAgainstEightKibibytes(@TempDir Path root) throws IOException {
+        Files.createDirectories(root.resolve(".qoder/rules"));
+        Files.writeString(root.resolve(".qoder/rules/fits.md"), generated("a".repeat(8192 - markerOverhead())));
+        Files.writeString(root.resolve(".qoder/rules/web.md"), generated("a".repeat(8193 - markerOverhead())));
+        Files.writeString(root.resolve(".qoder/rules/+vibetags-safety.md"), generated("a".repeat(8193 - markerOverhead())));
+
+        warn(root);
+
+        assertEquals(List.of(
+            "validation.rule-file-over-limit file=.qoder/rules/+vibetags-safety.md bytes=8193 limit=8192",
+            "validation.rule-file-over-limit file=.qoder/rules/web.md bytes=8193 limit=8192"), warnEvents());
+        assertTrue(warnings.get(0).contains("Qoder CLI") && warnings.get(0).contains("into AGENTS.md"), warnings.get(0));
+        assertTrue(warnings.get(1).contains(".vibetags-roles"), warnings.get(1));
     }
 
     /** The old 12,000-character figure warned about Antigravity files well within its 24,000-byte cap. */

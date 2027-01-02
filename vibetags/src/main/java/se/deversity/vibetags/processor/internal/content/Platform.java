@@ -84,7 +84,26 @@ public enum Platform {
     DEVIN_SAFETY("devin_safety"),
     CLINE_GRANULAR("cline_granular"),
     // The always-loaded safety file inside .clinerules/, implicitly activated by cline_granular (#648)
-    CLINE_SAFETY("cline_safety");
+    CLINE_SAFETY("cline_safety"),
+    // The 2027-01 audit: tools whose files VibeTags did not write, and the always-loaded safety file
+    // of each rules directory that scopes its files with no aggregate of its own beside it
+    QWEN_GRANULAR("qwen_granular"),
+    CODEBUDDY("codebuddy"),
+    CODEBUDDY_GRANULAR("codebuddy_granular"),
+    QODER_GRANULAR("qoder_granular"),
+    QODER_SAFETY("qoder_safety"),
+    OPENHANDS_GRANULAR("openhands_granular"),
+    OPENHANDS_SAFETY("openhands_safety"),
+    TABNINE_CLI("tabnine_cli"),
+    TABNINE_IGNORE("tabnine_ignore"),
+    KIRO_IGNORE("kiro_ignore"),
+    KIRO_SAFETY("kiro_safety"),
+    ANTIGRAVITY_SAFETY("antigravity_safety"),
+    GEMINI_IGNORE("gemini_ignore"),
+    BUGBOT("bugbot"),
+    GITLAB_DUO("gitlab_duo"),
+    // CodeRabbit's instruction document, the one place for them beside a version 3 .coderabbit.yaml
+    CODERABBIT_INSTRUCTIONS("coderabbit_instructions");
 
     private static final Map<String, Platform> BY_SERVICE_KEY = new HashMap<>();
 

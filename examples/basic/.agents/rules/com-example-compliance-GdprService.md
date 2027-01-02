@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/GdprService.java"
+description: "AI rules for com.example.compliance.GdprService"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for GdprService
 

@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/TransactionalPaymentService.java"
+description: "AI rules for com.example.service.TransactionalPaymentService"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for TransactionalPaymentService
 

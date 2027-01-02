@@ -25,12 +25,13 @@ class GranularFormatTest {
     }
 
     @Test
-    @DisplayName("sixteen services, unique, in the historical write order")
+    @DisplayName("every service, unique, in the historical write order")
     void theServicesAndTheirOrder() {
         assertEquals(List.of("cursor_granular", "trae_granular", "roo_granular", "windsurf_granular",
                 "continue_granular", "tabnine_granular", "kiro_granular", "gemini_granular", "claude_granular",
                 "copilot_granular", "grok_granular", "antigravity_granular", "aiassistant_granular",
-                "augment_granular", "cline_granular", "devin_granular"),
+                "augment_granular", "cline_granular", "devin_granular", "qwen_granular", "codebuddy_granular",
+                "qoder_granular", "openhands_granular"),
             GranularFormat.ALL.stream().map(f -> f.serviceKey).collect(Collectors.toList()));
         assertEquals(GranularFormat.ALL.size(), BY_KEY.size(), "a service key appears twice");
     }
@@ -67,15 +68,39 @@ class GranularFormatTest {
     }
 
     @Test
-    void claudeAndClineWritePathsOnly() {
+    void claudeClineQwenAndOpenHandsWritePathsOnly() {
         String expected = "---\npaths: [\"**/Svc.java\"]\n---\n\n# Rules for Svc\n\nBODY";
-        assertEquals(expected, header("claude_granular"));
-        assertEquals(expected, header("cline_granular"));
+        for (String key : List.of("claude_granular", "cline_granular", "qwen_granular", "openhands_granular")) {
+            assertEquals(expected, header(key), key);
+        }
+    }
+
+    @Test
+    void codeBuddyTurnsAlwaysApplyOffSoThePathsDecide() {
+        assertEquals("---\nalwaysApply: false\npaths: [\"**/Svc.java\"]\n---\n\n# Rules for Svc\n\nBODY",
+            header("codebuddy_granular"));
+    }
+
+    @Test
+    void kiroWritesAFileMatchPattern() {
+        assertEquals("---\ninclusion: fileMatch\nfileMatchPattern: [\"**/Svc.java\"]\n---\n\n"
+            + "# Amazon Kiro Steering: Svc\n\nBODY", header("kiro_granular"));
+    }
+
+    @Test
+    void antigravityWritesTheGlobTriggerAndADescription() {
+        assertEquals("---\ntrigger: glob\nglobs: \"**/Svc.java\"\ndescription: \"AI rules for com.example.Svc\"\n---\n\n"
+            + "# Rules for Svc\n\nBODY", header("antigravity_granular"));
+    }
+
+    @Test
+    void qoderWritesTheSingularGlobKey() {
+        assertEquals("---\ntrigger: glob\nglob: **/Svc.java\n---\n\n# Rules for Svc\n\nBODY", header("qoder_granular"));
     }
 
     @Test
     void windsurfAndDevinWriteTheGlobTrigger() {
-        String expected = "---\ntrigger: glob\nglobs: **/Svc.java\n---\n\n# Rules for Svc\n\nBODY";
+        String expected = "---\ntrigger: glob\nglobs: \"**/Svc.java\"\n---\n\n# Rules for Svc\n\nBODY";
         assertEquals(expected, header("windsurf_granular"));
         assertEquals(expected, header("devin_granular"));
     }
@@ -88,12 +113,11 @@ class GranularFormatTest {
 
     @Test
     void theFrontMatterFreeServicesWriteOnlyTheirHeading() {
-        for (String key : List.of("roo_granular", "gemini_granular", "grok_granular", "antigravity_granular",
+        for (String key : List.of("roo_granular", "gemini_granular", "grok_granular",
                 "aiassistant_granular", "augment_granular")) {
             assertEquals("# Rules for Svc\n\nBODY", header(key), key);
         }
         assertEquals("# AI Guidelines for Svc\n\nBODY", header("tabnine_granular"));
-        assertEquals("# Amazon Kiro Steering: Svc\n\nBODY", header("kiro_granular"));
     }
 
     @Test
@@ -112,8 +136,12 @@ class GranularFormatTest {
             BY_KEY.get("claude_granular").render(desc, "X", globs, ""));
         assertEquals("---\napplyTo: \"**/a\\\"b.java,**/c\\\\d.java\"\n---\n\n# Copilot Instructions for X\n\n",
             BY_KEY.get("copilot_granular").render(desc, "X", globs, ""));
-        assertEquals("---\ntrigger: glob\nglobs: **/a\"b.java,**/c\\d.java\n---\n\n# Rules for X\n\n",
+        assertEquals("---\ntrigger: glob\nglobs: \"**/a\\\"b.java,**/c\\\\d.java\"\n---\n\n# Rules for X\n\n",
             BY_KEY.get("devin_granular").render(desc, "X", globs, ""));
+        assertEquals("---\ntrigger: glob\nglobs: \"**/a\\\"b.java,**/c\\\\d.java\"\ndescription: \"" + escDesc
+            + "\"\n---\n\n# Rules for X\n\n", BY_KEY.get("antigravity_granular").render(desc, "X", globs, ""));
+        assertEquals("---\ninclusion: fileMatch\nfileMatchPattern: [\"**/a\\\"b.java\", \"**/c\\\\d.java\"]\n---\n\n"
+            + "# Amazon Kiro Steering: X\n\n", BY_KEY.get("kiro_granular").render(desc, "X", globs, ""));
     }
 
     @Test

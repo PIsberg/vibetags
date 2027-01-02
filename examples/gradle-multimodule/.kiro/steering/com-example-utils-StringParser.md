@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/StringParser.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: StringParser
 

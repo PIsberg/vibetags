@@ -52,6 +52,12 @@ public final class PlatformRendererRegistry {
         return renderer == null ? "" : renderer.filePrologue();
     }
 
+    /** {@code document} as this service's renderer makes it fit its tool, see {@link PlatformRenderer#fitted}. */
+    public static String fitted(String serviceKey, String document) {
+        PlatformRenderer renderer = rendererFor(serviceKey);
+        return renderer == null ? document : renderer.fitted(document);
+    }
+
     /**
      * The whole-file merge declared by the renderer behind {@code serviceKey}, or {@code null} when
      * the service has no renderer, its file carries markers, or its output holds no per-element
@@ -68,7 +74,7 @@ public final class PlatformRendererRegistry {
     /**
      * The renderer behind {@code serviceKey}, or {@code null} when the key names no platform (an
      * opt-in-only key such as {@code root_index}, or an unknown one) or the platform has no renderer.
-     * The one lookup the four {@code *For(serviceKey)} methods share, so they cannot drift apart.
+     * The one lookup every method here that takes a service key shares, so they cannot drift apart.
      */
     private static @Nullable PlatformRenderer rendererFor(String serviceKey) {
         Platform platform = Platform.fromServiceKey(serviceKey);

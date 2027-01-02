@@ -52,7 +52,7 @@ grep for when a module's section is missing from a generated file.
 ### YAML outputs merge differently
 
 Stacking whole renderings is right for Markdown and for ignore-file lists. It is wrong for the
-generated YAML documents (`.coderabbit.yaml`, `.roomodes`, `.aider.conf.yml`; until 1.4.0 also
+generated YAML documents (`.coderabbit.yaml`, `.roomodes`, `.aider.conf.yml`, `.gitlab/duo/mr-review-instructions.yaml`; until 1.4.0 also
 `sweep.yaml`, `.plandex.yaml`, `ellipsis.yaml` and the Open Interpreter profile, #720): a YAML
 document has one `reviews:`, one `customModes:`, one `read:`, and stacking N modules repeated the
 key N times. A strict parser
@@ -68,6 +68,10 @@ terminate a block scalar).
 
 `YamlMergeShapeContractTest` renders each platform and fails if a declaration no longer matches what
 its renderer writes, or if a new YAML platform ships without one.
+
+CodeRabbit takes at most 20,000 characters per instruction, which several modules can fill together. The
+merged text is divided into more `path_instructions` entries then, and a module's text may continue in the
+next one ([PLATFORMS.md](PLATFORMS.md#coderabbit-two-places-and-a-20000-character-limit)).
 
 ### JSON and TOML outputs merge differently again
 

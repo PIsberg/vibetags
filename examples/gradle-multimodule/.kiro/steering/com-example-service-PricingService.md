@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/PricingService.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: PricingService
 

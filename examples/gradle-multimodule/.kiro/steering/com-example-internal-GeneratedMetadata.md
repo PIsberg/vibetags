@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/GeneratedMetadata.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: GeneratedMetadata
 

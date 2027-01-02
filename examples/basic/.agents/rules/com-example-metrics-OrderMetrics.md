@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/OrderMetrics.java"
+description: "AI rules for com.example.metrics.OrderMetrics"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for OrderMetrics
 

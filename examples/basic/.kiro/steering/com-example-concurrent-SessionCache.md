@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/SessionCache.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: SessionCache
 

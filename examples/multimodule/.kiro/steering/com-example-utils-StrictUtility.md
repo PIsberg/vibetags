@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/StrictUtility.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: StrictUtility
 

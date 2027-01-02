@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/NewAnnotationsShowcase.java"
+description: "AI rules for com.example.service.NewAnnotationsShowcase.ImmutableProductPrice"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for ImmutableProductPrice
 

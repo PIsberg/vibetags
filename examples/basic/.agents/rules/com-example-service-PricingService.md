@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/PricingService.java"
+description: "AI rules for com.example.service.PricingService"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for PricingService
 

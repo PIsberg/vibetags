@@ -84,6 +84,17 @@ class ScopedIndexHoistTest {
         assertEquals(stacked(a, b), merge(a, b));
     }
 
+    /** A safety file's closing section, which is a paragraph and needs no list (#1369). */
+    @Test
+    void aSafetyFilesScopedRulesAreWrittenOnceWithOrWithoutItems() {
+        String a = "# A\n\n- r1\n\n## SCOPED RULES\n" + PRE;
+        String b = "# B\n\n## SCOPED RULES\n" + PRE;
+
+        assertEquals(stacked("# A\n\n- r1", "# B") + "\n\n## SCOPED RULES\n" + PRE, merge(a, b));
+        assertEquals(stacked("# A\n\n- r1", "# B") + "\n\n## SCOPED RULES\n" + PRE + "\n\n- `a.X`\n- `b.Y`",
+            merge(a + "\n\n- `a.X`", b + "\n\n- `b.Y`"));
+    }
+
     @Test
     void theHeadingCountsOnlyOnALineOfItsOwn() {
         String a = "# A\n\nSee ## Scoped Rules Index below.\n\n## Scoped Rules Index (old)\n" + PRE + "\n\n- `a.X`";

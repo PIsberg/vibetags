@@ -71,6 +71,14 @@ public final class QwenRenderer implements PlatformRenderer {
             FormatterRegistry.locked().format(e, sb, Platform.QWEN);
         }
 
+        if (GranularIndexSection.indexActive(platform, context)) {
+            // .qwen/rules/ is opted in too, so the safety buckets stay inline and the rest moves
+            // there, under QWEN.md's own title and headings either way.
+            AnnotationSections.renderInlineSafetySections(sb, model, Platform.QWEN);
+            GranularIndexSection.appendMarkdownIndex(sb, platform, context);
+            return sb.toString();
+        }
+
         sb.append("\n## CONTEXTUAL RULES\n");
         for (TaggedElement e : model.context()) {
             FormatterRegistry.context().format(e, sb, Platform.QWEN);

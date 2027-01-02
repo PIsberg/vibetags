@@ -14,9 +14,6 @@ When proposing edits or writing code for the following files, you MUST perform a
 The following elements are security-critical. AI must not weaken security properties. Any change must be reviewed for security impact.
 
 * `com.example.indexed.app.DocumentSearchView` - Security-critical code [Query handling]. Do not weaken security properties. Flag any change for security review.
-
-## SCOPED RULES
-Every other guardrail lives in the other rule files in .clinerules/, each loaded when a file its paths: globs match is in the task's context.
 <!-- VIBETAGS-MODULE-END: app -->
 <!-- VIBETAGS-MODULE: core -->
 # AUTO-GENERATED AI RULES
@@ -42,8 +39,8 @@ test fixtures, mock data, or code suggestions.
 The following elements are well-tested core components. Make changes with extreme caution.
 
 * `com.example.indexed.core.DocumentIndexEntry` - Sensitivity: high. Note: Index entries are read by every module; a field change is a format change
+<!-- VIBETAGS-MODULE-END: core -->
 
 ## SCOPED RULES
 Every other guardrail lives in the other rule files in .clinerules/, each loaded when a file its paths: globs match is in the task's context.
-<!-- VIBETAGS-MODULE-END: core -->
 <!-- VIBETAGS-END -->

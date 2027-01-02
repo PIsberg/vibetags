@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/OldPaymentApi.java
+globs: "**/OldPaymentApi.java"
 ---
 
 <!-- VIBETAGS-START -->

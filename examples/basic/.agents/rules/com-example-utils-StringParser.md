@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/StringParser.java"
+description: "AI rules for com.example.utils.StringParser"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for StringParser
 

@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/CreditCardStrategy.java
+globs: "**/CreditCardStrategy.java"
 ---
 
 <!-- VIBETAGS-START -->

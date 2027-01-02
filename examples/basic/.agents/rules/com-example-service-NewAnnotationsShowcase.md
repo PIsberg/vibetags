@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/NewAnnotationsShowcase.java"
+description: "AI rules for com.example.service.NewAnnotationsShowcase"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for NewAnnotationsShowcase
 

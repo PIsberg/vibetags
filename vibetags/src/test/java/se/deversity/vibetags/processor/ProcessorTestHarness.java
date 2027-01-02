@@ -197,12 +197,24 @@ class ProcessorTestHarness {
         // opting it in by default collapses nothing; .devinignore is its ignore file (#671)
         touch(".devin/rules/.vibetags");
         touch(".devinignore");
+        // The 2027-01 audit's outputs. .qwen/rules and .codebuddy/rules are left out with the other
+        // directories that collapse an aggregate; see the note at the end.
+        touch("CODEBUDDY.md");
+        touch(".qoder/rules/.vibetags");
+        touch(".openhands/skills/.vibetags");
+        touch("TABNINE.md");
+        touch(".tabnineignore");
+        touch(".kiroignore");
+        touch(".geminiignore");
+        touch(".cursor/BUGBOT.md");
+        touch(".gitlab/duo/mr-review-instructions.yaml");
         // Context-packer ignore files
         touch(".repomixignore");
         touch(".gitingestignore");
         touch(".gptignore");
         // AI pull-request reviewers
         touch(".coderabbit.yaml");
+        touch(".coderabbit/instructions/vibetags.md");
         touch(".pr_agent.toml");
         // Modes
         touch(".roomodes");
@@ -211,9 +223,9 @@ class ProcessorTestHarness {
         // Claude Code local override, Skill, and granular rules; Copilot granular instructions
         touch("CLAUDE.local.md");
         touch(".claude/skills/vibetags-guardrails/SKILL.md");
-        // NOTE: the four granular directories whose platform ALSO has an aggregate file
-        // (.claude/rules ↔ CLAUDE.md, .cursor/rules ↔ .cursorrules, .windsurf/rules ↔ .windsurfrules,
-        // .github/instructions ↔ copilot-instructions.md) are intentionally NOT opted in by default.
+        // NOTE: the granular directories whose platform ALSO has an aggregate file (GranularPairing
+        // lists them: .claude/rules ↔ CLAUDE.md, .cursor/rules ↔ .cursorrules, .qwen/rules ↔ QWEN.md
+        // and so on) are intentionally NOT opted in by default.
         // Co-activating both would collapse the aggregate to a scoped-rules index; the default harness
         // represents the common single-opt-in case (full aggregate output). Tests that want the index
         // behavior opt into the granular sibling explicitly via withExampleSources(dir, extraOptIns…).

@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/LayeredDomainService.java"
+description: "AI rules for com.example.service.LayeredDomainService"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for LayeredDomainService
 

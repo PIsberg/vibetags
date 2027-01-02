@@ -63,7 +63,7 @@ class DevinDesktopEndToEndTest {
         h.compile();
 
         String rule = h.readFile(DEVIN_RULE);
-        assertTrue(rule.startsWith("---\ntrigger: glob\nglobs: **/PaymentProcessor.java\n---\n"),
+        assertTrue(rule.startsWith("---\ntrigger: glob\nglobs: \"**/PaymentProcessor.java\"\n---\n"),
             "the front matter docs.devin.ai documents for a glob rule, and nothing else:\n" + rule);
         assertTrue(rule.contains("<!-- VIBETAGS-START -->") && rule.contains("first reason"),
             "the element guardrails between markers:\n" + rule);
@@ -106,7 +106,7 @@ class DevinDesktopEndToEndTest {
         h.compile();
 
         String role = h.readFile(".devin/rules/web.md");
-        assertTrue(role.startsWith("---\ntrigger: glob\nglobs: **/*Controller.java,**/*Endpoint.java\n---\n"), role);
+        assertTrue(role.startsWith("---\ntrigger: glob\nglobs: \"**/*Controller.java,**/*Endpoint.java\"\n---\n"), role);
     }
 
     /** The assertion the ignore formatter default arm would fail: a glob, not just a header. */
@@ -185,7 +185,7 @@ class DevinDesktopEndToEndTest {
         h.compile();
 
         String rule = h.readFile(WINDSURF_RULE);
-        assertTrue(rule.startsWith("---\ntrigger: glob\nglobs: **/PaymentProcessor.java\n---\n\n"),
+        assertTrue(rule.startsWith("---\ntrigger: glob\nglobs: \"**/PaymentProcessor.java\"\n---\n\n"),
             "the front matter docs.devin.ai documents for a glob rule, and nothing else:\n" + rule);
         assertFalse(rule.contains("alwaysApply"), "Cursor's key has no meaning to Windsurf:\n" + rule);
         assertTrue(rule.contains("<!-- VIBETAGS-START -->") && rule.contains("first reason"), rule);
@@ -203,7 +203,7 @@ class DevinDesktopEndToEndTest {
         h.compile();
 
         String role = h.readFile(".windsurf/rules/web.md");
-        assertTrue(role.startsWith("---\ntrigger: glob\nglobs: **/*Controller.java,**/*Endpoint.java\n---\n\n"), role);
+        assertTrue(role.startsWith("---\ntrigger: glob\nglobs: \"**/*Controller.java,**/*Endpoint.java\"\n---\n\n"), role);
     }
 
     /**
@@ -224,7 +224,7 @@ class DevinDesktopEndToEndTest {
         h.compile();
 
         String rule = h.readFile(WINDSURF_RULE);
-        assertTrue(rule.startsWith("---\ntrigger: glob\nglobs: **/PaymentProcessor.java\n---\n\n"), rule);
+        assertTrue(rule.startsWith("---\ntrigger: glob\nglobs: \"**/PaymentProcessor.java\"\n---\n\n"), rule);
         assertEquals(1, rule.split("globs:", -1).length - 1, "exactly one header:\n" + rule);
         assertFalse(rule.contains("alwaysApply") || rule.contains("description:"), rule);
         assertTrue(rule.contains("Hand-written note the team keeps here."), rule);
@@ -278,7 +278,7 @@ class DevinDesktopEndToEndTest {
 
         String role = h.readFile(dir + "/web.md");
         assertTrue(role.startsWith("---\ntrigger: glob\n"
-                + "globs: **/api/*.java,**/api/*.kt,**/web/*.java,**/web/*.kt,**/*Endpoint.java\n---\n\n"),
+                + "globs: \"**/api/*.java,**/api/*.kt,**/web/*.java,**/web/*.kt,**/*Endpoint.java\"\n---\n\n"),
             "each brace alternative becomes a glob of its own, in order:\n" + role);
         String cursor = "---\ndescription: \"AI rules for role web\"\n"
             + "globs: **/api/*.java,**/api/*.kt,**/web/*.java,**/web/*.kt,**/*Endpoint.java\n";
@@ -309,7 +309,7 @@ class DevinDesktopEndToEndTest {
 
         String mirrored = read(reactorRoot,
             "app-tests/.devin/rules/mirrored-app-core-com-example-payment-PaymentProcessor.md");
-        assertTrue(mirrored.startsWith("---\ntrigger: glob\nglobs: **/PaymentProcessor.java,**/app?tests/**/*.java\n---\n"),
+        assertTrue(mirrored.startsWith("---\ntrigger: glob\nglobs: \"**/PaymentProcessor.java,**/app?tests/**/*.java\"\n---\n"),
             "the only comma left separates the rule's own glob from the mirror glob:\n" + mirrored);
     }
 

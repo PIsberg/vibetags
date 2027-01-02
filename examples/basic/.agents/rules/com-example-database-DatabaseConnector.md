@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/DatabaseConnector.java"
+description: "AI rules for com.example.database.DatabaseConnector"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for DatabaseConnector
 

@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/LegacyBridgeService.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: LegacyBridgeService
 

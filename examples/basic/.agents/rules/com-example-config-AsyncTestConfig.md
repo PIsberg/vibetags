@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/AsyncTestConfig.java"
+description: "AI rules for com.example.config.AsyncTestConfig"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for AsyncTestConfig
 

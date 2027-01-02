@@ -11,8 +11,57 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
 
 ## [Unreleased]
 
+### Added
+
+- **Outputs for four more tools, and the missing ones for five VibeTags already covered.** The
+  2027-01 audit read each vendor's own documentation or source for every path; of the tools, only
+  Antigravity's CLI was run. Each
+  is a file-presence opt-in like the rest, and each vendor's statement is in
+  [PLATFORMS.md](PLATFORMS.md#outputs-added-by-the-2027-01-audit).
+  - CodeBuddy: `CODEBUDDY.md` and `.codebuddy/rules/`.
+  - Qoder: `.qoder/rules/`.
+  - OpenHands: `.openhands/skills/`.
+  - GitLab Duo Code Review: `.gitlab/duo/mr-review-instructions.yaml`, merged across a reactor.
+  - Qwen Code: `.qwen/rules/`. `QWEN.md` collapses to an index beside it, as `CODEBUDDY.md` does beside
+    its directory.
+  - Cursor Bugbot: `.cursor/BUGBOT.md`. Bugbot does not read `.cursor/rules/`.
+  - Tabnine CLI: `TABNINE.md` and `.tabnineignore`. Kiro: `.kiroignore`. Gemini CLI: `.geminiignore`.
+- **`.agents/rules/`, `.kiro/steering/`, `.qoder/rules/` and `.openhands/skills/` get an always-loaded
+  `+vibetags-safety.md`**, as `.clinerules/` has. Their rule files load once a matching file is open,
+  so a project on the directory alone had no locked-file guardrail in front of the agent before that.
+  The file only names `GEMINI.md`, `AGENTS.md`, `CLAUDE.md` or `.cursorrules` when VibeTags writes one
+  the same tool always loads.
+- **CodeRabbit version 3 gets the guardrails too (#1370).** A version 3 `.coderabbit.yaml` has no place
+  for path instructions, which are Markdown documents there. Create
+  `.coderabbit/instructions/vibetags.md` and the next build fills it; version 2 projects can use it
+  instead of the block in `.coderabbit.yaml`. Build before you commit it, because CodeRabbit stops the
+  review on an empty document. The document takes 20,000 characters, so in a large project guardrails
+  are left out, never one of the six safety annotations while another can go instead. Its last line and a
+  warning on every build say how many (`validation.guardrails-left-out` in the log). See
+  [PLATFORMS.md](PLATFORMS.md#coderabbit-two-places-and-a-20000-character-limit).
+- **A rule file over Qoder's 8 KiB gets the build warning** Devin Desktop's and Antigravity's already
+  get. Antigravity's safety file is measured too.
+
 ### Changed
 
+- **The safety file in `.agents/rules/` and `.kiro/steering/` tells the agent to open the rule files
+  (#1369).** Antigravity CLI 1.6.5 never loaded a `trigger: glob` rule, whatever its pattern, and Kiro
+  CLI's V1 and V2 engines skip `fileMatch` files, so a class's own rules did not reach the agent there.
+  Both load the safety file, which now says where a class's rule file is and that the agent has to open
+  it before changing the class; with a `.vibetags-roles` file it lists the classes with their role
+  files. In Antigravity CLI the agent opened the rule file in 7 of 7 runs, against 0 of 3 before.
+- **A reactor's safety file says where the other rules are once**, after the modules' locks, instead of
+  once per module.
+- **`llms.txt` and `llms-full.txt` name no product in their header (#1371).** They still said Windsurf
+  Cascade, Claude 4.6 and Gemini 1.5 Pro. Every generated copy changes on the next build, by that one
+  sentence. Two hand-drawn diagrams said the same and were redrawn.
+- **Kiro steering files load with the file they are about.** They had no front matter, which Kiro
+  reads as `inclusion: always`, so every element's rules were in every request. They now carry
+  `inclusion: fileMatch`. The first build after upgrading rewrites the header of every rule file in
+  `.kiro/steering/` and keeps text outside the markers. Kiro CLI's V1 and V2 engines do not load
+  `fileMatch` files by themselves and get the safety file only.
+- **Devin Desktop and Windsurf rule files quote their `globs:`**, as Devin's docs now do. A bare value
+  that starts with `*` is an alias to a YAML parser.
 - **Pins moved to their latest stable release (#1282).** `logback` 1.6.8 to 1.6.10,
   `async-test-lib` 1.15.3 to 1.16.0, `ksp` 2.3.14 to 2.3.16, `kotlin-stdlib` 2.4.21 to 2.5.0, `ecj`
   3.46.100 to 3.47.0, `maven-surefire-plugin` 3.6.1 to 3.7.0, `build-helper-maven-plugin` 3.8.0 to
@@ -64,7 +113,33 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   (`TypeScope`) and the rule for an argument's wildcard, now in `Wildcards` with the others. The stub
   model is identical on 60 generated Kotlin files with 17,799 methods.
 
+### Deprecated
+
+- **Continue's `.continue/rules/` and `.continueignore`.** Cursor acquired the company, its documentation
+  is gone and the repository is read-only after a final 2.0.0. Both are still written, with a build
+  warning that names `.cursor/rules/` and `.cursorignore`, and go in the next major version (#1084).
+
 ### Fixed
+
+- **Antigravity discarded every rule file VibeTags wrote.** Its rules page now says a file in
+  `.agents/rules/` with no front matter is silently discarded, and VibeTags wrote none. Each file opens
+  with `trigger: glob`, its quoted `globs:` and a `description:`. The first build after upgrading adds the
+  header to existing files and keeps text outside the markers.
+- **A CodeRabbit instruction stays under the 20,000 characters CodeRabbit accepts.** A project of a few
+  hundred annotated elements passed that, which makes the configuration invalid; this repository's own
+  `examples/basic` had 23,720 bytes in its `.coderabbit.yaml`. The text is now divided into several
+  `path_instructions` entries for the same files, with every guardrail in one of them.
+- **CodeRabbit applies the guardrails to Kotlin, Groovy and Scala files.** The entry's glob was
+  `**/*.java`, so a guardrail in another language was written and never used. It is now
+  `**/*.{java,kt,groovy,scala}`.
+- **The CodeRabbit block no longer disables a `version: 3` configuration.** The block is version 2, and
+  CodeRabbit drops a version 3 file that has keys it does not know, so opting in cost a project its
+  whole review configuration. VibeTags leaves such a file alone, warns on every build, logs
+  `platform.skip`, and `vibetags doctor` explains it or, when an earlier build's block is still in the
+  file, reports it as a problem. With `.coderabbit/instructions/vibetags.md` in the project nothing is
+  missing, and only an old block is still reported. A GitLab Duo file with an `instructions:` list of its own gets the
+  same treatment.
+- **The `vibetags-usage` skill no longer tells you to create `DESIGN.md`.** VibeTags has no such output.
 
 - **A CI cache hit no longer leaves a job short of artifacts (#1041).** The shared Maven cache had one
   key for every job, and a hit on the exact key is never saved again, so the first job to finish

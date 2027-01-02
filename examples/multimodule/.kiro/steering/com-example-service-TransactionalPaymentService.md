@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/TransactionalPaymentService.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: TransactionalPaymentService
 

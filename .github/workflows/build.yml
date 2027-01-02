@@ -356,8 +356,8 @@ jobs:
           # TESTING.md is opted in: core's test source set is what gives the reactor a routed
           # round, so the merge of TESTING.md across modules is covered here and not only by the
           # in-process fixtures. 38 since #720 removed twenty outputs this reactor opted into
-          # (#645, #720).
-          expected=38
+          # (#645, #720), and 39 with GitLab Duo's YAML, opted in for its reactor merge.
+          expected=39
           actual=$(grep 'Active services' vibetags.log | tail -1 | sed 's/.*services (\([0-9]*\)).*/\1/')
           if [ "$actual" != "$expected" ]; then
             echo "expected $expected active services in the reactor, got $actual"
@@ -371,7 +371,7 @@ jobs:
           for f in GEMINI.md QWEN.md .windsurfrules CONVENTIONS.md \
                    .junie/guidelines.md .roomodes \
                    .qwen/commands/refactor.md llms-full.txt .vibetags-locks .aiexclude \
-                   .pr_agent.toml .coderabbit.yaml; do
+                   .pr_agent.toml .coderabbit.yaml .gitlab/duo/mr-review-instructions.yaml; do
             test -s "$f" || { echo "reactor produced no content for: $f"; exit 1; }
             grep -qF "VIBETAGS" "$f" || { echo "no VibeTags block in: $f"; exit 1; }
           done
@@ -409,7 +409,7 @@ jobs:
           python3 - <<'PY'
           import sys, yaml
 
-          FILES = [".coderabbit.yaml", ".roomodes"]
+          FILES = [".coderabbit.yaml", ".roomodes", ".gitlab/duo/mr-review-instructions.yaml"]
           # Declared in exactly one module each, so their presence proves the merge kept them all.
           WITNESSES = {
               "cli": "com.example.multimodule.cli.MultiModuleCli",
@@ -582,6 +582,15 @@ jobs:
       - name: Verify The All-Tiers Example's Committed Guardrails (check mode)
         run: |
           cd examples/all-tiers
+          # Git first: the build above has already rewritten the files, so check mode alone compares
+          # them with themselves and passes on a stale commit.
+          if [ -n "$(git status --porcelain -- .)" ]; then
+            echo "::error::examples/all-tiers/ guardrail files are out of date with its annotations."
+            echo "Run: cd examples/all-tiers && mvn clean compile   then commit the regenerated files."
+            git status --porcelain -- .
+            git --no-pager diff -- .
+            exit 1
+          fi
           mvn clean compile -B -Dvibetags.check=true
 
       - name: Build Indexed Multi-Module Example (issue #295)
@@ -592,8 +601,16 @@ jobs:
       - name: Verify The Indexed Example's Committed Guardrails (check mode)
         run: |
           cd examples/multimodule-indexed
-          # Runs after the build above, so the tree is already regenerated: a failure here means
-          # the committed files disagree with the committed annotations.
+          # Git first: the build above has already rewritten the files, so check mode alone compares
+          # them with themselves. A stale .clinerules/+vibetags-safety.md got past it in #1372.
+          if [ -n "$(git status --porcelain -- .)" ]; then
+            echo "::error::examples/multimodule-indexed/ guardrail files are out of date with its annotations."
+            echo "Run: cd examples/multimodule-indexed && mvn clean compile   then commit the regenerated files."
+            git status --porcelain -- .
+            git --no-pager diff -- .
+            exit 1
+          fi
+          # The feature itself, through a reactor whose root is an index.
           mvn clean compile -B -Dvibetags.check=true
 
       - name: Verify Indexed Root (issues #295, #319, #332)
@@ -1204,16 +1221,17 @@ jobs:
           # skipped instead. Everything else, "stated nowhere" included, still fails here.
           #
           # The deprecation warning is excluded too, and asserted present instead (#1071). This
-          # reactor opts into llms-full.txt, deprecated until the next major version removes it
-          # (#1084), on purpose: a build that opts in is exactly the build that must print it.
+          # reactor opts into llms-full.txt and Continue's two outputs, deprecated until the next
+          # major version removes them (#1084), on purpose: a build that opts in is exactly the build
+          # that must print it. The line counts them, so the pattern takes one or several.
           # DeprecatedServicesTest pins the line's shape. #720 removed the rows this used to count.
           #
           # The log goes to RUNNER_TEMP so it can never dirty the tree the drift gate just checked.
           ./gradlew clean build --no-daemon > "$RUNNER_TEMP/gmm-build.log" 2>&1
           unexpected=$(grep "warning: VibeTags" "$RUNNER_TEMP/gmm-build.log" \
             | grep -vE "\.java:[0-9]+: warning:" | grep -v "was opted into after" \
-            | grep -v "an opted-in output is deprecated" | sort -u)
-          if ! grep -q "an opted-in output is deprecated" "$RUNNER_TEMP/gmm-build.log"; then
+            | grep -vE "opted-in outputs? (is|are) deprecated" | sort -u)
+          if ! grep -qE "opted-in outputs? (is|are) deprecated" "$RUNNER_TEMP/gmm-build.log"; then
             echo "::error::the reactor opts into llms-full.txt, which is deprecated, and was not warned about it."
             exit 1
           fi
@@ -1264,7 +1282,7 @@ jobs:
           cd examples/gradle-multimodule
           # The reactor root opts into every service, so every renderer runs through the sidecar
           # merge rather than only the handful the hand-written modules happened to need.
-          expected=38
+          expected=39
           actual=$(grep 'Active services' vibetags.log | tail -1 | sed 's/.*services (\([0-9]*\)).*/\1/')
           if [ "$actual" != "$expected" ]; then
             echo "::error::expected $expected active services in the Gradle reactor, got $actual"
@@ -1275,7 +1293,8 @@ jobs:
           for f in GEMINI.md QWEN.md .windsurfrules CONVENTIONS.md \
                    .junie/guidelines.md .roomodes \
                    .qwen/commands/refactor.md llms-full.txt .vibetags-locks .aiexclude \
-                   .pr_agent.toml .coderabbit.yaml CLAUDE.local.md; do
+                   .pr_agent.toml .coderabbit.yaml .gitlab/duo/mr-review-instructions.yaml \
+                   CLAUDE.local.md; do
             test -s "$f" || { echo "::error::reactor produced no content for: $f"; exit 1; }
             grep -qF "VIBETAGS" "$f" || { echo "::error::no VibeTags block in: $f"; exit 1; }
           done
@@ -1335,7 +1354,7 @@ jobs:
           python3 - <<'PY'
           import sys, yaml
 
-          FILES = [".coderabbit.yaml", ".roomodes"]
+          FILES = [".coderabbit.yaml", ".roomodes", ".gitlab/duo/mr-review-instructions.yaml"]
           WITNESSES = {
               "core": "com.example.gmm.core.IrNode",
               "app": "com.example.gmm.app.App",

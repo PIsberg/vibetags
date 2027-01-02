@@ -9,14 +9,13 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Path;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * End-to-end tests for the Amazon Kiro granular platform (.kiro/steering/).
  *
  * Verifies that when .kiro/steering/ exists on disk, the processor writes per-class
- * steering files in plain Markdown (no YAML front-matter) with Kiro-specific headings.
+ * steering files that Kiro loads on a matching file, with Kiro-specific headings.
  */
 @Tag("e2e")
 class KiroGranularEndToEndTest {
@@ -63,10 +62,11 @@ class KiroGranularEndToEndTest {
     }
 
     @Test
-    void kiroGranular_fileHasNoYamlFrontMatter() throws IOException {
+    void kiroGranular_fileOpensWithTheFileMatchFrontMatter() throws IOException {
         String content = harness.readFile(".kiro/steering/com-example-payment-PaymentProcessor.md");
-        assertFalse(content.startsWith("---"),
-            "Kiro steering files must not have YAML front-matter (plain Markdown only)");
+        assertTrue(content.startsWith("---\ninclusion: fileMatch\nfileMatchPattern: [\"**/PaymentProcessor.java\"]\n---\n"),
+            "without it Kiro loads every steering file into every request, and it must be the first "
+                + "thing in the file:\n" + content);
     }
 
     @Test

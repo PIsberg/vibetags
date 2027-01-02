@@ -16,13 +16,17 @@ import java.util.Set;
  * <p>Applies only when at least two contributions carry a section, every section has the shape
  * {@code GranularIndexSection} renders (the heading on a line of its own, one preamble line, then
  * {@code - } lines up to the next {@code ## } heading or the end), and the preambles are identical.
- * Anything else leaves every contribution as it was, which is the stacked output this replaced:
+ * A safety file's closing {@code ## SCOPED RULES} section is hoisted the same way, with or without
+ * lines. Anything else leaves every contribution as it was, which is the stacked output this replaced:
  * repetitive, but nothing lost and nothing guessed. {@code ScopedIndexHoistTest} pins each case.
  */
 final class ScopedIndexHoist {
 
     /** The heading a Markdown aggregate's scoped-rules section opens with. */
     static final String HEADING = "## Scoped Rules Index";
+
+    /** The heading a safety file's closing section opens with, which needs no list to be worth hoisting. */
+    private static final String SAFETY_FILE_HEADING = "## SCOPED RULES";
 
     private ScopedIndexHoist() { }
 
@@ -33,19 +37,20 @@ final class ScopedIndexHoist {
      */
     static String hoist(List<Map.Entry<String, String>> contributions) {
         try {
-            return hoistEvery(contributions);
+            String index = hoistEvery(contributions, HEADING);
+            return index.isEmpty() ? hoistEvery(contributions, SAFETY_FILE_HEADING) : index;
         } catch (Unhoistable declined) {
             return "";
         }
     }
 
-    private static String hoistEvery(List<Map.Entry<String, String>> contributions) {
+    private static String hoistEvery(List<Map.Entry<String, String>> contributions, String heading) {
         List<String> remainders = new ArrayList<>(contributions.size());
         Set<String> items = new LinkedHashSet<>();
         String preamble = null;
         int found = 0;
         for (Map.Entry<String, String> contribution : contributions) {
-            Section section = Section.in(contribution.getValue());
+            Section section = Section.in(contribution.getValue(), heading);
             if (section == null) {
                 remainders.add(contribution.getValue());
                 continue;
@@ -58,13 +63,13 @@ final class ScopedIndexHoist {
             remainders.add(section.remainder());
             found++;
         }
-        if (found < 2 || items.isEmpty()) {
+        if (found < 2 || items.isEmpty() && !SAFETY_FILE_HEADING.equals(heading)) {
             return "";
         }
         for (int i = 0; i < contributions.size(); i++) {
             contributions.get(i).setValue(remainders.get(i));
         }
-        return HEADING + "\n" + preamble + "\n\n" + String.join("\n", items);
+        return (heading + "\n" + preamble + "\n\n" + String.join("\n", items)).stripTrailing();
     }
 
     /**
@@ -81,16 +86,16 @@ final class ScopedIndexHoist {
          *
          * @throws Unhoistable when it has one of another shape
          */
-        static @Nullable Section in(String body) {
-            int start = headingLine(body);
+        static @Nullable Section in(String body, String heading) {
+            int start = headingLine(body, heading);
             if (start < 0) {
                 return null;
             }
-            int next = body.indexOf("\n## ", start + HEADING.length());
+            int next = body.indexOf("\n## ", start + heading.length());
             int end = next < 0 ? body.length() : next + 1;
             String preamble = null;
             List<String> items = new ArrayList<>();
-            for (String line : body.substring(start + HEADING.length(), end).split("\n")) {
+            for (String line : body.substring(start + heading.length(), end).split("\n")) {
                 String text = line.strip();
                 if (text.isEmpty()) {
                     continue;
@@ -110,11 +115,11 @@ final class ScopedIndexHoist {
             return new Section(preamble, items, remainder.strip());
         }
 
-        /** Where {@link #HEADING} stands on a line of its own in {@code body}, or {@code -1}. */
-        private static int headingLine(String body) {
-            for (int i = body.indexOf(HEADING); i >= 0; i = body.indexOf(HEADING, i + 1)) {
+        /** Where {@code heading} stands on a line of its own in {@code body}, or {@code -1}. */
+        private static int headingLine(String body, String heading) {
+            for (int i = body.indexOf(heading); i >= 0; i = body.indexOf(heading, i + 1)) {
                 boolean lineStart = i == 0 || body.charAt(i - 1) == '\n';
-                int after = i + HEADING.length();
+                int after = i + heading.length();
                 boolean lineEnd = after == body.length() || body.charAt(after) == '\n' || body.charAt(after) == '\r';
                 if (lineStart && lineEnd) {
                     return i;

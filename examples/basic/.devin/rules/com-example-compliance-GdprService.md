@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/GdprService.java
+globs: "**/GdprService.java"
 ---
 
 <!-- VIBETAGS-START -->

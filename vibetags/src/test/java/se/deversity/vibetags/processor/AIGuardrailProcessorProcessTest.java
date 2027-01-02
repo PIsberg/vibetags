@@ -415,7 +415,14 @@ class AIGuardrailProcessorProcessTest {
             // Lean indexed root aggregate opt-in (multi-module)
             "root_index",
             // TESTING.md: where a test round's non-safety guardrails go when the file is present
-            "testing"
+            "testing",
+            // The 2027-01 audit: Qwen Code's and CodeBuddy's scoped rules, CodeBuddy's aggregate, Qoder and
+            // OpenHands with their safety files, Tabnine CLI, three ignore files, two reviewers, and the
+            // safety files Kiro and Antigravity need now that their rules are glob-scoped
+            "qwen_granular", "codebuddy", "codebuddy_granular", "qoder_granular", "qoder_safety",
+            "openhands_granular", "openhands_safety", "tabnine_cli", "tabnine_ignore", "kiro_ignore",
+            "kiro_safety", "antigravity_safety", "gemini_ignore", "bugbot", "gitlab_duo",
+            "coderabbit_instructions"
         );
         assertEquals(expectedKeys, map.keySet(),
             "buildServiceFileMap must return exactly the expected set of keys");

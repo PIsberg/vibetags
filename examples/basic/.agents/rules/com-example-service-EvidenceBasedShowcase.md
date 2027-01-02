@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/EvidenceBasedShowcase.java"
+description: "AI rules for com.example.service.EvidenceBasedShowcase"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for EvidenceBasedShowcase
 

@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/ParallelTestSettings.java"
+description: "AI rules for com.example.config.ParallelTestSettings"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for ParallelTestSettings
 

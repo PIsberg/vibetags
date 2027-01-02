@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/PaymentDetails.java"
+description: "AI rules for com.example.payment.PaymentDetails"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for PaymentDetails
 

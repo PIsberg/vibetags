@@ -98,6 +98,47 @@ class HandAuthoredYamlKeyWarnerTest {
             "paths outside root must remain absolute with forward slashes");
     }
 
+    /** docs/LOGGING.md: one event per file the block is kept out of, naming why. */
+    @Test
+    void warn_guardedYaml_logsTheContractEventAndNoDuplicateKey(@TempDir Path root) throws IOException {
+        Path rabbit = root.resolve(".coderabbit.yaml");
+        Files.writeString(rabbit, "version: 3\nreviews:\n  profile: chill\n", StandardCharsets.UTF_8);
+        Path duo = Files.createDirectories(root.resolve(".gitlab/duo")).resolve("mr-review-instructions.yaml");
+        Files.writeString(duo, "instructions: []\n", StandardCharsets.UTF_8);
+
+        HandAuthoredYamlKeyWarner.warn(messager, logger, root, Map.of("coderabbit", rabbit));
+        HandAuthoredYamlKeyWarner.warn(messager, logger, root, Map.of("gitlab_duo", duo));
+
+        assertEquals(List.of(
+                "platform.skip key=coderabbit file=.coderabbit.yaml reason=coderabbit-v3 blockOnDisk=false",
+                "platform.skip key=gitlab_duo file=.gitlab/duo/mr-review-instructions.yaml"
+                    + " reason=hand-authored-instructions blockOnDisk=false"),
+            appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList());
+        assertEquals(2, warnings.size(), warnings.toString());
+    }
+
+    /** With its instruction document there, CodeRabbit has the guardrails and nobody has to act (#1370). */
+    @Test
+    void warn_aV3FileBesideItsDocument_isLoggedAtInfoAndNotWarnedAbout(@TempDir Path root) throws IOException {
+        Path rabbit = root.resolve(".coderabbit.yaml");
+        Files.writeString(rabbit, "version: 3\n", StandardCharsets.UTF_8);
+        Path document = Files.createDirectories(root.resolve(".coderabbit/instructions")).resolve("vibetags.md");
+        Files.writeString(document, "", StandardCharsets.UTF_8);
+        Map<String, Path> files = Map.of("coderabbit", rabbit, "coderabbit_instructions", document);
+
+        HandAuthoredYamlKeyWarner.warn(messager, logger, root, files);
+
+        assertEquals(List.of(), warnings);
+        assertEquals(List.of("INFO platform.skip key=coderabbit file=.coderabbit.yaml reason=coderabbit-v3 blockOnDisk=false"),
+            appender.list.stream().map(e -> e.getLevel() + " " + e.getFormattedMessage()).toList());
+
+        // An old block still breaks the file, document or not.
+        Files.writeString(rabbit, "version: 3\n# VIBETAGS-START\nreviews:\n# VIBETAGS-END\n", StandardCharsets.UTF_8);
+        HandAuthoredYamlKeyWarner.warn(messager, logger, root, files);
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.get(0).contains("Delete the VibeTags block"), warnings.toString());
+    }
+
     @Test
     void warn_nonYamlService_isSkipped(@TempDir Path root) throws IOException {
         Path claudeFile = root.resolve("CLAUDE.md");

@@ -132,7 +132,7 @@ package "AI Platforms" {
   rectangle "GitHub Copilot" as GitHubCopilot
   rectangle "Aider" as AiderTool
   rectangle "Trae IDE / Roo Code" as TraeRoo
-  rectangle "Windsurf Cascade\n& LLM Agents" as WindsurfLLM
+  rectangle "LLM agents\npointed at it" as LlmAgents
 
   QwenFiles --> QwenIDE : Read config
   CursorFiles --> CursorIDE : Read config
@@ -142,7 +142,7 @@ package "AI Platforms" {
   CopilotFiles --> GitHubCopilot : Read config
   AiderFiles --> AiderTool : Read config
   TraeRooFiles --> TraeRoo : Read config
-  LlmsFiles --> WindsurfLLM : Read config
+  LlmsFiles --> LlmAgents : Read config
 }
 
 note as OptInNote

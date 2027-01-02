@@ -25,7 +25,7 @@ class ServiceRoutingContractTest {
 
     /**
      * Instruction files an agent loads as prose: one file, VibeTags markers, not YAML. Reviewed
-     * key by key on 2026-09-20 against {@code docs/PLATFORMS.md}. {@code codex_rules} is here
+     * key by key on 2026-09-20 against {@code docs/PLATFORMS.md}, and the 2027-01 audit's three with it. {@code codex_rules} is here
      * because the rule has no reason to exclude it, not because it matters: its content does not
      * vary with the annotations.
      */
@@ -33,7 +33,8 @@ class ServiceRoutingContractTest {
         "cursor", "claude", "codex", "copilot", "qwen", "qwen_refactor", "codex_rules",
         "aider_conventions", "windsurf", "zed", "gemini_md", "junie", "junie_agents",
         "claude_local", "claude_skill", "agents_skill", "replit", "goose",
-        "gemini_styleguide", "greptile_rules");
+        "gemini_styleguide", "greptile_rules",
+        "codebuddy", "tabnine_cli", "bugbot", "coderabbit_instructions");
 
     @Test
     void exactlyTheInstructionAggregatesAreRouted(@TempDir Path root) {
@@ -61,6 +62,7 @@ class ServiceRoutingContractTest {
         assertFalse(ServiceRegistry.routesTestGuardrails("llms"), "llms.txt describes the project, not rules for an agent");
         assertFalse(ServiceRegistry.routesTestGuardrails("llms_full"), "same file family as llms.txt");
         assertFalse(ServiceRegistry.routesTestGuardrails("coderabbit"), "YAML review config has no prose to carry a pointer");
+        assertFalse(ServiceRegistry.routesTestGuardrails("gitlab_duo"), "the same, for GitLab Duo's");
         assertFalse(ServiceRegistry.routesTestGuardrails("claude_granular"), "rule files are per element, not aggregates");
         assertFalse(ServiceRegistry.routesTestGuardrails("root_index"),
             "an opt-in marker with no renderer has nothing to route, whatever its file name implies");

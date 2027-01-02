@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
+import se.deversity.vibetags.processor.internal.content.PlatformRendererRegistry;
 import se.deversity.vibetags.processor.internal.content.RoleConfig;
 
 import javax.annotation.processing.Messager;
@@ -152,7 +153,8 @@ public final class ModuleOutputWriter {
             if (filePath == null) {
                 continue;
             }
-            String content = effectiveModuleContent(service, entry.getValue(), sidecars, regionId);
+            String content = PlatformRendererRegistry.fitted(service,
+                effectiveModuleContent(service, entry.getValue(), sidecars, regionId));
             // Other files only carry the "hasNewRules" flag when this module actually had annotations,
             // or has just lost its last ones (as in WritePlan). Ignore files are rewritten from any
             // round, which WritePlan allows only for merged content, for the same reason: the content

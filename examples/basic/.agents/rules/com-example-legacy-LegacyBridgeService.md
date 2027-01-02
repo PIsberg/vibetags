@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/LegacyBridgeService.java"
+description: "AI rules for com.example.legacy.LegacyBridgeService"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for LegacyBridgeService
 

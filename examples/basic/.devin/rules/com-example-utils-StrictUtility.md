@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/StrictUtility.java
+globs: "**/StrictUtility.java"
 ---
 
 <!-- VIBETAGS-START -->

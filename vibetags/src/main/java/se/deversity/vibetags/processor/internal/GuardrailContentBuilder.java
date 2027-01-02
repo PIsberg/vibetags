@@ -180,14 +180,14 @@ public final class GuardrailContentBuilder {
      * table names the parent ({@code PlatformDescriptor.implicitParent}),
      * {@code ServiceRegistry.optInKeys()} is derived from it, and this walks the same field rather
      * than repeating it as one {@code if} per child (issue #830). {@code ImplicitActivationFanOutTest}
-     * drives this loop off the table, so a sixth entry is rendered the day it is added rather than
+     * drives this loop off the table, so a new entry is rendered the day it is added rather than
      * silently written by nobody.
      *
      * <p>The Codex sidecar is the file-per-tool exception ({@code .codex/rules/vibetags.rules}; it
-     * had a {@code .codex/config.toml} twin until #934). The three {@code *_safety} files are the
-     * rules-directory exception: a directory whose aggregate is the same path has nowhere else to
-     * put the always-loaded safety tier, so it gets a file inside the directory (issues #648,
-     * #684), and the renderer decides whether the tier belongs there or is already loaded from
+     * had a {@code .codex/config.toml} twin until #934). The {@code *_safety} files are the
+     * rules-directory exception: a directory whose files load on a glob match, with no aggregate
+     * beside it, has nowhere else to put the always-loaded safety tier, so it gets a file inside
+     * the directory (issues #648, #684), and the renderer decides whether the tier belongs there or is already loaded from
      * another file.
      *
      * <p>Qwen has no implicit outputs. {@code .qwen/settings.json} is the user's Qwen Code settings
@@ -195,7 +195,7 @@ public final class GuardrailContentBuilder {
      * rendered by {@link #renderOptedIn} only when the file exists (#655). Cody is an ordinary
      * opt-in too.
      *
-     * <p>{@code views.of} for everyone, where the Codex pair asked the router before and the three
+     * <p>{@code views.of} for everyone, where the Codex pair asked the router before and the
      * safety files were handed the whole model. That is the same thing for them:
      * {@code routesTestGuardrails} answers false for every {@code *_safety} key, so {@code views.of}
      * gives back the whole model, and it answers false for a reason rather than by accident, since

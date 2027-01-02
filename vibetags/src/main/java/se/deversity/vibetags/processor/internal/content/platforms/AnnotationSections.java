@@ -148,6 +148,19 @@ final class AnnotationSections {
         ));
     }
 
+    /**
+     * What a safety file says when {@code carrier}, another file its tool loads every time, already
+     * has the tier: where it is, rather than the same text twice in one context.
+     */
+    static void renderSafetyPointer(StringBuilder sb, String generatedHeader, String carrier) {
+        sb.append("# AUTO-GENERATED AI RULES\n")
+          .append(generatedHeader)
+          .append("# Do not edit manually.\n\n## SAFETY GUARDRAILS\n")
+          .append("The always-loaded guardrails (locked, audit, ignore, privacy, core and security) are in ")
+          .append(carrier)
+          .append(", which is also loaded on every message, so they are not repeated here.\n");
+    }
+
     /** Appends {@code tail} after {@code head} into one immutable list. */
     static List<Section> concat(List<Section> head, List<Section> tail) {
         List<Section> combined = new java.util.ArrayList<>(head.size() + tail.size());

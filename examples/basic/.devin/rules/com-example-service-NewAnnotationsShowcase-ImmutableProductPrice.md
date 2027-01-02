@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/NewAnnotationsShowcase.java
+globs: "**/NewAnnotationsShowcase.java"
 ---
 
 <!-- VIBETAGS-START -->

@@ -157,8 +157,8 @@ class LlmsRendererGoldenTest {
         assertEquals("# Golden Project\n\n"
             + "> AI guardrail rules generated from source annotations by VibeTags.\n\n"
             + "AI tools reading this file should respect the guardrails defined below. These rules were"
-            + " extracted from Java source annotations at compile time and apply to all AI assistants including"
-            + " Windsurf Cascade, Cursor, Claude, GitHub Copilot, and Gemini.\n\n",
+            + " extracted from Java source annotations at compile time and apply to every AI assistant that"
+            + " reads this file.\n\n",
             render(Platform.LLMS, GuardrailModel.EMPTY));
     }
 
@@ -167,8 +167,7 @@ class LlmsRendererGoldenTest {
         assertEquals("# Golden Project " + DASH + " AI Guardrail Rules\n"
             + "> Complete AI guardrail configuration generated from source annotations by VibeTags.\n\n"
             + "This document contains the full set of AI guardrail rules for this project. AI tools with large"
-            + " context windows (such as Windsurf Cascade, Claude 4.6, or Gemini 1.5 Pro) may load this file"
-            + " directly instead of fetching individual documentation pages.\n\n",
+            + " context windows may load this file directly instead of fetching individual documentation pages.\n\n",
             render(Platform.LLMS_FULL, GuardrailModel.EMPTY));
     }
 

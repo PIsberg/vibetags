@@ -1,3 +1,9 @@
+---
+trigger: glob
+globs: "**/StrictUtility.java"
+description: "AI rules for com.example.utils.StrictUtility"
+---
+
 <!-- VIBETAGS-START -->
 # Rules for StrictUtility
 

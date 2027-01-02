@@ -21,9 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * docs/PLATFORMS.md; a byte off and a platform stops attaching the rule.
  *
  * <p>The role's globs carry a brace group and an alternative that expands to a duplicate, so the
- * comma-free platforms (Cursor, Trae, Copilot, Windsurf, Devin) show the expansion, its order and
- * the de-duplication, while the list platforms (Claude Code, Cline, Continue) show the globs as
- * written. Written before the format table moved out of {@code GranularRulesWriter}.
+ * comma-free platforms (Cursor, Trae, Copilot, Windsurf, Devin, Antigravity, Qoder) show the
+ * expansion, its order and the de-duplication, while the list platforms (Claude Code, Cline, Continue,
+ * Kiro, Qwen, CodeBuddy, OpenHands) show the globs as written. Written before the format table moved out of {@code GranularRulesWriter}.
  */
 @Tag("e2e")
 class GranularFrontMatterGoldenEndToEndTest {
@@ -38,7 +38,8 @@ class GranularFrontMatterGoldenEndToEndTest {
     private static final List<String> DIRS = List.of(
         ".cursor/rules", ".trae/rules", ".roo/rules", ".windsurf/rules", ".continue/rules",
         ".tabnine/guidelines", ".kiro/steering", ".gemini/rules", ".claude/rules", ".github/instructions",
-        ".grok/rules", ".agents/rules", ".aiassistant/rules", ".augment/rules", ".clinerules", ".devin/rules");
+        ".grok/rules", ".agents/rules", ".aiassistant/rules", ".augment/rules", ".clinerules", ".devin/rules",
+        ".qwen/rules", ".codebuddy/rules", ".qoder/rules", ".openhands/skills");
 
     @AfterEach
     void tearDown() {
@@ -47,7 +48,7 @@ class GranularFrontMatterGoldenEndToEndTest {
 
     static Stream<Arguments> headers() {
         String rules = "# Rules for web\n\n";
-        String trigger = "---\ntrigger: glob\nglobs: " + EXPANDED + "\n---\n\n";
+        String trigger = "---\ntrigger: glob\nglobs: \"" + EXPANDED + "\"\n---\n\n";
         String paths = "---\npaths: " + LIST + "\n---\n\n";
         return Stream.of(
             Arguments.of(".cursor/rules/web.mdc",
@@ -59,17 +60,24 @@ class GranularFrontMatterGoldenEndToEndTest {
             Arguments.of(".continue/rules/web.md",
                 "---\n" + DESCRIPTION + "\nglobs: " + LIST + "\nalwaysApply: false\n---\n\n", rules),
             Arguments.of(".tabnine/guidelines/web.md", "", "# AI Guidelines for web\n\n"),
-            Arguments.of(".kiro/steering/web.md", "", "# Amazon Kiro Steering: web\n\n"),
+            Arguments.of(".kiro/steering/web.md",
+                "---\ninclusion: fileMatch\nfileMatchPattern: " + LIST + "\n---\n\n", "# Amazon Kiro Steering: web\n\n"),
             Arguments.of(".gemini/rules/web.md", "", rules),
             Arguments.of(".claude/rules/web.md", paths, rules),
             Arguments.of(".github/instructions/web.instructions.md",
                 "---\napplyTo: \"" + EXPANDED + "\"\n---\n\n", "# Copilot Instructions for web\n\n"),
             Arguments.of(".grok/rules/web.md", "", rules),
-            Arguments.of(".agents/rules/web.md", "", rules),
+            Arguments.of(".agents/rules/web.md",
+                "---\ntrigger: glob\nglobs: \"" + EXPANDED + "\"\n" + DESCRIPTION + "\n---\n\n", rules),
             Arguments.of(".aiassistant/rules/web.md", "", rules),
             Arguments.of(".augment/rules/web.md", "", rules),
             Arguments.of(".clinerules/web.md", paths, rules),
-            Arguments.of(".devin/rules/web.md", trigger, rules));
+            Arguments.of(".devin/rules/web.md", trigger, rules),
+            Arguments.of(".qwen/rules/web.md", paths, rules),
+            Arguments.of(".codebuddy/rules/web.md",
+                "---\nalwaysApply: false\npaths: " + LIST + "\n---\n\n", rules),
+            Arguments.of(".qoder/rules/web.md", "---\ntrigger: glob\nglob: " + EXPANDED + "\n---\n\n", rules),
+            Arguments.of(".openhands/skills/web.md", paths, rules));
     }
 
     /** The front matter, then the generated block's start marker, then the platform's heading. */

@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/LayeredDomainService.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: LayeredDomainService
 

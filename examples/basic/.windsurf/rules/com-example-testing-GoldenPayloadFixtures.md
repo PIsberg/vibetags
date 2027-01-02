@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: **/GoldenPayloadFixtures.java
+globs: "**/GoldenPayloadFixtures.java"
 ---
 
 <!-- VIBETAGS-START -->

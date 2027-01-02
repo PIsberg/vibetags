@@ -1,3 +1,8 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/FeatureGate.java"]
+---
+
 <!-- VIBETAGS-START -->
 # Amazon Kiro Steering: FeatureGate
 
