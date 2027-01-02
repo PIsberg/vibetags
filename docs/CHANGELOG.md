@@ -81,6 +81,9 @@ A refactor that changes no output goes under `### Refactored`, between `### Chan
   guardrail file moved. Verified on JDK 25 with the full suite, the BOM, CLI, KSP and load-test
   builds, the Gradle build of the processor, the basic, Kotlin, Kotlin KSP, Groovy, Scala and
   processor-compat examples, the ECJ degradation check and the self-check.
+- **PMD analyses the Maven modules as Java 21, the release they compile to.** Nothing told it a version,
+  so it assumed the newest it knows, Java 27 in 7.31.0, and resolved types against an older JDK's
+  platform; 7.31.0 is the first release to warn about that. No violation was added.
 - **Jazzer and code-karta are defined in the parent pom.** Their versions were literals in
   `fuzz.yml` and `tools/generate-architecture-diagrams.sh`, where neither Dependabot nor the weekly pin
   report looks: `jazzer-api` was at 0.24.0 under a 0.30.0 fuzzer, and code-karta at 0.1.0 with 0.5.0

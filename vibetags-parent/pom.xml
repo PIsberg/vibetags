@@ -328,6 +328,12 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-pmd-plugin</artifactId>
                     <version>${maven-pmd-plugin.version}</version>
+                    <configuration>
+                        <!-- Without it PMD analyses the code as the newest Java it knows, whatever
+                             the build targets, and on every JDK older than that it resolves types
+                             against a platform that does not match (PMD 7.31 warns about it). -->
+                        <targetJdk>${maven.compiler.release}</targetJdk>
+                    </configuration>
                     <dependencies>
                         <dependency>
                             <groupId>net.sourceforge.pmd</groupId>
